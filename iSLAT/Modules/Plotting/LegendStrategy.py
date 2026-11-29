@@ -32,11 +32,118 @@ Swap the legend with a custom implementation::
 
     plot = FullSpectrumPlot(wave, flux, legend_strategy=MinimalLegend())
 """
+import hashlib
 from abc import ABC, abstractmethod
 from typing import Any
 
+import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure as MplFigure
+from matplotlib.legend import Legend
+from matplotlib.path import Path
+from matplotlib.transforms import Bbox
+
+
+# ======================================================================
+# Faster loc="best"
+# ======================================================================
+#: Path codes that matplotlib's path / rectangle test treats as a plain polyline.
+_POLYLINE_CODES = (Path.MOVETO, Path.LINETO, Path.CLOSEPOLY)
+
+
+def _part_near(path: Path, x_min: float, x_max: float) -> Path | None:
+    """The part of *path* (display coordinates) that can touch the strip ``x_min <= x <= x_max``.
+
+    matplotlib's ``Path.intersects_bbox`` joins consecutive finite vertices
+    whatever their codes (it skips non-finite ones), and
+    ``Bbox.count_contains`` counts vertices.  Dropping the non-finite
+    vertices and every segment between finite vertices that lies wholly left
+    or wholly right of the strip changes neither for a box inside the strip:
+    the vertices left either side of a dropped stretch sit on the same side
+    outside it.  Paths with curves are returned unchanged.  ``None`` when
+    nothing is left.
+    """
+    codes = path.codes
+    if codes is not None and not np.isin(codes, _POLYLINE_CODES).all():
+        return path
+    vertices = path.vertices
+    if len(vertices) < 2:
+        return path if len(vertices) else None
+    x = vertices[:, 0]
+    left = x < x_min
+    right = x > x_max
+    finite = None
+    if not np.isfinite(vertices.sum()):  # one cheap pass; the per-vertex check only when needed
+        finite = np.isfinite(x) & np.isfinite(vertices[:, 1])
+        left &= finite
+        right &= finite
+    dropped = (left[:-1] & left[1:]) | (right[:-1] & right[1:])
+    keep = np.zeros(len(vertices), dtype=bool)
+    keep[:-1] = ~dropped
+    keep[1:] |= ~dropped
+    if finite is not None:
+        keep &= finite
+    if not keep.any():
+        return None
+    return path if keep.all() else Path(vertices[keep])
+
+
+class QuickBestLegend(Legend):
+    """A legend whose ``loc="best"`` search looks only at data near the legend and remembers its answer.
+
+    It picks the same position as matplotlib's search, which scores every
+    candidate position against every vertex of every line in the axes; in
+    a zoomed-in spectrum most of those are off-screen.  This search
+    scores only the parts of the lines that reach the strip the candidates
+    lie in (:func:`_part_near`).  The result is kept and reused while the
+    candidates and the data they are scored against are unchanged, so the
+    repeated searches of one draw (layout, then drawing) and draws that
+    change nothing under the legend do not search again.
+    """
+
+    def _find_best_position(self, width, height, renderer):
+        bbox = Bbox.from_bounds(0, 0, width, height)
+        anchor = self.get_bbox_to_anchor()
+        positions = [tuple(float(v) for v in self._get_anchored_bbox(code, bbox, anchor, renderer))
+                     for code in range(1, len(self.codes))]
+        x_min = min(left for left, _ in positions)
+        x_max = max(left for left, _ in positions) + width
+
+        bboxes, paths, offsets = self._auto_legend_data(renderer)
+        paths = [part for part in (_part_near(path, x_min, x_max) for path in paths) if part is not None]
+
+        digest = hashlib.blake2b(digest_size=16)
+        for path in paths:
+            vertices = np.ascontiguousarray(path.vertices, dtype=float)
+            digest.update(len(vertices).to_bytes(8, "little"))
+            digest.update(vertices.tobytes())
+        digest.update(np.ascontiguousarray(offsets, dtype=float).tobytes())
+        key = (tuple(positions), width, height, tuple(box.bounds for box in bboxes), digest.digest())
+        cached = getattr(self, "_best_position_cache", None)
+        if cached is not None and cached[0] == key:
+            return cached[1]
+
+        # The scoring of matplotlib's Legend._find_best_position.
+        candidates = []
+        for code, (left, bottom) in enumerate(positions, start=1):
+            box = Bbox.from_bounds(left, bottom, width, height)
+            badness = (sum(box.count_contains(path.vertices) for path in paths)
+                       + box.count_contains(offsets)
+                       + box.count_overlaps(bboxes)
+                       + sum(path.intersects_bbox(box, filled=False) for path in paths))
+            candidates.append((badness, code, (left, bottom)))
+            if badness == 0:
+                break
+        position = min(candidates)[2]
+        self._best_position_cache = (key, position)
+        return position
+
+
+def use_quick_best_placement(legend: Legend | None) -> Legend | None:
+    """Make *legend* (a plain matplotlib legend, or ``None``) use :class:`QuickBestLegend`'s ``loc="best"`` search."""
+    if legend is not None and type(legend) is Legend:
+        legend.__class__ = QuickBestLegend
+    return legend
 
 
 # ======================================================================
@@ -134,7 +241,7 @@ class StandardLegend(LegendStrategy):
             ncols = 2 if len(visible_handles) > 8 else 1
             if max_ncols is not None:
                 ncols = min(ncols, max_ncols)
-            ax.legend(visible_handles, visible_labels, ncols=ncols)
+            use_quick_best_placement(ax.legend(visible_handles, visible_labels, ncols=ncols))
         else:
             self.remove_legend(ax)
 

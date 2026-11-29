@@ -12,6 +12,7 @@ from matplotlib.axes import Axes
 from matplotlib.lines import Line2D
 
 from .ErrorBars import fast_errorbar
+from .LegendStrategy import use_quick_best_placement
 from .ModelOverlays import draw_molecule_traces, draw_summed_fill
 from .SpectralPanel import SpectralPanel
 
@@ -467,7 +468,7 @@ class SpectrumPanel(SpectralPanel):
 
         handles, labels = ax.get_legend_handles_labels()
         if handles:
-            ax.legend()
+            use_quick_best_placement(ax.legend())
             leg = ax.get_legend()
             if leg is not None:
                 leg.set_visible(legend_visible)
