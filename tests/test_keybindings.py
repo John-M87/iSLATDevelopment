@@ -44,6 +44,13 @@ class TestChordFromEvent:
         ("greater", SHIFT, "Shift+."),
         ("<", SHIFT, "Shift+,"),
         (">", 0, "."),
+        ("equal", 0, "="),
+        ("plus", SHIFT, "Shift+="),             # "+" typed as Shift+= (US layout)
+        ("plus", 0, "="),                       # "+" on its own key (e.g. German layout)
+        ("KP_Add", 0, "="),
+        ("minus", 0, "-"),
+        ("underscore", SHIFT, "Shift+-"),
+        ("KP_Subtract", 0, "-"),
     ])
     def test_windows_linux(self, keysym, state, expected):
         assert chord_from_event(_event(keysym, state), system="Windows") == expected
@@ -77,6 +84,8 @@ class TestNormalizeAndFormat:
         assert format_chord("Ctrl+Shift+F", system="Darwin") == "Cmd+Shift+F"
         assert format_chord(",", system="Linux") == "<"
         assert format_chord("Shift+.", system="Linux") == "Shift+>"
+        assert format_chord("=", system="Linux") == "+"
+        assert format_chord("-", system="Linux") == "-"
 
     def test_shortcut_text(self):
         assert shortcut_text("save_parameters", system="Windows") == "Ctrl+S"
@@ -203,6 +212,12 @@ _PREVIOUS_BINDINGS = [
     (("Escape", 0), "_clear_selection"),
     (("bracketleft", CTRL), "_previous_parameter_set"),
     (("bracketright", CTRL), "_next_parameter_set"),
+    (("equal", 0), "_increase_panel_count"),
+    (("plus", SHIFT), "_increase_panel_count"),
+    (("KP_Add", 0), "_increase_panel_count"),
+    (("minus", 0), "_decrease_panel_count"),
+    (("underscore", SHIFT), "_decrease_panel_count"),
+    (("KP_Subtract", 0), "_decrease_panel_count"),
 ]
 
 
@@ -806,3 +821,94 @@ class TestEscapeOnlyInMainWindow:
         event.widget.winfo_class.side_effect = tk.TclError("bad window path name")
         assert h._on_tk_keypress(event) is None
         h._clear_selection.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# + / - (panel count of the active view)
+# ---------------------------------------------------------------------------
+
+def test_panel_count_shortcut_text():
+    assert shortcut_text("increase_panel_count") == "+"
+    assert shortcut_text("decrease_panel_count") == "-"
+
+
+class TestPanelCountKeys:
+    def _handler(self, view):
+        from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
+        h = InteractionHandler.__new__(InteractionHandler)
+        h.plot_manager = SimpleNamespace(active_view=view)
+        return h
+
+    def test_steps_the_active_view(self):
+        view = MagicMock()
+        h = self._handler(view)
+        h._increase_panel_count()
+        view.step_panel_count.assert_called_once_with(1)
+        h._decrease_panel_count()
+        view.step_panel_count.assert_called_with(-1)
+
+    def test_views_without_panels_ignore_it(self):
+        for view in (SimpleNamespace(), None):
+            h = self._handler(view)
+            h._increase_panel_count()  # no error
+            h._decrease_panel_count()
+
+    def test_no_plot_manager_yet(self):
+        from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
+        InteractionHandler.__new__(InteractionHandler)._increase_panel_count()  # no error
+
+    def test_stacked_views_have_it_and_panelless_views_do_not(self):
+        from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView
+        from iSLAT.Modules.Plotting.OpticalDepthView import OpticalDepthView
+        from iSLAT.Modules.Plotting.ThreePanelView import ThreePanelView
+        assert callable(FullSpectrumView.step_panel_count)
+        assert issubclass(OpticalDepthView, FullSpectrumView)
+        assert not hasattr(ThreePanelView, "step_panel_count")
+
+
+class TestStepPanelCount:
+    def _view(self, n_panels=4, panel_ranges=None):
+        from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView
+        view = FullSpectrumView.__new__(FullSpectrumView)
+        view._plot = SimpleNamespace(n_panels=n_panels, panel_ranges=panel_ranges,
+                                     _compute_panel_layout=MagicMock())
+        view.panel_ranges = panel_ranges
+        view._regenerate_layout = MagicMock()
+        bus = MagicMock()
+        view._pm = SimpleNamespace(control_bus=bus)
+        return view, bus
+
+    def test_adds_and_removes_a_panel_and_updates_the_entry(self):
+        view, bus = self._view(4)
+        view.step_panel_count(1)
+        assert view._plot.n_panels == 5
+        view.step_panel_count(-1)
+        view.step_panel_count(-1)
+        assert view._plot.n_panels == 3
+        assert view._regenerate_layout.call_count == 3
+        bus.refresh.assert_any_call("n_panels", "control_panel")
+
+    def test_never_below_one_panel(self):
+        view, bus = self._view(1)
+        view.step_panel_count(-1)
+        assert view._plot.n_panels == 1
+        view._regenerate_layout.assert_not_called()
+        bus.refresh.assert_not_called()
+
+    def test_ends_explicit_panel_ranges(self):
+        ranges = [(5.0, 6.0), (7.0, 8.0)]
+        view, _bus = self._view(2, panel_ranges=ranges)
+        view.step_panel_count(1)
+        assert view._plot.n_panels == 3
+        assert view.panel_ranges is None and view._plot.panel_ranges is None
+
+    def test_before_the_first_render_does_nothing(self):
+        from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView
+        view = FullSpectrumView.__new__(FullSpectrumView)
+        view._plot = None
+        view.step_panel_count(1)  # no error
+
+    def test_n_panels_tip_names_the_keys(self):
+        from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView
+        view = FullSpectrumView.__new__(FullSpectrumView)
+        assert view._n_panels_tip() == FullSpectrumView.N_PANELS_TIP + chr(10) + "Keybind: + / -"

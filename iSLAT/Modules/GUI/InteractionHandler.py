@@ -599,6 +599,8 @@ class InteractionHandler:
         "single_slab_fit": "_single_slab_fit",
         "halve_plot_range": "_halve_plot_range",
         "double_plot_range": "_double_plot_range",
+        "increase_panel_count": "_increase_panel_count",
+        "decrease_panel_count": "_decrease_panel_count",
         "load_spectrum": "_load_spectrum",
         "open_sample_manager": "_open_sample_manager",
         "copy_view_to_clipboard": "_copy_view_to_clipboard",
@@ -743,6 +745,21 @@ class InteractionHandler:
         control_panel = self._gui_part("control_panel")
         if control_panel is not None:
             control_panel.scale_plot_range(2)
+
+    def _step_panel_count(self, step: int) -> None:
+        """Change the active view's panel count by *step*; views without panels ignore it."""
+        view = getattr(getattr(self, "plot_manager", None), "active_view", None)
+        step_panels = getattr(view, "step_panel_count", None)
+        if step_panels is not None:
+            step_panels(step)
+
+    def _increase_panel_count(self):
+        """One more panel in the active view (+)."""
+        self._step_panel_count(1)
+
+    def _decrease_panel_count(self):
+        """One panel fewer in the active view (-)."""
+        self._step_panel_count(-1)
 
     def _load_spectrum(self):
         """Choose spectrum file(s) to load (Ctrl/Cmd+D), as a plain click on Load Spectrum does."""

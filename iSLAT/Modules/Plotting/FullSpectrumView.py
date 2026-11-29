@@ -244,6 +244,21 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         # Full rebuild required because subplot grid changes
         self._regenerate_layout()
 
+    def step_panel_count(self, step: int) -> None:
+        """Show *step* more (or, negative, fewer) panels, at least one (the + / - keys).
+
+        Like typing a new *N Panels*, this ends explicit panel ranges; the
+        control panel's N Panels entry is updated to the new count.
+        """
+        if self._plot is None:
+            return
+        current = int(self._get_n_panels())
+        new = max(1, current + int(step))
+        if new == current:
+            return
+        self._set_n_panels(new)
+        self._refresh_layout_controls()
+
     def _regenerate_layout(self) -> None:
         """Rebuild the panels after a layout change and restore the toggle state.
 
@@ -1286,6 +1301,12 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         self._plot.generate_plot()
         self._install_span_selectors()
 
+    def _n_panels_tip(self) -> str:
+        """Tooltip of the *N Panels* entry: :attr:`N_PANELS_TIP` and the + / - keybinds."""
+        from iSLAT.Modules.GUI.KeyBindings import shortcut_text
+        keys = f"{shortcut_text('increase_panel_count')} / {shortcut_text('decrease_panel_count')}"
+        return f"{self.N_PANELS_TIP}\nKeybind: {keys}"
+
     def _register_control_fields(self) -> None:
         """Register this view's :class:`ControlField` objects on the :class:`ControlBus`.
 
@@ -1311,7 +1332,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         bus.register_many([
             EntryField(
                 "n_panels", "N Panels:", self._get_n_panels, self._set_n_panels,
-                datatype="int", width=5, owner=self, tip=self.N_PANELS_TIP,
+                datatype="int", width=5, owner=self, tip=self._n_panels_tip(),
             ),
             DisplayRangeField(
                 self.DISPLAY_RANGE_KEY,

@@ -70,12 +70,14 @@ _KEYSYM_ALIASES = {
     "period": ".", "greater": ".", ">": ".",
     "bracketleft": "[", "braceleft": "[", "{": "[",
     "bracketright": "]", "braceright": "]", "}": "]",
+    "equal": "=", "plus": "=", "+": "=", "kp_add": "=",
+    "minus": "-", "underscore": "-", "_": "-", "kp_subtract": "-",
     "up": "Up", "down": "Down", "left": "Left", "right": "Right",
     "escape": "Escape", "return": "Return", "tab": "Tab", "space": "Space",
     "delete": "Delete", "backspace": "BackSpace",
 }
 
-_KEY_DISPLAY = {",": "<", ".": ">"}
+_KEY_DISPLAY = {",": "<", ".": ">", "=": "+"}
 
 # Widget classes that receive typed text; global shortcuts must not fire there.
 TEXT_INPUT_CLASSES = frozenset({"Entry", "Text", "TEntry", "TCombobox"})
@@ -125,6 +127,9 @@ DEFAULT_KEYMAP: Dict[str, Tuple[str, ...]] = {
     "single_slab_fit": ("Shift+G",),
     "halve_plot_range": ("Z",),
     "double_plot_range": ("Shift+Z",),
+    # "+" is Shift+= on many layouts and its own key (or the keypad's) on others.
+    "increase_panel_count": ("=", "Shift+="),
+    "decrease_panel_count": ("-", "Shift+-"),
     "load_spectrum": ("Ctrl+D",),
     "open_sample_manager": ("Ctrl+Shift+D",),  # not Cmd+Shift+M: macOS's "Open man Page in Terminal"
     "copy_view_to_clipboard": ("Ctrl+Shift+C",),  # not Ctrl+C: keep the platform's text copy
@@ -208,6 +213,8 @@ ACTION_DESCRIPTIONS: Dict[str, str] = {
     "single_slab_fit": "Run a single-slab LTE model fit\nusing the saved line measurements.",
     "halve_plot_range": "Halve the plot range,\nkeeping the view centered.",
     "double_plot_range": "Double the plot range,\nkeeping the view centered.",
+    "increase_panel_count": "Add a panel to the active view\n(Full Spectrum, Optical Depth).",
+    "decrease_panel_count": "Remove a panel from the active view\n(Full Spectrum, Optical Depth).",
     "load_spectrum": "Choose a spectrum file to load\n(select several files to load a sample).",
     "open_sample_manager": "Open the sample manager to add,\nremove, and switch between spectra.",
     "copy_view_to_clipboard": "Copy the current plot view\nto the clipboard as an image.",
