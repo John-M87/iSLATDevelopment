@@ -24,6 +24,15 @@ class TestMoleculeLineList:
         mll = MoleculeLineList(molecule_id='empty', lines_data=[])
         assert mll.num_lines == 0
 
+    def test_raw_lines(self, sample_lines_data):
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
+        lams = sorted(d['lam'] for d in sample_lines_data)
+        mll = MoleculeLineList(molecule_id='H2O', lines_data=sample_lines_data,
+                               wavelength_range=(lams[1] - 1e-6, lams[3] + 1e-6))
+        assert len(mll.raw_lines()) == 3
+        assert len(mll.raw_lines(full_range=True)) == 5
+        assert MoleculeLineList(molecule_id='empty').raw_lines() is None
+
     def test_get_wavelengths(self, molecule_line_list):
         wavelengths = molecule_line_list.get_wavelengths()
         assert isinstance(wavelengths, np.ndarray)

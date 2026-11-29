@@ -457,6 +457,15 @@ class MoleculeLineList(WavelengthRangeMixin):
         )
         return self._filtered_raw_data
 
+    def raw_lines(self, full_range: bool = False):
+        """The line data as a structured array; treat it as read-only.
+
+        Only the lines in *wavelength_range*, unless *full_range*.
+        ``None`` when the list has no lines loaded.
+        """
+        self._ensure_data_loaded()
+        return self._raw_lines_data if full_range else self._get_active_raw_data()
+
     def _get_lam_order(self) -> int:
         """Wavelength order of ``_raw_lines_data``, worked out on first use.
 

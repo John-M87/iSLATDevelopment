@@ -101,11 +101,12 @@ class Intensity(WavelengthRangeMixin):
         # ((n_lines, dv_max), neighbour tables or None) of the last overlap
         # calculation (see _get_perline_tables).
         self._perline_tables: Optional[tuple] = None
-        # (raw lines, (t_kin, n_mol, dv, method), intensity, tau) of the last
-        # full-range calculation (see _compute_full_range_intensity).
+        # (raw lines, partition function, (t_kin, n_mol, dv, method, quadrature),
+        # intensity, tau) of the last full-range calculation (see _compute_full_range_intensity).
         self._full_range_cache: tuple | None = None
-        # (raw lines, file name, Intensity): the unfiltered line list and its
-        # Intensity, kept between parameter changes (see _compute_full_range_intensity).
+        # ((raw lines, partition function, wavelength range), Intensity): the
+        # Intensity of the unfiltered line list, kept between parameter changes
+        # (see _compute_full_range_intensity).
         self._full_range_helper: tuple | None = None
         # {"full" / "active": (raw lines, lev_up, lev_low)}: the level labels
         # converted to pandas strings once per line array (see _build_table).
@@ -1007,12 +1008,7 @@ class Intensity(WavelengthRangeMixin):
         -------
         pandas.DataFrame
         """
-        self.molecule._ensure_data_loaded()
-
-        if full_range:
-            raw = self.molecule._raw_lines_data
-        else:
-            raw = self.molecule._get_active_raw_data()
+        raw = self.molecule.raw_lines(full_range=full_range)
 
         if raw is None or len(raw) == 0:
             return pd.DataFrame(columns=list(self._TABLE_COLUMNS))
@@ -1065,18 +1061,17 @@ class Intensity(WavelengthRangeMixin):
         return lev_up, lev_low
 
     def _compute_full_range_intensity(self, raw) -> tuple:
-        """Compute intensity and tau for all lines in the HITRAN file.
+        """Compute intensity and tau for all lines of the line list, ignoring its wavelength range.
 
-        Creates a temporary unfiltered MoleculeLineList and Intensity
-        object, then runs the standard calculation pipeline with the
+        Runs the standard calculation on this line list without its
+        wavelength range (``without_wavelength_range``), with the
         same physical parameters (t_kin, n_mol, dv) stored on this
         instance. This avoids duplicating any calculation logic.
 
         Parameters
         ----------
         raw : structured np.ndarray
-            The full ``_raw_lines_data`` array from the parent
-            MoleculeLineList.
+            ``self.molecule.raw_lines(full_range=True)``.
 
         Returns
         -------
@@ -1089,34 +1084,29 @@ class Intensity(WavelengthRangeMixin):
         if self._t_kin is None or self._n_mol is None or self._dv is None:
             return np.full(n_rows, np.nan), np.full(n_rows, np.nan)
 
-        # The result depends only on the line list and the parameters, and it
-        # is asked for on every population-diagram redraw (each selection):
-        # reuse the last one when neither changed.  The arrays are read-only
-        # because callers get the cached objects.
+        # The result depends only on the line data, partition function and
+        # parameters, and it is asked for on every population-diagram redraw
+        # (each selection): reuse the last one when none changed.  The arrays
+        # are read-only because callers get the cached objects.
         params = (self._t_kin, self._n_mol, self._dv, self._method or "curve_growth",
                   Intensity._GAUSS_QUAD_VERSION)
+        partition = self.molecule.partition_function
         cached = self._full_range_cache
-        if cached is not None and cached[0] is raw and cached[1] == params:
-            return cached[2], cached[3]
+        if cached is not None and cached[0] is raw and cached[1] is partition and cached[2] == params:
+            return cached[3], cached[4]
 
-        # An unfiltered MoleculeLineList and Intensity so the full calculation
-        # pipeline runs over all lines.  They depend only on the line data, so
-        # they are kept for the next parameter change of the same line array
-        # and file: re-opening the file and recomputing the per-line constants
-        # was most of the cost of each change.
-        filename = self.molecule._filename
+        # An Intensity over this line list without its wavelength range, so
+        # the full calculation runs over all lines.  It shares the loaded line
+        # data and is kept for the next parameter change while the line data,
+        # partition function and range stay the same: recomputing the per-line
+        # constants was most of the cost of each change.
+        key = (raw, partition, self.molecule.wavelength_range)
         with Intensity._FULL_RANGE_LOCK:
             helper = self._full_range_helper
-            if helper is None or helper[0] is not raw or helper[1] != filename:
-                from .MoleculeLineList import MoleculeLineList as _MLL
-                tmp_mll = _MLL(
-                    molecule_id=self.molecule.molecule_id,
-                    filename=filename,
-                    wavelength_range=None,
-                )
-                helper = (raw, filename, Intensity(tmp_mll, wavelength_range=None))
+            if helper is None or any(a is not b for a, b in zip(helper[0], key)):
+                helper = (key, Intensity(self.molecule.without_wavelength_range(), wavelength_range=None))
                 self._full_range_helper = helper
-            tmp_intens = helper[2]
+            tmp_intens = helper[1]
             try:
                 tmp_intens.calc_intensity(
                     t_kin=self._t_kin,
@@ -1134,16 +1124,12 @@ class Intensity(WavelengthRangeMixin):
             full_i.setflags(write=False)
             if full_t is not None:
                 full_t.setflags(write=False)
-            self._full_range_cache = (raw, params, full_i, full_t)
+            self._full_range_cache = (raw, partition, params, full_i, full_t)
             return (full_i, full_t)
 
-        # The rebuild did not line up with *raw*.  This happens whenever the
-        # line list has no source file to rebuild from - a filtered or
-        # otherwise synthesized MoleculeLineList - in which case the temporary
-        # list comes back empty.  For such a list there is no wider range to
-        # widen to, so the arrays already computed on this instance ARE the
-        # full-range arrays.  Returning them keeps the row counts consistent;
-        # anything else would build a DataFrame from mismatched columns.
+        # The full calculation failed or did not line up with *raw*.  When the
+        # arrays on this instance cover the same lines, they are the
+        # full-range result; otherwise NaN keeps the table's columns aligned.
         if self._intensity is not None and len(self._intensity) == n_rows:
             tau = (self._tau if self._tau is not None
                    and len(self._tau) == n_rows else np.full(n_rows, np.nan))

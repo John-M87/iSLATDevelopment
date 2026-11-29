@@ -433,8 +433,8 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         section.mark("calc_complete")
 
         intensity_data = {
-            'intensity_array': self.intensity._intensity.copy() if self.intensity._intensity is not None else None,
-            'tau_array': self.intensity._tau.copy() if self.intensity._tau is not None else None
+            'intensity_array': self.intensity.intensity.copy() if self.intensity.intensity is not None else None,
+            'tau_array': self.intensity.tau.copy() if self.intensity.tau is not None else None
         }
         
         self._intensity_cache = {

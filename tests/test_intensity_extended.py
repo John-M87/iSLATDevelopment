@@ -480,14 +480,7 @@ class TestWavelengthRangeExtensionIntensity(_IntensityTestBase):
 
 
 class TestFullRangeWithoutSourceFile(_IntensityTestBase):
-    """build_table(full_range=True) on a line list with no file to rebuild from.
-
-    _compute_full_range_intensity rebuilds a temporary MoleculeLineList from
-    the parent's ``_filename`` to compute intensities over every line.  A list
-    built from ``lines_data`` - a filtered subset, or any test fixture - has no
-    such file, so the rebuild comes back empty.  Returning those zero-length
-    arrays produced a DataFrame built from mismatched columns.
-    """
+    """build_table(full_range=True) on a line list built in memory, with no file behind it."""
 
     def _intensity(self, n_lines=8):
         from iSLAT.Modules.DataTypes.Intensity import Intensity
@@ -597,29 +590,25 @@ class TestPopulationDataAlignsWithPandasTable(_IntensityTestBase):
 class TestFullRangeCache(_IntensityTestBase):
     """The full-range intensities behind the population diagram are reused.
 
-    The population diagram asks for them on every redraw.  Recomputing means
-    rebuilding the whole line list from its file and recalculating every
-    line (~60 ms for H2O), so the result is kept until the parameters or
-    the line list change.  The rebuild from file is replaced here by an
-    in-memory copy of the same lines, counted per call.
+    The population diagram asks for them on every redraw, so the result is
+    kept until the parameters change, and the Intensity over the unfiltered
+    list until the line data, partition function or wavelength range change.
+    Each new unfiltered Intensity is counted by its ``without_wavelength_range`` call.
     """
 
     N_LINES = 12
 
     @pytest.fixture
     def rebuilds(self, monkeypatch):
-        import iSLAT.Modules.DataTypes.MoleculeLineList as mll_module
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         calls = []
-        n_lines = self.N_LINES
-        real = mll_module.MoleculeLineList
+        real = MoleculeLineList.without_wavelength_range
 
-        def molecule_line_list(*args, **kwargs):
-            if "lines_data" in kwargs:      # in-memory lists (this test's own) are built normally
-                return real(*args, **kwargs)
-            calls.append(kwargs)            # the full-range rebuild from file
-            return self._make_line_list(n_lines=n_lines)
+        def without_wavelength_range(mll):
+            calls.append(mll)
+            return real(mll)
 
-        monkeypatch.setattr(mll_module, "MoleculeLineList", molecule_line_list)
+        monkeypatch.setattr(MoleculeLineList, "without_wavelength_range", without_wavelength_range)
         return calls
 
     def _intensity(self):
@@ -688,13 +677,27 @@ class TestFullRangeCache(_IntensityTestBase):
         for table, expected in earlier:
             np.testing.assert_array_equal(table["intens"].to_numpy(), expected)
 
-    def test_new_file_rebuilds_the_full_list(self, rebuilds):
+    def test_new_partition_function_rebuilds(self, rebuilds):
+        inten = self._intensity()
+        before = inten.build_table(full_range=True)["intens"].to_numpy()
+        pf = inten.molecule.partition_function
+        inten.molecule.set_partition_function(pf.t, pf.q * 2.0)
+        after = inten.build_table(full_range=True)["intens"].to_numpy()
+        assert len(rebuilds) == 2
+        assert not np.allclose(before, after)
+
+    def test_range_set_later_rebuilds_over_all_lines(self, rebuilds):
         inten = self._intensity()
         inten.build_table(full_range=True)
-        inten.molecule._filename = "another_file.par"
+        inten.wavelength_range = (12.5, 16.5)
         inten.calc_intensity(t_kin=900.0, n_mol=1e20, dv=2.0)
-        inten.build_table(full_range=True)
+        full = inten.build_table(full_range=True)
         assert len(rebuilds) == 2
+        assert len(full) == self.N_LINES
+        from iSLAT.Modules.DataTypes.Intensity import Intensity
+        fresh = Intensity(self._make_line_list(n_lines=self.N_LINES))
+        fresh.calc_intensity(t_kin=900.0, n_mol=1e20, dv=2.0)
+        np.testing.assert_array_equal(full["intens"].to_numpy(), fresh.intensity)
 
     def test_new_line_list_recalculates(self, rebuilds):
         inten = self._intensity()
@@ -738,8 +741,16 @@ class TestFullRangeCache(_IntensityTestBase):
         inten.molecule._raw_lines_data = new
         assert inten.build_table()["lev_up"].iloc[0] == "replaced"
 
-    def test_list_without_source_file_is_not_cached(self):
-        # The rebuild comes back empty; the active arrays are used and nothing is cached.
+    def test_list_without_source_file_is_cached(self):
         inten = self._intensity()
         inten.build_table(full_range=True)
-        assert inten._full_range_cache is None
+        assert inten._full_range_cache is not None
+
+    def test_in_memory_list_with_range_covers_all_lines(self):
+        """A list with no file behind it still widens to all its lines."""
+        from iSLAT.Modules.DataTypes.Intensity import Intensity
+        inten = Intensity(self._make_line_list(n_lines=self.N_LINES), wavelength_range=(12.5, 16.5))
+        inten.calc_intensity(t_kin=500.0, n_mol=1e20, dv=2.0)
+        assert len(inten.intensity) < self.N_LINES
+        full = inten.build_table(full_range=True)
+        np.testing.assert_array_equal(full["intens"].to_numpy(), self._intensity().intensity)
