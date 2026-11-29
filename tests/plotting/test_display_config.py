@@ -48,6 +48,18 @@ class TestDetectScaleFactor:
         result = _detect_macos_scale_factor()
         assert result in (1.0, 2.0)
 
+    @pytest.mark.skipif(platform.system() != "Darwin", reason="macOS only")
+    def test_macos_detector_runs_no_subprocess(self, monkeypatch):
+        """It reads CoreGraphics; the old system_profiler call cost ~0.2 s (up to 3 s) at import."""
+        import subprocess
+
+        def no_subprocess(*args, **kwargs):
+            raise AssertionError(f"subprocess started: {args}")
+
+        monkeypatch.setattr(subprocess, "run", no_subprocess)
+        monkeypatch.setattr(subprocess, "Popen", no_subprocess)
+        assert _detect_macos_scale_factor() in (1.0, 2.0)
+
     def test_linux_detector_fallback(self):
         """Linux detector should fall back to 1.0 when xrdb is unavailable."""
         # On macOS/CI this will hit the fallback

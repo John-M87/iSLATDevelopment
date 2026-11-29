@@ -36,18 +36,35 @@ import matplotlib
 # System detection helpers (pure functions — no side effects)
 # ======================================================================
 
+_CORE_GRAPHICS = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
+
 def _detect_macos_scale_factor() -> float:
-    """Return the macOS display scale factor (2.0 on Retina, 1.0 otherwise)."""
+    """Return the main display's backing scale factor (2.0 on Retina, 1.0 otherwise).
+
+    The ratio of the display mode's pixel width to its point width, from
+    CoreGraphics.  The first call connects to the window server, which Tk
+    then reuses, so it costs no start-up time.
+    """
     try:
-        result = subprocess.run(
-            ["system_profiler", "SPDisplaysDataType"],
-            capture_output=True, text=True, timeout=3,
-        )
-        if "Retina" in result.stdout:
-            return 2.0
+        import ctypes
+        cg = ctypes.CDLL(_CORE_GRAPHICS)
+        cg.CGMainDisplayID.restype = ctypes.c_uint32
+        cg.CGDisplayCopyDisplayMode.restype = ctypes.c_void_p
+        cg.CGDisplayCopyDisplayMode.argtypes = [ctypes.c_uint32]
+        for name in ("CGDisplayModeGetPixelWidth", "CGDisplayModeGetWidth"):
+            getattr(cg, name).restype = ctypes.c_size_t
+            getattr(cg, name).argtypes = [ctypes.c_void_p]
+        cg.CGDisplayModeRelease.argtypes = [ctypes.c_void_p]
+        mode = cg.CGDisplayCopyDisplayMode(cg.CGMainDisplayID())
+        if not mode:
+            return 1.0
+        try:
+            pixels, points = cg.CGDisplayModeGetPixelWidth(mode), cg.CGDisplayModeGetWidth(mode)
+        finally:
+            cg.CGDisplayModeRelease(mode)
+        return max(1.0, float(round(pixels / points))) if points else 1.0
     except Exception:
-        pass
-    return 1.0
+        return 1.0
 
 def _detect_windows_scale_factor() -> float:
     """Return the Windows DPI scale factor (e.g. 1.25, 1.5, 2.0)."""
