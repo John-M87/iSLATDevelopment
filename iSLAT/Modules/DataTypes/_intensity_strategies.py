@@ -100,9 +100,10 @@ class RadexStrategy:
 class CurveOfGrowthStrategy:
     """Full curve-of-growth with overlap treatment (McCaskill et al. 2026).
 
-    Delegates to ``Intensity._fint_multi`` which handles isolated-line
-    fast paths, tau-regime shortcuts, and multi-line Gauss-Legendre
-    quadrature for blended groups.
+    Delegates to ``Intensity._fint_multi``: the isolated-line fast path
+    (with its tau-regime shortcut) when no line has a neighbour, otherwise
+    Gauss-Legendre quadrature on a window per line, with the opacity of
+    the neighbouring lines summed in.
     """
 
     __slots__ = ()
@@ -175,19 +176,17 @@ DEFAULT_STRATEGIES: dict[str, IntensityStrategy] = {
 #: See :meth:`Intensity.available_strategies` / :meth:`Intensity.describe_strategy`.
 STRATEGY_DESCRIPTIONS: dict[str, tuple[str, str]] = {
     "curve_growth": (
-        "Curve of growth (with line overlap)",
-        "Full curve-of-growth integral (McCaskill et al. 2026). Lines that "
-        "overlap in velocity are integrated together, so blended optically "
-        "thick lines are not over-counted. Default.",
+        "Curve of growth with line overlap",
+        "Default. Overlapping lines share their opacity, so blends of thick "
+        "lines are not over-counted (McCaskill et al. 2026).",
     ),
     "curve_growth_no_overlap": (
-        "Curve of growth (no overlap)",
-        "The same curve-of-growth integral, but every line is treated "
-        "independently (Banzatti et al. 2012).",
+        "Curve of growth without overlap",
+        "Each line is calculated on its own (Banzatti et al. 2012).",
     ),
     "radex": (
-        "RADEX (1 - e^−τ)",
-        "Simple expression used e.g. in RADEX (van der Tak et al. 2007). "
-        "Saturates at τ ≈ a few; identical to the curve of growth for τ < 1.",
+        "RADEX (1 - exp(-tau))",
+        "Simpler expression from RADEX (van der Tak et al. 2007). Matches the "
+        "curve of growth for tau below 1 and saturates above a few.",
     ),
 }

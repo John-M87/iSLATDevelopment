@@ -288,15 +288,18 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
 
         Covers :attr:`INTENSITY_AFFECTING_PARAMS` (per-line intensity and
         optical depth), :attr:`LINE_FLUX_SCALE_PARAMS` (emitting area over
-        distance squared) and the line data itself, through the count of
-        line-list and partition-function replacements.  Views that show
-        per-line quantities (e.g. the population diagram) compare it with the
-        value they last drew with to decide whether to redraw.
+        distance squared), the line data itself, through the count of
+        line-list and partition-function replacements, and the quadrature
+        rule of the curve-of-growth integral (``Intensity.set_quadrature``).
+        Views that show per-line quantities (e.g. the population diagram)
+        compare it with the value they last drew with to decide whether to
+        redraw.
         """
         return (
             tuple(getattr(self, p) for p in sorted(self.INTENSITY_AFFECTING_PARAMS)),
             tuple(getattr(self, p) for p in self.LINE_FLUX_SCALE_PARAMS),
             getattr(self, '_line_list_version', 0),
+            _get_intensity_module()._GAUSS_QUAD_VERSION,
         )
 
     def _compute_full_parameter_hash(self):

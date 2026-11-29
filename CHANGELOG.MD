@@ -2,6 +2,12 @@
 
 ## v5.03.06 - November 30, 2026
 
+### New Features
+
+#### Molecules & Intensity
+- The curve-of-growth quadrature rule is configurable with the user settings `intensity_quadrature_points` (default 20) and `intensity_quadrature_half_width` (in Doppler widths, default 6); the defaults give the same intensities as before. More points are more accurate for optically thick lines (40 points: about 0.01 percent instead of up to about 1.5 percent) at about 40 percent more calculation time. From code: `Intensity.set_quadrature()` / `Intensity.quadrature()`
+- Added both values to the `Intensity Settings` window (`Manage Molecules` menu), with a `Defaults` button; `Apply` recalculates the models, redraws the plots and saves the values
+
 ## v5.03.05 - November 7, 2026
 
 ### New Features
@@ -72,6 +78,11 @@
   - The control panel now builds its global parameter and model wavelength range controls, and follows active-molecule and global parameter changes, even when it starts with no molecules (previously these were missing or stuck for the whole session)
   - Deleting the last molecule, or loading a save file with no molecules, now leaves no active molecule (`Selected Molecule: None`) instead of one that no longer exists; `MoleculeDict` also drops deleted molecules from the comparison molecules
   - Adding a molecule from a HITRAN file when there is no active molecule makes it the active one
+- Fixed the intensities of overlapping lines in the default `Curve of growth (with line overlap)` method (`method="curve_growth"`). Lines less than one FWHM apart were chained into groups, and each group was integrated on a single window around its opacity-weighted centre. In groups of up to 32 lines, the lines further than ~3.6 Δv from that centre lost their flux. Larger groups (the Q-branches of HCN, C2H2 and CO2) were integrated as if their lines did not overlap at all, which gave too much flux: +10% and +17% in the HCN and C2H2 Q-branches near 14 μm for a fit with Δv ~ 20 km/s. Every line is now integrated on its own window, with the opacity of all lines within 7 Doppler widths (~4.2 FWHM) summed in (new module `iSLAT.Modules.DataTypes._overlap_perline`). This fixes the too-high HCN / C2H2 / CO2 Q-branches of the GUI models, and the flux lost by the batch path (`Intensity.prepare_overlap_structure()` + `calc_intensity_batch_fast()`), which always used one window per group
+  - Lines 1-4 FWHM apart now interact too (the grouping only linked lines less than 1 FWHM apart), so moderately blended lines of other molecules (e.g. H2O, CO2) change slightly. Line lists without any overlapping lines give exactly the same intensities as before
+  - In line lists with overlapping lines, optically thin lines (τ < 0.01) are now integrated exactly as well. The linear shortcut they used before is up to 0.35% too high; line lists without any overlap still use it
+  - Line-dense molecules take longer per calculation (C2H2 between 10 and 18 μm at Δv ~ 20 km/s: ~18 ms instead of ~6 ms). The overlap integral runs on up to 8 threads; the environment variable `ISLAT_INTENSITY_THREADS` sets another number
+  - `ctx['overlap']` from `prepare_overlap_structure()` now holds the per-line neighbour tables (`tables`) and their summary (`n_isolated`, `n_blended_lines`, `mean_neighbors`, `max_neighbors`, `n_slots`) instead of the group structure (`groups`, `size_buckets`, `n_groups`, ...). `all_isolated` is unchanged
 
 ### Code Quality
 - Bumped version to `v5.03.05`

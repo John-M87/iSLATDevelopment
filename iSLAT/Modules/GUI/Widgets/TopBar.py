@@ -282,7 +282,7 @@ class TopBar(ResizableFrame):
             add_molecule_label:                    action_description("add_molecule"),
             "Sort Molecules":                      "Sort the molecules in the control panel\nby a chosen property (temperature, radius,\ncolumn density, …), ascending or descending.",
             "Bulk Apply Properties":               "Set one or more properties on many molecules\nat once, optionally only the visible ones.",
-            "Intensity Settings":                  "Choose how line intensities are calculated\nfrom the optical depth: curve of growth\n(with or without line overlap) or RADEX.\nApplies to all molecules and is saved\nas the default.",
+            "Intensity Settings":                  "Choose how line intensities are calculated\nfrom the optical depth, and the curve of\ngrowth integration points.\nApplies to all molecules.",
             export_models_label:                   action_description("export_models"),
             save_params_label:                     action_description("save_parameters"),
             load_params_label:                     action_description("load_parameters"),

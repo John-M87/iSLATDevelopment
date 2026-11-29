@@ -21,6 +21,8 @@
     "retina_plots": true,
     "clear_old_fits": true,
     "intensity_opacity_overlap_setting": true,
+    "intensity_quadrature_points": 20,
+    "intensity_quadrature_half_width": 6.0,
     "default_spectra_file_to_load": null,
     "default_line_list_to_load": null,
     "restore_sample_on_startup": false,
