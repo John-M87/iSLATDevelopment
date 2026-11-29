@@ -49,7 +49,7 @@ CORE_EXP_MIN = 1.0e-11           # core nodes: exp(-x^2) above this (the 12 cent
 CHUNK_ELEMS = 1_000_000          # rows * nodes * width per job (bounds the float32 temporaries)
 PARALLEL_MIN_WORK = 1_000_000    # pair-node evaluations below which a call runs inline
 WIDTH_STEPS = 4                  # padded neighbour widths per octave
-OVERLAP_CACHE_DEFAULT_BYTES = 128 * 2 ** 20   # geometry + Gaussian weights kept between calls
+OVERLAP_CACHE_DEFAULT_BYTES = 192 * 2 ** 20   # geometry + Gaussian weights kept between calls (fits a large list and its population-diagram helper)
 _PENDING_MAX = 256               # request keys remembered for the build-on-second-request rule
 _TWO_SQRT_LN2 = 2.0 * np.sqrt(np.log(2.0))
 

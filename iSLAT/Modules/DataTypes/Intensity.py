@@ -383,7 +383,7 @@ class Intensity(WavelengthRangeMixin):
 
     @staticmethod
     def set_overlap_cache_limit(max_bytes: int) -> None:
-        """Set the byte budget of the overlap cache (0 disables it; default 128 MiB)."""
+        """Set the byte budget of the overlap cache (0 disables it; default 192 MiB)."""
         _overlap.set_overlap_cache_limit(max_bytes)
 
     @staticmethod
