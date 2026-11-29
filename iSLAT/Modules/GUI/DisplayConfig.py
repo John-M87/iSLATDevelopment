@@ -146,9 +146,7 @@ def _build_config() -> _DisplayConfig:
     # On Windows / Linux we may need to nudge Tk's internal scaling.
     tk_scaling: Optional[float] = None
     system = platform.system()
-    if system == "Windows" and scale > 1.0:
-        tk_scaling = scale
-    elif system == "Linux" and scale > 1.0:
+    if system == "Windows" and scale > 1.0 or system == "Linux" and scale > 1.0:
         tk_scaling = scale
 
     return _DisplayConfig(

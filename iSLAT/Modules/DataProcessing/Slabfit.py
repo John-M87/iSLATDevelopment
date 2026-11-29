@@ -301,7 +301,7 @@ class _SlabPipeline:
             R=config['model_line_width'],
             distance=config['distance'],
             keplerian_fwhm=config.get('keplerian_fwhm', 0.0),
-            R_func=config.get('profile', None),
+            R_func=config.get('profile'),
         )
 
     # ------------------------------------------------------------------

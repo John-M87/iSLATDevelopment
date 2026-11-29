@@ -158,8 +158,8 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
 
         # Format-neutral line data source (takes precedence over hitran_data
         # when present).  Accepted values: any file path string.
-        self._line_data_source = kwargs.get('line_data_source', None)
-        self._line_format = kwargs.get('line_format', None)  # "hitran", "csv", "saved", or None=auto
+        self._line_data_source = kwargs.get('line_data_source')
+        self._line_format = kwargs.get('line_format')  # "hitran", "csv", "saved", or None=auto
 
         self.initial_molecule_parameters = kwargs.get('initial_molecule_parameters', {})
 
@@ -307,12 +307,12 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         """Load parameters from user save data"""
         usd = self.user_save_data
         self.name = usd.get('Molecule Name', kwargs.get('name', 'Unknown Molecule'))
-        self.filepath = usd.get('File Path', kwargs.get('filepath', None))
+        self.filepath = usd.get('File Path', kwargs.get('filepath'))
         self.displaylabel = usd.get('Molecule Label', self.name)
-        self._temp_val = usd.get('Temp', kwargs.get('temp', None))
-        self._radius_val = usd.get('Rad', kwargs.get('radius', None))
-        self._n_mol_val = usd.get('N_Mol', kwargs.get('n_mol', None))
-        self.color = usd.get('Color', kwargs.get('color', None))
+        self._temp_val = usd.get('Temp', kwargs.get('temp'))
+        self._radius_val = usd.get('Rad', kwargs.get('radius'))
+        self._n_mol_val = usd.get('N_Mol', kwargs.get('n_mol'))
+        self.color = usd.get('Color', kwargs.get('color'))
         self._is_visible = usd.get('Vis', kwargs.get('is_visible', True))
         self._is_bold = self._to_bool(kwargs.get('is_bold', False))  # display-only; not persisted to save files
 
@@ -341,7 +341,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         self._temp_val = kwargs.get('temp', self.initial_molecule_parameters.get('t_kin', 300.0))
         self._radius_val = kwargs.get('radius', self.initial_molecule_parameters.get('radius_init', 1.0))
         self._n_mol_val = kwargs.get('n_mol', self.initial_molecule_parameters.get('n_mol', None))
-        self.color = kwargs.get('color', None)
+        self.color = kwargs.get('color')
         self._is_visible = kwargs.get('is_visible', True)
         self._is_bold = self._to_bool(kwargs.get('is_bold', False))
 

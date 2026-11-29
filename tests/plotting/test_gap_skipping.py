@@ -239,7 +239,7 @@ class TestFullSpectrumView:
         view._regenerate_layout()
         ax = view._plot.subplots[1]                               # 12-14 um, data up to 13 um
         x0, x1 = ax.get_xlim()
-        sel = (WAVE >= x0) & (WAVE <= x1)
+        sel = (x0 <= WAVE) & (x1 >= WAVE)
         assert ax.get_ylim() == pytest.approx((FLUX[sel].min(), FLUX[sel].max()))
 
     def test_exports_follow_the_setting(self):

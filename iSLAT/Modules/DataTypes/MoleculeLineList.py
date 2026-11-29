@@ -1115,9 +1115,7 @@ class MoleculeLineList(WavelengthRangeMixin):
             if include_extras and self._extra_fields:
                 n_active = len(active_data)
                 for col, values in self._extra_fields.items():
-                    if len(values) == n_active:
-                        df[col] = values
-                    elif self._wavelength_range is None and len(values) == len(self._raw_lines_data):
+                    if len(values) == n_active or self._wavelength_range is None and len(values) == len(self._raw_lines_data):
                         df[col] = values
 
             return df

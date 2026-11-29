@@ -156,7 +156,7 @@ class TestRowsLayout:
         spectra = _spectra()
         plot = _render(spectra, layout="rows", model_mode="data", y_data_sync="panel")
         ax = plot.subplots[1][2]
-        sel = (WAVE >= ax.get_xlim()[0]) & (WAVE <= ax.get_xlim()[1])
+        sel = (ax.get_xlim()[0] <= WAVE) & (ax.get_xlim()[1] >= WAVE)
         assert ax.get_ylim() == pytest.approx((spectra[2].flux[sel].min(), spectra[2].flux[sel].max()), rel=0.06)
         plot.close()
         plot = _render(spectra, layout="rows", model_mode="data", y_limits=(0.0, 1.0))

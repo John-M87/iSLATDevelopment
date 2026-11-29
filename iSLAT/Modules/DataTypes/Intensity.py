@@ -1865,7 +1865,7 @@ class Intensity(WavelengthRangeMixin):
             )
 
         threshold  = np.nanmax(F) / 100 if np.any(F > 0) else 0
-        valid_mask = F > threshold
+        valid_mask = threshold < F
 
         # Per-line FWHM (instrumental + Keplerian convolution)
         fwhm_instrumental_kms: Optional[np.ndarray] = None

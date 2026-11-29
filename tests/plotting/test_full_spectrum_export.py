@@ -118,7 +118,7 @@ class TestFullSpectrumPlotDisplayOptions:
         plot.generate_plot()
         for ax in plot.subplots.values():
             x0, x1 = ax.get_xlim()
-            sel = (WAVE >= x0) & (WAVE <= x1)
+            sel = (x0 <= WAVE) & (x1 >= WAVE)
             assert ax.get_ylim()[1] == pytest.approx(MODEL[sel].max() * (1 + 1 / 8), rel=1e-6)
         plot.close()
 
@@ -128,7 +128,7 @@ class TestFullSpectrumPlotDisplayOptions:
         # No visible model: the data rule (min .. max + max/8) applies.
         for ax in plot.subplots.values():
             x0, x1 = ax.get_xlim()
-            in_range = FLUX[(WAVE >= x0) & (WAVE <= x1)]
+            in_range = FLUX[(x0 <= WAVE) & (x1 >= WAVE)]
             assert ax.get_ylim() == pytest.approx((in_range.min(), in_range.max() * (1 + 1 / 8)))
         plot.close()
 

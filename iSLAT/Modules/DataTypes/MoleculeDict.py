@@ -1632,11 +1632,11 @@ class MoleculeDict(ObservableMixin, dict):
         for mol_name in molecule_names:
             if mol_name in self:
                 molecule = self[mol_name]
-                old_params = {param: getattr(molecule, param, None) for param in parameter_dict.keys()}
+                old_params = {param: getattr(molecule, param, None) for param in parameter_dict}
                 molecule.bulk_update_parameters(parameter_dict, skip_notification=True)
                 
                 # Check if any parameters actually changed
-                if any(old_params[param] != parameter_dict[param] for param in parameter_dict.keys() if param in old_params):
+                if any(old_params[param] != parameter_dict[param] for param in parameter_dict if param in old_params):
                     affected_molecules.append(mol_name)
         
         # Only invalidate cache for molecules that actually changed

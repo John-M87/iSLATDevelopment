@@ -70,7 +70,7 @@ def test_describe():
 
 
 def test_default_half_window_is_the_saved_line_default():
-    assert DEFAULT_HALF_WINDOW == pytest.approx(0.015)
+    assert pytest.approx(0.015) == DEFAULT_HALF_WINDOW
 
 
 # ---------------------------------------------------------------------------

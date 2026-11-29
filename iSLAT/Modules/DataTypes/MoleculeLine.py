@@ -67,16 +67,16 @@ class MoleculeLine:
         
         # Direct attribute assignment for better performance
         # Using .get() with proper type conversion for robustness
-        self.nr: Optional[Union[int, float]] = line_data.get('nr', None)
-        self.lev_up: Optional[Union[int, float]] = line_data.get('lev_up', None)
-        self.lev_low: Optional[Union[int, float]] = line_data.get('lev_low', None)
-        self.lam: Optional[float] = line_data.get('lam', None)
-        self.freq: Optional[float] = line_data.get('freq', None)
-        self.a_stein: Optional[float] = line_data.get('a_stein', None)
-        self.e_up: Optional[float] = line_data.get('e_up', None)
-        self.e_low: Optional[float] = line_data.get('e_low', None)
-        self.g_up: Optional[Union[int, float]] = line_data.get('g_up', None)
-        self.g_low: Optional[Union[int, float]] = line_data.get('g_low', None)
+        self.nr: Optional[Union[int, float]] = line_data.get('nr')
+        self.lev_up: Optional[Union[int, float]] = line_data.get('lev_up')
+        self.lev_low: Optional[Union[int, float]] = line_data.get('lev_low')
+        self.lam: Optional[float] = line_data.get('lam')
+        self.freq: Optional[float] = line_data.get('freq')
+        self.a_stein: Optional[float] = line_data.get('a_stein')
+        self.e_up: Optional[float] = line_data.get('e_up')
+        self.e_low: Optional[float] = line_data.get('e_low')
+        self.g_up: Optional[Union[int, float]] = line_data.get('g_up')
+        self.g_low: Optional[Union[int, float]] = line_data.get('g_low')
 
     def get_ndarray(self) -> np.ndarray:
         """

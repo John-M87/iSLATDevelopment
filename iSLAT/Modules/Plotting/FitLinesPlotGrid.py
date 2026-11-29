@@ -46,9 +46,9 @@ class FitLinesPlotGrid(CompositePlot):
         super().__init__(figsize=self.figsize, **kwargs)
 
         self.plt_extra_range = kwargs.get('plt_extra_range', 0.015)  # extra range to plot for each line
-        self.wave_data = kwargs.get('wave_data', None)
-        self.flux_data = kwargs.get('flux_data', None)
-        self.err_data = kwargs.get('err_data', None)
+        self.wave_data = kwargs.get('wave_data')
+        self.flux_data = kwargs.get('flux_data')
+        self.err_data = kwargs.get('err_data')
         self.fit_line_uncertainty = kwargs.get('fit_line_uncertainty', 3.0)
         # axs is set by _build_layout when generate_plot is called
         self.axs: Optional[np.ndarray] = None
