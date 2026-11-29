@@ -57,7 +57,7 @@ class Intensity(WavelengthRangeMixin):
     __slots__ = ('_molecule', '_intensity', '_tau', '_t_kin', '_n_mol', '_dv', '_method', '_cache_valid', '_sorted_idx', '_sorted_freq',
                  '_cached_line_scalar', '_cached_e_delta', '_cached_dv_star',
                  '_cached_freq_ratio', '_wavelength_range', '_full_range_cache',
-                 '_full_range_helper', '_table_strings', '_perline_tables')
+                 '_full_range_helper', '_table_strings', '_perline_tables', '_quad_version')
     
     def __init__(self, molecule_line_list: 'MoleculeLineList',
                  wavelength_range: tuple | None = None) -> None:
@@ -89,6 +89,7 @@ class Intensity(WavelengthRangeMixin):
         self._n_mol: float | None = None
         self._dv: float | None = None
         self._method: str | None = None  # calculation method of the cached result
+        self._quad_version: int | None = None  # quadrature rule of the cached result (see set_quadrature)
         self._cache_valid: bool = False
         self._sorted_idx: np.ndarray | None = None
         self._sorted_freq: np.ndarray | None = None
@@ -203,6 +204,18 @@ class Intensity(WavelengthRangeMixin):
             
             return out
 
+    # Curve-of-growth quadrature: a Gauss-Legendre rule of _GAUSS_QUAD_POINTS
+    # nodes on [-_GAUSS_QUAD_HALF_WIDTH, +_GAUSS_QUAD_HALF_WIDTH], in Doppler
+    # parameters b = dv / (2 sqrt(ln 2)) from the line centre.  Set with
+    # set_quadrature() (the user settings "intensity_quadrature_points" /
+    # "intensity_quadrature_half_width").
+    DEFAULT_QUADRATURE_POINTS = 20
+    DEFAULT_QUADRATURE_HALF_WIDTH = 6.0
+    _GAUSS_QUAD_POINTS = DEFAULT_QUADRATURE_POINTS
+    _GAUSS_QUAD_HALF_WIDTH = DEFAULT_QUADRATURE_HALF_WIDTH
+    #: Bumped on every rule change; results computed with another rule are recomputed.
+    _GAUSS_QUAD_VERSION = 0
+
     # Pre-computed Gaussian quadrature points and weights for maximum efficiency
     _GAUSS_QUAD_X = None
     _GAUSS_QUAD_W = None
@@ -273,25 +286,91 @@ class Intensity(WavelengthRangeMixin):
     def _initialize_gauss_quad(cls):
         """Initialize Gaussian quadrature points and weights once for all calculations."""
         if not cls._GAUSS_QUAD_INITIALIZED:
+            n_points = cls._GAUSS_QUAD_POINTS
+            half_width = cls._GAUSS_QUAD_HALF_WIDTH
             try:
                 from numpy.polynomial.legendre import leggauss
-                x_quad, w_quad = leggauss(20)
-                # Transform from [-1,1] to [-6,6] and pre-compute exp(-x^2)
-                #cls._GAUSS_QUAD_X = np.exp(-(6.0 * x_quad) ** 2)  # Pre-compute exp(-x^2)
-                cls._GAUSS_QUAD_X = 6.0 * x_quad  # Store actual quadrature points
+                x_quad, w_quad = leggauss(n_points)
+                # Transform from [-1, 1] to [-half_width, half_width] and pre-compute exp(-x^2)
+                cls._GAUSS_QUAD_X = half_width * x_quad  # Store actual quadrature points
                 cls._GAUSS_QUAD_EXP = np.exp(-(cls._GAUSS_QUAD_X ** 2))
-                cls._GAUSS_QUAD_W = 6.0 * w_quad
+                cls._GAUSS_QUAD_W = half_width * w_quad
                 cls._GAUSS_QUAD_SQRT_PI_SUM = float(np.dot(cls._GAUSS_QUAD_W, cls._GAUSS_QUAD_EXP))
                 cls._GAUSS_QUAD_INITIALIZED = True
             except ImportError:
-                # Fallback to scipy method if numpy.polynomial not available
-                fixed_quad = _get_scipy()
-                # Use a simple tau value to initialize quadrature
-                cls._GAUSS_QUAD_X = np.linspace(-6, 6, 20)  # Store actual x values
+                # Fallback if numpy.polynomial is not available: uniform nodes and weights
+                cls._GAUSS_QUAD_X = np.linspace(-half_width, half_width, n_points)
                 cls._GAUSS_QUAD_EXP = np.exp(-(cls._GAUSS_QUAD_X ** 2))
-                cls._GAUSS_QUAD_W = np.ones(20) * (12.0 / 20.0)  # Simple uniform weighting
+                cls._GAUSS_QUAD_W = np.ones(n_points) * (2.0 * half_width / n_points)
                 cls._GAUSS_QUAD_SQRT_PI_SUM = float(np.dot(cls._GAUSS_QUAD_W, cls._GAUSS_QUAD_EXP))
                 cls._GAUSS_QUAD_INITIALIZED = True
+
+    @staticmethod
+    def _check_quadrature_points(points) -> int:
+        """*points* as an int, or ValueError unless it is a whole number >= 2."""
+        if isinstance(points, (bool, np.bool_)):
+            raise ValueError(f"quadrature points must be an integer >= 2, got {points!r}")
+        if isinstance(points, (float, np.floating)) and float(points).is_integer():
+            points = int(points)
+        if not isinstance(points, (int, np.integer)) or points < 2:
+            raise ValueError(f"quadrature points must be an integer >= 2, got {points!r}")
+        return int(points)
+
+    @staticmethod
+    def _check_quadrature_half_width(half_width) -> float:
+        """*half_width* as a float, or ValueError unless it is a finite number > 0."""
+        if isinstance(half_width, (bool, np.bool_, str)):
+            raise ValueError(f"quadrature half width must be a number > 0, got {half_width!r}")
+        try:
+            value = float(half_width)
+        except (TypeError, ValueError):
+            raise ValueError(f"quadrature half width must be a number > 0, got {half_width!r}") from None
+        if not np.isfinite(value) or value <= 0:
+            raise ValueError(f"quadrature half width must be a number > 0, got {half_width!r}")
+        return value
+
+    @classmethod
+    def quadrature(cls) -> tuple[int, float]:
+        """The curve-of-growth quadrature rule: ``(points, half_width)``."""
+        return cls._GAUSS_QUAD_POINTS, cls._GAUSS_QUAD_HALF_WIDTH
+
+    @classmethod
+    def set_quadrature(cls, points: int | None = None, half_width: float | None = None) -> tuple[int, float]:
+        """Set the Gauss-Legendre rule of the curve-of-growth integral; returns ``(points, half_width)``.
+
+        Every line's integral runs over ``points`` nodes on
+        ``[-half_width, +half_width]`` Doppler parameters
+        (b = dv / (2 sqrt(ln 2))) from its centre; the default is
+        :attr:`DEFAULT_QUADRATURE_POINTS` (20) nodes on
+        :attr:`DEFAULT_QUADRATURE_HALF_WIDTH` (plus or minus 6).  More nodes integrate
+        optically thick lines more accurately (the 20-node rule is about 1 to 1.5 percent
+        off for tau of 10 to 100) at proportionally more cost; the half width
+        must reach past the saturated core, sqrt(ln tau) b.  ``None`` keeps
+        the current value.  The iSLAT GUI sets it from the user settings
+        ``intensity_quadrature_points`` / ``intensity_quadrature_half_width``.
+
+        Intensities computed afterwards use the new rule: an ``Intensity``
+        recomputes on its next :meth:`calc_intensity`.  Molecules keep the
+        intensities they already hold until they recompute (any parameter
+        change, or ``Molecule.force_recalculate()``), and batch contexts made
+        with :meth:`prepare_batch_context` keep the rule they were made with.
+
+        Raises
+        ------
+        ValueError
+            If *points* is not an integer >= 2 or *half_width* not a finite
+            number > 0.
+        """
+        new_points = cls._GAUSS_QUAD_POINTS if points is None else cls._check_quadrature_points(points)
+        new_half_width = (cls._GAUSS_QUAD_HALF_WIDTH if half_width is None
+                          else cls._check_quadrature_half_width(half_width))
+        if (new_points, new_half_width) != (cls._GAUSS_QUAD_POINTS, cls._GAUSS_QUAD_HALF_WIDTH):
+            cls._GAUSS_QUAD_POINTS = new_points
+            cls._GAUSS_QUAD_HALF_WIDTH = new_half_width
+            cls._GAUSS_QUAD_INITIALIZED = False
+            cls._GAUSS_QUAD_VERSION += 1
+            cls._initialize_gauss_quad()
+        return cls._GAUSS_QUAD_POINTS, cls._GAUSS_QUAD_HALF_WIDTH
 
     def _fint_multi(self, center_tau: np.ndarray, dv_cond: np.ndarray,
                    bb_vals: np.ndarray, freq_ratio: np.ndarray, sqrt_ln2_inv: float,
@@ -635,6 +714,7 @@ class Intensity(WavelengthRangeMixin):
             self._n_mol == n_mol and
             self._dv == dv and
             self._method == method and
+            getattr(self, '_quad_version', None) == Intensity._GAUSS_QUAD_VERSION and
             self._intensity is not None):
             log_timing("Intensity.calc_intensity(cache_hit)", time.perf_counter() - start_time, verbose=False)
             return
@@ -653,6 +733,7 @@ class Intensity(WavelengthRangeMixin):
         self._n_mol = n_mol
         self._dv = dv
         self._method = method
+        self._quad_version = Intensity._GAUSS_QUAD_VERSION
         self._tau = tau
         self._intensity = intensity
         self._cache_valid = True
@@ -1012,7 +1093,8 @@ class Intensity(WavelengthRangeMixin):
         # is asked for on every population-diagram redraw (each selection):
         # reuse the last one when neither changed.  The arrays are read-only
         # because callers get the cached objects.
-        params = (self._t_kin, self._n_mol, self._dv, self._method or "curve_growth")
+        params = (self._t_kin, self._n_mol, self._dv, self._method or "curve_growth",
+                  Intensity._GAUSS_QUAD_VERSION)
         cached = self._full_range_cache
         if cached is not None and cached[0] is raw and cached[1] == params:
             return cached[2], cached[3]
@@ -2053,3 +2135,38 @@ def _register_standard_entries() -> None:
     Intensity.AxisRegistry = PlotAxisRegistry  # type: ignore[attr-defined]
 
 _register_standard_entries()
+
+# ----------------------------------------------------------------------
+# Quadrature rule from the user settings
+# ----------------------------------------------------------------------
+#: User-settings keys of the curve-of-growth quadrature rule (see Intensity.set_quadrature).
+QUADRATURE_POINTS_SETTING_KEY = "intensity_quadrature_points"
+QUADRATURE_HALF_WIDTH_SETTING_KEY = "intensity_quadrature_half_width"
+
+
+def apply_quadrature_settings(user_settings: dict) -> tuple[int, float]:
+    """Set :meth:`Intensity.set_quadrature` from *user_settings*; returns ``(points, half_width)``.
+
+    Reads ``intensity_quadrature_points`` (default 20) and
+    ``intensity_quadrature_half_width`` (default 6, in Doppler parameters).
+    A missing value takes the default; an invalid one is reported and takes
+    the default too, so a bad settings file never stops iSLAT from starting.
+    """
+    settings = user_settings or {}
+    values = {
+        "points": (QUADRATURE_POINTS_SETTING_KEY, Intensity.DEFAULT_QUADRATURE_POINTS,
+                   Intensity._check_quadrature_points),
+        "half_width": (QUADRATURE_HALF_WIDTH_SETTING_KEY, Intensity.DEFAULT_QUADRATURE_HALF_WIDTH,
+                       Intensity._check_quadrature_half_width),
+    }
+    chosen = {}
+    for arg, (key, default, check) in values.items():
+        value = settings.get(key, default)
+        if value is None:
+            value = default
+        try:
+            chosen[arg] = check(value)
+        except ValueError as exc:
+            print(f"Warning: invalid user setting {key}={value!r} ({exc}); using {default}")
+            chosen[arg] = default
+    return Intensity.set_quadrature(**chosen)

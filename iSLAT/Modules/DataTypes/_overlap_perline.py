@@ -24,8 +24,8 @@ import numpy as np
 import iSLAT.Constants as c
 
 NEIGHBOR_RADIUS_X = 7.0          # neighbour radius, in Doppler parameters b
-CORE_TAU_MAX = 1.0e4             # max tau of a call up to which only the 12 central nodes are used
-CORE_NODES = slice(4, 16)        # the 12 central nodes of the 20-node rule (outer 8: exp(-x^2) <= 1e-11)
+CORE_TAU_MAX = 1.0e4             # max tau of a call up to which only the core nodes are used
+CORE_EXP_MIN = 1.0e-11           # core nodes: exp(-x^2) above this (the 12 central nodes of the default 20-node rule)
 CHUNK_ELEMS = 1_000_000          # rows * nodes * width per job (bounds the float32 temporaries)
 PARALLEL_MIN_WORK = 1_000_000    # pair-node evaluations below which a call runs inline
 WIDTH_STEPS = 4                  # padded neighbour widths per octave
@@ -104,20 +104,35 @@ def build_tables(freq: np.ndarray, dv_max: float,
     }
 
 
+def core_nodes(x_quad: np.ndarray) -> slice:
+    """The nodes of *x_quad* (sorted) where ``exp(-x^2) > CORE_EXP_MIN``, as a slice.
+
+    Up to ``CORE_TAU_MAX`` the other nodes add at most
+    ``CORE_TAU_MAX * CORE_EXP_MIN`` (1e-7) to an integral, so they are
+    skipped.  For the default 20-node rule on [-6, 6] this is ``slice(4, 16)``.
+    """
+    xq = np.asarray(x_quad, dtype=np.float64)
+    inside = np.flatnonzero(np.exp(-xq * xq) > CORE_EXP_MIN)
+    if inside.size == 0:
+        return slice(None)
+    return slice(int(inside[0]), int(inside[-1]) + 1)
+
+
 def perline_fint(center_tau: np.ndarray, dv: np.ndarray, tables: dict,
                  x_quad: np.ndarray, w_quad: np.ndarray) -> np.ndarray:
     """Overlap-aware curve-of-growth factor, ``(n_cond, n_lines)`` float64.
 
     ``center_tau`` (n_cond, n_lines) line-centre opacities in line order,
     ``dv`` (n_cond,) intrinsic FWHM in km/s (each <= ``tables['dv_max']``),
-    ``x_quad`` / ``w_quad`` the 20-node rule on [-6, 6].
+    ``x_quad`` / ``w_quad`` the Gauss-Legendre rule, nodes sorted
+    (``Intensity.set_quadrature``; 20 nodes on [-6, 6] by default).
     """
     tau = np.atleast_2d(np.asarray(center_tau, dtype=np.float64))
     n_cond, n_lines = tau.shape
     dv = np.broadcast_to(np.asarray(dv, dtype=np.float64), (n_cond,))
 
     # NaN fails the comparison and takes all nodes
-    nodes = CORE_NODES if tau.max() <= CORE_TAU_MAX else slice(None)
+    nodes = core_nodes(x_quad) if tau.max() <= CORE_TAU_MAX else slice(None)
     xq = np.asarray(x_quad, dtype=np.float64)[nodes]
     wq = np.asarray(w_quad, dtype=np.float64)[nodes]
     exq = np.exp(-xq * xq)

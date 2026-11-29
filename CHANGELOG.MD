@@ -2,6 +2,12 @@
 
 ## v5.03.06 - November 30, 2026
 
+### New Features
+
+#### Molecules & Intensity
+- The quadrature rule of the curve-of-growth integral is configurable with two user settings: `intensity_quadrature_points` (Gauss-Legendre nodes, default 20) and `intensity_quadrature_half_width` (the integration range, plus or minus this many Doppler parameters from each line centre, where the Doppler parameter is dv / (2 sqrt(ln 2)), default 6). The defaults give exactly the same intensities as before. More nodes integrate optically thick lines more accurately: the 20-node rule is about 1 to 1.5 percent off for isolated lines with tau of 10 to 100, while 40 nodes are within about 0.01 percent for every line of the HCN, C2H2 and CO2 Q-branches and the H2O 14-16 um band tested, at about 40 percent more time per intensity calculation (C2H2 10-18 um: 9.6 ms instead of 6.9 ms). An invalid value is reported and the default used. Both keys are in `DefaultUserSettings.json`; an existing `UserSettings.json` without them uses the defaults until they are added
+- `Intensity.set_quadrature(points, half_width)` and `Intensity.quadrature()` set and read the rule from code (the GUI sets it from the user settings when it loads them). Intensities computed after a change use the new rule; molecules recompute with it on their next parameter change or `Molecule.force_recalculate()`, and batch contexts from `prepare_batch_context()` keep the rule they were made with
+
 ## v5.03.05 - November 7, 2026
 
 ### New Features

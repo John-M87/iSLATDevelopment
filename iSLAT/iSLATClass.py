@@ -1344,6 +1344,8 @@ class iSLAT:
             self._user_settings = load_user_settings()
             from .Modules.Plotting.SavedLineLabels import settings_from_user_settings
             settings_from_user_settings(self._user_settings)
+            from .Modules.DataTypes.Intensity import apply_quadrature_settings
+            apply_quadrature_settings(self._user_settings)
         return self._user_settings
 
     @property
