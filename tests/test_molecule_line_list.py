@@ -1,6 +1,7 @@
 """Unit tests for MoleculeLineList."""
 
 import numpy as np
+import pytest
 
 
 class TestMoleculeLineList:
@@ -312,3 +313,66 @@ class TestWavelengthRangeExtension:
         nt = mll.lines_as_namedtuple
         assert isinstance(nt.freq, np.ndarray)
         assert len(nt.freq) == 5
+
+
+def _extras_list(lams):
+    from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
+    lines = [{'lam': lam, 'lev_up': f'u{i}', 'lev_low': 'l', 'a_stein': 1.0} for i, lam in enumerate(lams)]
+    extras = {'flux': [10.0 * lam for lam in lams], 'note': [f'n{lam}' for lam in lams]}
+    return MoleculeLineList(molecule_id='X', lines_data=lines, extra_fields=extras,
+                            wavelength_range=(5.0, 7.0))
+
+
+class TestExtraFieldsInRange:
+    """Extra columns follow the wavelength range (they were dropped when one was set)."""
+
+    @pytest.mark.parametrize("lams", [[4.0, 5.0, 6.0, 7.0, 8.0], [8.0, 6.0, 4.0, 7.0, 5.0]],
+                             ids=["sorted", "unsorted"])
+    def test_active_extra_fields(self, lams):
+        ll = _extras_list(lams)
+        extras = ll.active_extra_fields()
+        assert extras['flux'] == [10.0 * lam for lam in ll.get_wavelengths()]
+        df = ll.get_pandas_table(include_extras=True)
+        np.testing.assert_allclose(df['flux'], 10.0 * df['lam'])
+        assert list(df['note']) == [f'n{lam}' for lam in df['lam']]
+
+    def test_no_range_gives_all(self):
+        ll = _extras_list([4.0, 6.0, 8.0])
+        ll.wavelength_range = None
+        assert ll.active_extra_fields()['flux'] == [40.0, 60.0, 80.0]
+
+    def test_line_list_maker_keeps_extras(self):
+        from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker
+        df = LineListMaker(_extras_list([4.0, 5.0, 6.0, 7.0, 8.0]))._df
+        np.testing.assert_allclose(df['flux'], 10.0 * df['lam'])
+
+
+class TestPartitionType:
+    def test_one_picklable_type(self):
+        import pickle
+
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList, Partition
+        a, b = MoleculeLineList(molecule_id='a'), MoleculeLineList(molecule_id='b')
+        assert a._partition_type is b._partition_type is Partition
+        p = Partition(np.array([1.0, 2.0]), np.array([3.0, 4.0]))
+        np.testing.assert_array_equal(pickle.loads(pickle.dumps(p)).q, p.q)
+
+    def test_readers_use_it(self):
+        from iSLAT.Modules.DataTypes.MoleculeLineList import Partition
+        from iSLAT.Modules.FileHandling.line_list_readers import _PartitionType
+        from iSLAT.Modules.FileHandling.molecular_data_reader import MolecularDataReader
+        assert _PartitionType is Partition
+        assert MolecularDataReader()._partition_type is Partition
+
+
+class TestCachedArraysReadOnly:
+    def test_columns_and_namedtuple(self, molecule_line_list):
+        lam = molecule_line_list.get_wavelengths()
+        assert not lam.flags.writeable
+        with pytest.raises(ValueError):
+            lam[0] = 0.0
+        nt = molecule_line_list.lines_as_namedtuple
+        assert all(not np.asarray(f).flags.writeable for f in nt)
+        # the decoded labels are shared, not decoded twice
+        assert nt.lev_up is molecule_line_list.get_upper_levels()
+        assert nt.lev_low is molecule_line_list.get_lower_levels()

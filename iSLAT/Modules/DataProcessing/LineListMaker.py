@@ -108,16 +108,12 @@ class LineListMaker:
         # Schema override for parsing quantum labels (None = use species)
         self._quantum_format: str | None = None
 
-        # Build the working DataFrame (include extras when available)
-        if isinstance(source, MoleculeLineList) and source.extra_fields:
-            self._df: pd.DataFrame = _ensure_dataframe(source, molecule_id=species)
-            # Append extra columns from the linelist
-            n_rows = len(self._df)
-            for col, values in source.extra_fields.items():
-                if col not in self._df.columns and len(values) == n_rows:
+        # Build the working DataFrame, with the line list's extra columns
+        self._df: pd.DataFrame = _ensure_dataframe(source, molecule_id=species)
+        if isinstance(source, MoleculeLineList):
+            for col, values in source.active_extra_fields().items():
+                if col not in self._df.columns and len(values) == len(self._df):
                     self._df[col] = values
-        else:
-            self._df: pd.DataFrame = _ensure_dataframe(source, molecule_id=species)
 
         # Overwrite species column if explicitly provided
         if species is not None:

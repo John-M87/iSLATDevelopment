@@ -17,7 +17,6 @@ Third-party readers can be registered at runtime via
 from __future__ import annotations
 
 import csv
-from collections import namedtuple
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -28,8 +27,8 @@ from iSLAT import Constants as c
 # ReadResult — uniform output from every reader
 # ---------------------------------------------------------------------------
 
-# Reuse the partition type from MoleculeLineList for consistency
-_PartitionType = namedtuple("partition", ["t", "q"])
+# The partition type of MoleculeLineList
+from iSLAT.Modules.DataTypes.MoleculeLineList import Partition as _PartitionType
 
 @dataclass(frozen=True, slots=True)
 class ReadResult:

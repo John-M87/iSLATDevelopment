@@ -1,6 +1,5 @@
 import os
 from bisect import bisect_left, bisect_right
-from collections import namedtuple
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Optional
 
@@ -51,14 +50,13 @@ def _wavelength_order(lam) -> int:
     return _LAM_UNSORTED
 
 
-def _rows_in_wavelength_range(data, lam_min: float, lam_max: float, order: int):
-    """Return the rows of *data* with ``lam_min <= lam <= lam_max``, in their original order.
+def _wavelength_range_rows(data, lam_min: float, lam_max: float, order: int):
+    """The rows of *data* with ``lam_min <= lam <= lam_max``: a ``slice`` or a boolean mask.
 
     For wavelength-ordered data the bounds are found by binary search over the
-    ``lam`` field, which touches about log2(n) rows, and only that slice is
-    copied, so a memory-mapped cache is read only where the range lies.
-    Unsorted data falls back to a boolean mask over every row.  The result is
-    always a copy, as the mask's was.
+    ``lam`` field, which touches about log2(n) rows, so a memory-mapped cache
+    is read only where the range lies.  Unsorted data gives a boolean mask
+    over every row.
     """
     lam = data['lam']
     if order == _LAM_ASCENDING:
@@ -69,8 +67,41 @@ def _rows_in_wavelength_range(data, lam_min: float, lam_max: float, order: int):
         lo = bisect_left(lam, -lam_max, key=lambda x: -x)
         hi = bisect_right(lam, -lam_min, key=lambda x: -x)
     else:
-        return data[(lam >= lam_min) & (lam <= lam_max)]
-    return np.array(data[lo:max(lo, hi)])
+        return (lam >= lam_min) & (lam <= lam_max)
+    return slice(lo, max(lo, hi))
+
+
+def _take_rows(data, rows):
+    """Copy of the rows of *data* at *rows* (a slice of a memory-mapped array is read into memory)."""
+    out = data[rows]
+    return np.array(out) if isinstance(rows, slice) else out
+
+
+def _rows_in_wavelength_range(data, lam_min: float, lam_max: float, order: int):
+    """Copy of the rows of *data* with ``lam_min <= lam <= lam_max``, in their original order."""
+    return _take_rows(data, _wavelength_range_rows(data, lam_min, lam_max, order))
+
+
+def _read_only(a: np.ndarray) -> np.ndarray:
+    """A read-only view of *a*: callers share the cached data but cannot change it."""
+    view = a.view()
+    view.setflags(write=False)
+    return view
+
+
+def _select_rows(values: list, rows) -> list:
+    """The entries of the list *values* at *rows* (a ``slice``, a boolean mask or ``None`` for all)."""
+    if rows is None:
+        return list(values)
+    if isinstance(rows, slice):
+        return values[rows]
+    return [v for v, keep in zip(values, rows) if keep]
+
+class Partition(NamedTuple):
+    """Partition function table: temperatures ``t`` (K) and values ``q``."""
+    t: np.ndarray
+    q: np.ndarray
+
 
 class LineTuple(NamedTuple):
     """Named tuple for line data"""
@@ -220,17 +251,18 @@ class MoleculeLineList(WavelengthRangeMixin):
     """
     Efficient molecular line list with lazy loading and caching.
     """
-    __slots__ = ('molecule_id', 'partition_function', '_partition_type', 
-                 '_lines_type', '_lines_cache', '_lines_cache_valid', '_wavelengths_cache',
+    __slots__ = ('molecule_id', 'partition_function', '_lines_cache', '_lines_cache_valid', '_wavelengths_cache',
                  '_frequencies_cache', '_a_stein_cache', '_e_up_cache', '_e_low_cache',
                  '_g_up_cache', '_g_low_cache', '_data_loaded', '_filename', '_raw_lines_data',
-                 '_molar_mass', '_wavelength_range', '_filtered_raw_data',
+                 '_molar_mass', '_wavelength_range', '_filtered_raw_data', '_active_rows',
                  '_lev_up_cache', '_lev_low_cache', '_extra_fields', '_source_format',
                  '_quantum_cache', '_lam_order', '_hitran_id', '_hitran_iso',
                  '_header_names', '_header_read', '_species_override')
     
     # Class-level reader registry — populated lazily to avoid circular imports
     _reader_registry: ClassVar[dict[str, Any]] = {}
+    _partition_type: ClassVar[type] = Partition
+    _lines_type: ClassVar[type] = LineTuple
     
     def __init__(self, molecule_id: str | None = None, filename: str | Path | None = None, 
                  lines_data: list[dict] | None = None,
@@ -269,6 +301,8 @@ class MoleculeLineList(WavelengthRangeMixin):
         self._molar_mass = None
         self._wavelength_range = wavelength_range
         self._filtered_raw_data = None
+        # Rows of _raw_lines_data in _filtered_raw_data (see _wavelength_range_rows)
+        self._active_rows = None
         self._extra_fields: dict[str, list] = extra_fields or {}
         self._source_format: str | None = format
         # Wavelength order of _raw_lines_data (_LAM_* value); None = not yet known.
@@ -279,12 +313,6 @@ class MoleculeLineList(WavelengthRangeMixin):
         self._header_names: list[str] = []
         self._header_read = False
         self._species_override: str | None = None
-        
-        # Define namedtuple types for data structure
-        self._partition_type = namedtuple('partition', ['t', 'q'])
-        self._lines_type = LineTuple
-        #namedtuple('lines', ['nr', 'lev_up', 'lev_low', 'lam', 'freq', 'a_stein',
-                           #                    'e_up', 'e_low', 'g_up', 'g_low'])
         
         # Cache for performance optimization
         self._lines_cache = None
@@ -454,10 +482,23 @@ class MoleculeLineList(WavelengthRangeMixin):
             return self._filtered_raw_data
 
         lam_min, lam_max = self._wavelength_range
-        self._filtered_raw_data = _rows_in_wavelength_range(
-            self._raw_lines_data, lam_min, lam_max, self._get_lam_order()
-        )
+        rows = _wavelength_range_rows(self._raw_lines_data, lam_min, lam_max, self._get_lam_order())
+        self._filtered_raw_data = _take_rows(self._raw_lines_data, rows)
+        self._active_rows = rows
         return self._filtered_raw_data
+
+    def active_extra_fields(self) -> dict[str, list]:
+        """:attr:`extra_fields` for the lines in *wavelength_range* only (all lines without one).
+
+        Columns whose length does not match the line list are left out.
+        """
+        raw = self.raw_lines(full_range=True)
+        if raw is None or not self._extra_fields:
+            return {}
+        self._get_active_raw_data()  # sets _active_rows
+        rows = None if self._wavelength_range is None else self._active_rows
+        return {col: _select_rows(values, rows)
+                for col, values in self._extra_fields.items() if len(values) == len(raw)}
 
     def raw_lines(self, full_range: bool = False):
         """The line data as a structured array; treat it as read-only.
@@ -878,6 +919,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         self._lev_up_cache = None
         self._lev_low_cache = None
         self._filtered_raw_data = None  # Force re-filter on next access
+        self._active_rows = None
         self._quantum_cache.clear()
 
     # Quantum-state access
@@ -1033,6 +1075,8 @@ class MoleculeLineList(WavelengthRangeMixin):
         ``get_frequencies``, …) delegate here: the column of the active
         lines, extracted once and cached.
 
+        The returned array is read-only (it is the cache itself).
+
         Parameters
         ----------
         column_name : str
@@ -1054,6 +1098,7 @@ class MoleculeLineList(WavelengthRangeMixin):
             result = _decode_labels(column) if column.dtype.kind == 'S' else column.copy()
         else:
             result = np.array([])
+        result = _read_only(result)
 
         setattr(self, cache_attr, result)
         return result
@@ -1084,12 +1129,9 @@ class MoleculeLineList(WavelengthRangeMixin):
         active_data = self._get_active_raw_data()
         if active_data is not None and len(active_data) > 0:
             df = pd.DataFrame(_with_str_labels(active_data))
-
-            if include_extras and self._extra_fields:
-                n_active = len(active_data)
-                for col, values in self._extra_fields.items():
-                    if len(values) == n_active or self._wavelength_range is None and len(values) == len(self._raw_lines_data):
-                        df[col] = values
+            if include_extras:
+                for col, values in self.active_extra_fields().items():
+                    df[col] = values
 
             return df
         return pd.DataFrame()
@@ -1189,19 +1231,12 @@ class MoleculeLineList(WavelengthRangeMixin):
         # Use structured array for fast column access (O(1) slicing)
         active_data = self._get_active_raw_data()
         if active_data is not None and len(active_data) > 0:
-            # Direct column access from structured array - no list comprehension needed
+            # Read-only views of the line data; the decoded labels are the
+            # ones get_upper_levels / get_lower_levels cache.
+            numeric = {name: _read_only(active_data[name])
+                       for name in ('nr', 'lam', 'freq', 'a_stein', 'e_up', 'e_low', 'g_up', 'g_low')}
             self._lines_cache = self._lines_type(
-                active_data['nr'],
-                _decode_labels(active_data['lev_up']),
-                _decode_labels(active_data['lev_low']),
-                active_data['lam'],
-                active_data['freq'],
-                active_data['a_stein'],
-                active_data['e_up'],
-                active_data['e_low'],
-                active_data['g_up'],
-                active_data['g_low']
-            )
+                lev_up=self.get_upper_levels(), lev_low=self.get_lower_levels(), **numeric)
         else:
             self._lines_cache = self._lines_type(
                 np.array([], dtype=np.int32),
