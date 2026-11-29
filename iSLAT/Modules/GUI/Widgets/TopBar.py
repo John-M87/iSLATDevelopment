@@ -586,7 +586,19 @@ class TopBar(ResizableFrame):
             self.data_field.insert_text("No lines found in the selected range.\n")
 
     def toggle_saved_lines(self):
-        """Show saved lines as vertical dashed lines on the plot."""
+        """Show saved lines as vertical dashed lines on the plot.
+
+        With no input line list loaded yet, the line list file dialog opens
+        first; the lines are then shown if a file was chosen.
+        """
+        if not getattr(self.islat, "input_line_list", None):
+            pane = getattr(getattr(self.islat, "GUI", None), "file_interaction_pane", None)
+            if pane is None:
+                self.data_field.insert_text("No saved lines list loaded.\n")
+                return
+            pane._load_input_line_list()
+            if not getattr(self.islat, "input_line_list", None):
+                return  # dialog cancelled
         loaded_lines = ifh.read_line_saves(file_name=self.islat.input_line_list)
         if loaded_lines.empty:   
             self.data_field.insert_text("No saved lines found.\n")
