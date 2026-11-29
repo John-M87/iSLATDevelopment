@@ -10,6 +10,7 @@ from iSLAT.Modules.FileHandling.iSLATFileHandling import write_molecules_to_csv
 
 # High-DPI / Retina display support — imported before figures are created so that matplotlib rcParams are configured early.
 from iSLAT.Modules.GUI.DisplayConfig import apply_tk_scaling
+from iSLAT.Modules.Plotting.RetinaDisplay import set_enabled as set_retina_enabled
 
 from .GUIFunctions import configure_all_button_styles
 from .ThemeFonts import apply_theme_fonts
@@ -171,6 +172,8 @@ class GUI:
         self.wave_data = wave_data
         self.flux_data = flux_data
         self.config = config
+        # Sharp plots on macOS Retina screens unless the user turned them off.
+        set_retina_enabled(config.get("retina_plots", True))
         self.theme = config["theme"]
         self.islat_class = islat_class_ref
         # The theme's font sizes, before any widget is built.

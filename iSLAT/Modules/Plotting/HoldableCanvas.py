@@ -17,6 +17,9 @@ HoldableCanvas - the TkAgg canvas used for iSLAT's plots.
   (:meth:`~HoldableFigureCanvasTkAgg._draw_changed_axes_only`): a pan or a
   data update in one panel repaints that panel's area, without drawing the
   other panels or laying the figure out again.
+* On a macOS Retina screen it renders at the screen's pixel density and
+  shows the result in a :class:`~.RetinaDisplay.RetinaLayer` over the Tk
+  widget, which Tk alone would show at half resolution.
 """
 from __future__ import annotations
 
@@ -24,14 +27,16 @@ import contextlib
 import math
 import time
 import tkinter as tk
+from types import SimpleNamespace
 from typing import Any
 
-from matplotlib.backend_bases import DrawEvent
+from matplotlib.backend_bases import DrawEvent, MouseEvent, ResizeEvent
 from matplotlib.backends import _backend_tk
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.transforms import Bbox
 
 from .CachedLayout import CachedLayoutMixin
+from .RetinaDisplay import RetinaLayer, retina_available
 
 #: ``Tk_PhotoImageBlock`` offsets of red, green, blue and alpha in RGBA8888 data.
 RGBA_OFFSETS = (0, 1, 2, 3)
@@ -61,7 +66,11 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
         self._frame_drawn = False
         self._cells_key: Any = None
         self._cells: dict[Any, Bbox] | None = None
+        self.retina_layer: RetinaLayer | None = None
         super().__init__(*args, **kwargs)
+        widget = self.get_tk_widget()
+        if retina_available(widget):
+            self.retina_layer = RetinaLayer(widget, on_window_change=self._update_device_pixel_ratio)
 
     # ------------------------------------------------------------------
     # Holding draws
@@ -119,7 +128,8 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
             scheduler = widget.winfo_toplevel()
         except tk.TclError:
             return
-        figure_size = tuple(int(round(v)) for v in self.figure.bbox.size)
+        ratio = getattr(self, "_device_pixel_ratio", 1)
+        figure_size = tuple(int(round(v / ratio)) for v in self.figure.bbox.size)
         laid_out = mapped and size == last_size and figure_size == size
         if laid_out or time.monotonic() - started >= self.LAYOUT_MAX_WAIT_S:
             self.release_draws()
@@ -171,8 +181,60 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
         return bool(patch.get_visible()) and patch.get_facecolor()[3] >= 1.0
 
     def blit(self, bbox: Any = None) -> None:
+        retina = self.retina_layer
+        if retina is not None:
+            if self.device_pixel_ratio != 1 and retina.show(
+                    self.renderer.buffer_rgba(), self._figure_is_opaque()):
+                return
+            retina.hide()
         offsets = RGB_OFFSETS if self._figure_is_opaque() else RGBA_OFFSETS
         _backend_tk.blit(self._tkphoto, self.renderer.buffer_rgba(), offsets, bbox=bbox)
+
+    # ------------------------------------------------------------------
+    # Retina: figure pixels are device pixels, Tk measures in points
+    # ------------------------------------------------------------------
+    def _update_device_pixel_ratio(self, event: Any = None) -> None:
+        if self.retina_layer is None:
+            super()._update_device_pixel_ratio(event)
+            return
+        if self._set_device_pixel_ratio(self.retina_layer.backing_scale()):
+            widget = self.get_tk_widget()
+            self._resize_figure_for_canvas_size(widget.winfo_width(), widget.winfo_height())
+
+    def _resize_figure_for_canvas_size(self, width: float, height: float) -> None:
+        ratio = self.device_pixel_ratio
+        if self.retina_layer is None or ratio == 1:
+            super()._resize_figure_for_canvas_size(width, height)
+            return
+        if width <= 0 or height <= 0:
+            return
+        points_dpi = self.figure.dpi / ratio
+        self.figure.set_size_inches(width / points_dpi, height / points_dpi, forward=False)
+        # The Tk image stays at the widget's size, under the layer.
+        self._tkcanvas.delete(self._tkcanvas_image_region)
+        self._tkphoto.configure(width=int(width), height=int(height))
+        self._tkcanvas_image_region = self._tkcanvas.create_image(
+            int(width / 2), int(height / 2), image=self._tkphoto)
+        ResizeEvent("resize_event", self)._process()
+        self.draw_idle()
+
+    def _event_mpl_coords(self, event: Any) -> tuple[float, float]:
+        ratio = self.device_pixel_ratio
+        height = self.get_width_height(physical=True)[1]
+        return (self._tkcanvas.canvasx(event.x) * ratio,
+                height - self._tkcanvas.canvasy(event.y) * ratio)
+
+    def scroll_event_windows(self, event: Any) -> None:
+        if self.device_pixel_ratio == 1:
+            super().scroll_event_windows(event)
+            return
+        widget = event.widget.winfo_containing(event.x_root, event.y_root)
+        if widget != self._tkcanvas:
+            return
+        x, y = self._event_mpl_coords(SimpleNamespace(
+            x=event.x_root - widget.winfo_rootx(), y=event.y_root - widget.winfo_rooty()))
+        MouseEvent("scroll_event", self, x, y, step=event.delta / 120,
+                   modifiers=self._mpl_modifiers(event), guiEvent=event)._process()
 
     # ------------------------------------------------------------------
     # Redrawing only the axes that changed

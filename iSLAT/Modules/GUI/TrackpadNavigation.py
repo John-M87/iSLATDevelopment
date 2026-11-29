@@ -310,7 +310,8 @@ class TrackpadNavigator:
             if not self.pan_enabled:
                 return None
             # Content follows the fingers: right is +x, Tk's +dy is down (matplotlib's -y).
-            done = self.pan_by_pixels(x, y, dx, -dy)
+            ratio = self._pixel_ratio()
+            done = self.pan_by_pixels(x, y, dx * ratio, -dy * ratio)
         return "break" if done else None
 
     def _on_mpl_scroll(self, event: Any) -> None:
@@ -324,7 +325,7 @@ class TrackpadNavigator:
             return
         if not self.pan_enabled or self._touchpad_separate:
             return
-        pixels = self._wheel_pixels(event)
+        pixels = self._wheel_pixels(event) * self._pixel_ratio()
         if not pixels:
             return
         if "shift" in modifiers:
@@ -344,6 +345,13 @@ class TrackpadNavigator:
         """The drag ended: let pinned legends find their best place again (a trackpad gesture does that when it ends)."""
         if self._gesture_job is None and self._restore_legends():
             self.canvas.draw_idle()
+
+    def _pixel_ratio(self) -> float:
+        """Figure pixels per Tk point (2 for a Retina canvas)."""
+        try:
+            return float(getattr(self.canvas, "device_pixel_ratio", 1) or 1)
+        except (TypeError, ValueError):
+            return 1.0
 
     @staticmethod
     def _wheel_pixels(event: Any) -> float:

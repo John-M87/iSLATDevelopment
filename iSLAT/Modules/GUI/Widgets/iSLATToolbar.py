@@ -258,6 +258,23 @@ class iSLATNavigationToolbar(NavigationToolbar2Tk):
         for ax in figure.get_axes():
             ax.set_navigate_mode(value)
 
+    def draw_rubberband(self, event: Any, x0: float, y0: float, x1: float, y1: float) -> None:
+        # A Retina layer covers the Tk canvas, so the zoom rectangle goes on the layer.
+        retina = getattr(self.canvas, "retina_layer", None)
+        if retina is None or not retina.showing:
+            super().draw_rubberband(event, x0, y0, x1, y1)
+            return
+        ratio = self.canvas.device_pixel_ratio
+        height = self.canvas.figure.bbox.height
+        retina.show_band(min(x0, x1) / ratio, (height - max(y0, y1)) / ratio,
+                         abs(x1 - x0) / ratio, abs(y1 - y0) / ratio)
+
+    def remove_rubberband(self) -> None:
+        retina = getattr(self.canvas, "retina_layer", None)
+        if retina is not None:
+            retina.hide_band()
+        super().remove_rubberband()
+
     def _detach_canvas(self) -> None:
         """Disconnect from the current canvas and release its widget lock."""
         old = self.canvas

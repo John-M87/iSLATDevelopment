@@ -14,9 +14,9 @@ Strategy
 
 Performance notes
 -----------------
-* ``figure.dpi`` is set to the *logical* DPI (typically 100) — the OS
-  compositor handles pixel-doubling on Retina screens, so matplotlib does
-  not need to render at 2x internally.
+* ``figure.dpi`` is set to the *logical* DPI (typically 100).  On macOS
+  Retina screens iSLAT's plot canvases render at 2x themselves and show it
+  in a native layer (see ``iSLAT.Modules.Plotting.RetinaDisplay``).
 * ``savefig.dpi`` is set to a sensible high-res default (300) for exports.
 * Anti-aliased text and Agg path snapping are left at their defaults
   (already enabled in modern matplotlib).

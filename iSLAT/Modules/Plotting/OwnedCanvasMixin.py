@@ -68,8 +68,9 @@ def popup_menu(menu: Any, canvas_widget: Any, event: Any) -> bool:
     top.  Returns ``False`` when the menu could not be shown.
     """
     try:
-        x_root = canvas_widget.winfo_rootx() + int(event.x)
-        y_root = canvas_widget.winfo_rooty() + int(canvas_widget.winfo_height() - event.y)
+        ratio = getattr(getattr(event, "canvas", None), "device_pixel_ratio", 1) or 1
+        x_root = canvas_widget.winfo_rootx() + int(event.x / ratio)
+        y_root = canvas_widget.winfo_rooty() + int(canvas_widget.winfo_height() - event.y / ratio)
         menu.tk_popup(x_root, y_root)
         return True
     except Exception:

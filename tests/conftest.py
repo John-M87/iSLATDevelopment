@@ -107,3 +107,9 @@ def molecule_line_list_with_range(sample_lines_data):
         lines_data=sample_lines_data,
         wavelength_range=(10.0, 20.0),
     )
+
+
+@pytest.fixture(autouse=True)
+def _retina_plots_off(monkeypatch):
+    """Canvases draw through Tk in tests; whether the Retina layer applies depends on the screen."""
+    monkeypatch.setattr("iSLAT.Modules.Plotting.RetinaDisplay._enabled", False)
