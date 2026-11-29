@@ -17,7 +17,7 @@ from __future__ import annotations
 import tkinter as tk
 import tkinter.ttk as ttk
 import weakref
-from typing import Any, Dict, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from matplotlib import cbook
 from matplotlib.backend_bases import _Mode
@@ -139,8 +139,8 @@ class iSLATConfigureSubplotsDialog(tk.Toplevel):
         tool_frame.pack(side="top", fill="both", expand=True)
 
         try:
-            from matplotlib.figure import Figure as MplFigure
             from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+            from matplotlib.figure import Figure as MplFigure
             from matplotlib.widgets import SubplotTool
 
             tool_fig = MplFigure(figsize=(6, 3.5))

@@ -78,7 +78,9 @@ def configured_default_spectrum() -> Optional[str]:
     properly and still asks for a file itself if none is configured.
     """
     from iSLAT.Modules.FileHandling import (
-        user_configuration_file_path, user_configuration_file_name, default_user_settings_file_name,
+        default_user_settings_file_name,
+        user_configuration_file_name,
+        user_configuration_file_path,
     )
     user_file = os.path.join(user_configuration_file_path, user_configuration_file_name)
     settings_file = user_file if os.path.exists(user_file) else \

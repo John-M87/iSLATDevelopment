@@ -1,46 +1,55 @@
 import matplotlib
+
 matplotlib.use("TkAgg")
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+import weakref
+from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
+
 import matplotlib.pyplot as plt
 import numpy as np
-
-import weakref
-from typing import Optional, List, Tuple, Any, Callable, TYPE_CHECKING
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 
 import iSLAT.Constants as c
+from iSLAT.Modules.DataTypes.Molecule import Molecule
+
 from .CachedLayout import CachedConstrainedLayoutEngine
+from .FitLinesPlotGridView import FitLinesPlotGridView
+from .FullSpectrumView import SAMPLE_STACK_DEFAULTS, FullSpectrumView
 from .HoldableCanvas import HoldableFigureCanvasTkAgg
 from .LegendStrategy import StandardLegend
-from .MainPlotGrid import MainPlotGrid
-from .Theming import apply_canvas_theme, apply_figure_theme
-from .PlotView import (
-    PlotView, WavelengthMarkerStoreMixin, data_synced_y_limits, data_y_range,
-    fit_y_limits_to_data, normalize_y_data_sync, notify_user,
-)
-from .ThreePanelView import ThreePanelView
-from .FullSpectrumView import FullSpectrumView, SAMPLE_STACK_DEFAULTS
-from .PopulationDiagramView import PopulationDiagramView
 from .LineInspectionView import LineInspectionView
-from .FitLinesPlotGridView import FitLinesPlotGridView
-from .OpticalDepthView import OpticalDepthView, TAU_OPTION_DEFAULTS
-from iSLAT.Modules.DataTypes.Molecule import Molecule
+from .MainPlotGrid import MainPlotGrid
+from .OpticalDepthView import TAU_OPTION_DEFAULTS, OpticalDepthView
+from .PlotView import (
+    PlotView,
+    WavelengthMarkerStoreMixin,
+    data_synced_y_limits,
+    data_y_range,
+    fit_y_limits_to_data,
+    normalize_y_data_sync,
+    notify_user,
+)
+from .PopulationDiagramView import PopulationDiagramView
+from .Theming import apply_canvas_theme, apply_figure_theme
+from .ThreePanelView import ThreePanelView
 
 # Grid lines (H key): a neutral gray, faint enough for the light and dark themes.
 GRID_LINE_PROPS = {"color": "#808080", "alpha": 0.35, "linewidth": 0.5}
 GRID_STYLE = {f"grid.{key}": value for key, value in GRID_LINE_PROPS.items()}
-from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
+import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
 from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
-import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.GUI.ControlSurface import ControlBus
+from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
 from iSLAT.Modules.GUI.TrackpadNavigation import attach_trackpad_navigation
-from iSLAT.Modules.GUI.Widgets.iSLATToolbar import iSLATNavigationToolbar, ConfigureSubplotsSurface
+from iSLAT.Modules.GUI.Widgets.iSLATToolbar import ConfigureSubplotsSurface, iSLATNavigationToolbar
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
-from .PlotDebug import debug_config
 from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
+
+from .PlotDebug import debug_config
+
 
 class iSLATPlot(WavelengthMarkerStoreMixin):
     """

@@ -24,18 +24,18 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from typing import (
-    Callable,
-    Optional,
-    Tuple,
-    List,
-    Dict,
-    Any,
-    Sequence,
     TYPE_CHECKING,
+    Any,
+    Callable,
+    Dict,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
 )
 
-import numpy as np
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure as MplFigure
 from matplotlib.gridspec import GridSpec, GridSpecFromSubplotSpec
@@ -44,15 +44,17 @@ from matplotlib.ticker import MaxNLocator
 from .ArtistTags import tag_artist
 from .BasePlot import BasePlot
 from .CompositePlot import CompositePlot
-from .ModelOverlays import summed_model_flux
-from .SpectralPanel import SpectralPanel, GapMode, XScaling, peak_ylim
-from .SpectrumPanel import SpectrumPanel
 from .LegendStrategy import LegendStrategy, MoleculeColorLegend
+from .ModelOverlays import summed_model_flux
+from .SpectralPanel import GapMode, SpectralPanel, XScaling, peak_ylim
+from .SpectrumPanel import SpectrumPanel
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
     from matplotlib.text import Text
+
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+
     from .CompositeStackedPanel import CompositeStackedPanel
 
 

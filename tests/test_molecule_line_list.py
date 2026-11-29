@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Unit tests for MoleculeLineList."""
 
-import pytest
 import numpy as np
+import pytest
 
 
 class TestMoleculeLineList:
@@ -205,8 +205,8 @@ class TestWavelengthRangeExtension:
 
     def _make_mll(self):
         """Line list with lines spread across 5 – 35 µm."""
-        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         import iSLAT.Constants as c_mod
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         lines_data = [
             # Lines within a typical 'data' range (5–28 µm)
             {'nr': 1, 'lev_up': '0|2', 'lev_low': '0|1',

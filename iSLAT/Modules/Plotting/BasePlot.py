@@ -5,8 +5,8 @@ Provides common infrastructure for figure/axes management, theming, molecule ren
 All plot classes inherit from this so they can work both inside the GUI and as standalone matplotlib figures in scripts or Jupyter notebooks.
 """
 from abc import ABC, abstractmethod
-from typing import Optional, Dict, Any, Tuple, List, Union, TYPE_CHECKING
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
 import matplotlib
 import matplotlib.pyplot as plt
@@ -17,14 +17,13 @@ from matplotlib.figure import Figure as MplFigure
 from matplotlib.lines import Line2D
 
 import iSLAT.Constants as c
-
+from iSLAT.Modules.Plotting.ArtistTags import remove_tagged
+from iSLAT.Modules.Plotting.FigureExport import save_figure_file
 from iSLAT.Modules.Plotting.LegendStrategy import (
     LegendStrategy,
     MoleculeColorLegend,
     StandardLegend,
 )
-from iSLAT.Modules.Plotting.ArtistTags import remove_tagged
-from iSLAT.Modules.Plotting.FigureExport import save_figure_file
 from iSLAT.Modules.Plotting.ModelOverlays import (
     molecule_color,
     molecule_display_name,

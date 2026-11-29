@@ -2,22 +2,23 @@
 """User wavelength markers (Shift+M): rendering, view hooks, controller API, keybind and dialog."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from matplotlib.figure import Figure
-from matplotlib.collections import LineCollection, PolyCollection
 import numpy as np
 import pytest
+from matplotlib.collections import LineCollection, PolyCollection
+from matplotlib.figure import Figure
 
 from iSLAT.Modules.Plotting.PlotView import (
-    WAVELENGTH_MARKER_TAG,
     DEFAULT_WAVELENGTH_MARKER_COLOR,
-    make_wavelength_marker,
-    draw_wavelength_markers,
+    WAVELENGTH_MARKER_TAG,
     clear_wavelength_markers,
+    draw_wavelength_markers,
+    make_wavelength_marker,
 )
 
 
@@ -230,8 +231,8 @@ class TestThreePanelView:
 
 class TestFullSpectrumView:
     def test_markers_on_every_panel(self):
-        from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView
         from iSLAT.Modules.Plotting.FullSpectrumPlot import FullSpectrumPlot
+        from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView
         wave = np.linspace(5.0, 11.0, 300)
         flux = np.ones_like(wave)
         pm = MagicMock()

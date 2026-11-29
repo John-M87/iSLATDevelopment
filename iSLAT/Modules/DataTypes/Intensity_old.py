@@ -11,8 +11,10 @@ The class Intensity calculates the intensities
 
 """
 
+from typing import TYPE_CHECKING, Any, Literal, Optional, Union
+
 import numpy as np
-from typing import Optional, Union, Literal, TYPE_CHECKING, Any
+
 import iSLAT.Constants as c
 
 # Lazy imports for performance
@@ -42,6 +44,7 @@ def _get_pandas():
 
 if TYPE_CHECKING:
     import pandas as pd
+
     from .MoleculeLineList import MoleculeLineList
 else:
     # Lazy import for runtime

@@ -6,7 +6,8 @@ of the iSLAT spectroscopy tool.
 """
 
 import enum
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
+
 
 class DebugLevel(enum.IntEnum):
     """Debug levels for controlling output verbosity."""

@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
@@ -17,7 +18,11 @@ import pytest
 from matplotlib.figure import Figure
 
 from iSLAT.Modules.Plotting.FigureExport import (
-    default_export_dpi, export_format, page_file_path, save_figure_file, save_figure_pages,
+    default_export_dpi,
+    export_format,
+    page_file_path,
+    save_figure_file,
+    save_figure_pages,
     save_figures_to_pdf,
 )
 from iSLAT.Modules.Plotting.PlotView import PlotView, default_save_name, notify_user
@@ -289,6 +294,7 @@ SAVED_LINES = pd.DataFrame({"lam": [15.0], "xmin": [14.99], "xmax": [15.01], "sp
 @pytest.fixture
 def three_panel(monkeypatch):
     import matplotlib.pyplot as plt
+
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
     from iSLAT.Modules.Plotting.MainPlotGrid import MainPlotGrid
     from iSLAT.Modules.Plotting.ThreePanelView import ThreePanelView
@@ -457,6 +463,7 @@ class TestSaveTemplate:
 
     def test_dialog_settings_of_each_view(self, monkeypatch):
         import tkinter.filedialog
+
         from iSLAT.Modules.FileHandling import absolute_data_files_path
         from iSLAT.Modules.GUI.FullSpectrumWindow import WindowFullSpectrumView
         from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView

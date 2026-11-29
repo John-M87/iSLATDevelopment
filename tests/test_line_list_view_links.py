@@ -214,7 +214,8 @@ def _shown(window):
 
 def test_opens_the_molecule_table_with_the_line_selected(tk_root, windows, molecule):
     from iSLAT.Modules.GUI.Widgets.LineListViewWindow import (
-        LineListViewWindow, show_line_in_line_list,
+        LineListViewWindow,
+        show_line_in_line_list,
     )
     islat = _islat(H2O=molecule)
     window = show_line_in_line_list(LineRef(15.0, 'H2O'), islat=islat, parent=tk_root)
@@ -232,7 +233,8 @@ def test_opens_the_molecule_table_with_the_line_selected(tk_root, windows, molec
 
 def test_reuses_a_table_opened_from_the_control_panel(tk_root, windows, molecule):
     from iSLAT.Modules.GUI.Widgets.LineListViewWindow import (
-        LineListViewWindow, show_line_in_line_list,
+        LineListViewWindow,
+        show_line_in_line_list,
     )
     opened = LineListViewWindow(tk_root, molecule)
     opened.withdraw()
@@ -244,7 +246,8 @@ def test_reuses_a_table_opened_from_the_control_panel(tk_root, windows, molecule
 
 def test_refreshes_a_table_older_than_the_line_list(tk_root, windows, molecule):
     from iSLAT.Modules.GUI.Widgets.LineListViewWindow import (
-        LineListViewWindow, show_line_in_line_list,
+        LineListViewWindow,
+        show_line_in_line_list,
     )
     from tests.plotting.test_line_inspection_population_diagram import _make_line_list
     opened = LineListViewWindow(tk_root, molecule)

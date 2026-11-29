@@ -454,8 +454,8 @@ class SampleManagerWindow:
 
     def _browse_param_file(self, idx: int, spectrum_path: str) -> None:
         """Open a file dialog and assign a parameter CSV to *spectrum_path*."""
-        from iSLAT.Modules.GUI import GUI as GUIModule
         from iSLAT.Modules.FileHandling.iSLATFileHandling import save_folder_path
+        from iSLAT.Modules.GUI import GUI as GUIModule
 
         chosen = GUIModule.file_selector(
             title="Select Parameter File",
@@ -573,10 +573,10 @@ class SampleManagerWindow:
 
     def _add_spectra(self) -> None:
         """Open a file dialog and add selected files to the sample."""
-        from iSLAT.Modules.GUI import GUI as GUIModule
         from iSLAT.Modules.FileHandling.iSLATFileHandling import (
             example_data_folder_path,
         )
+        from iSLAT.Modules.GUI import GUI as GUIModule
 
         paths = GUIModule.file_selector(
             title="Add Spectra to Sample",

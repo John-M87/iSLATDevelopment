@@ -23,25 +23,24 @@ import json
 import math
 import warnings
 from pathlib import Path
-from unittest.mock import MagicMock, patch, PropertyMock
+from unittest.mock import MagicMock, PropertyMock, patch
 
-import pytest
 import numpy as np
+import pytest
 
 import iSLAT.Constants as c
 from iSLAT.Modules.DataProcessing.Slabfit import (
+    _DEFAULT_FIT_PARAMETERS,
     FitParameter,
     FitResult,
-    SlabModel,
     SlabFit,
-    _DEFAULT_FIT_PARAMETERS,
+    SlabModel,
     _SlabPipeline,
 )
-from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
 from iSLAT.Modules.DataTypes.Intensity import Intensity
 from iSLAT.Modules.DataTypes.Molecule import Molecule
+from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
 from iSLAT.Modules.DataTypes.Spectrum import Spectrum
-
 
 # ===========================================================================
 # Shared helpers / fixtures

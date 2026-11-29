@@ -1,21 +1,21 @@
-from bisect import bisect_left, bisect_right
-from pathlib import Path
-import numpy as np
-import time
-import os
 import hashlib
+import os
+import time
+from bisect import bisect_left, bisect_right
 from collections import namedtuple
-from typing import ClassVar, Dict, Optional, List, Any, NamedTuple, TYPE_CHECKING, Union
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, NamedTuple, Optional, Union
+
+import numpy as np
 
 if TYPE_CHECKING:
     import pandas
 
 # Performance logging
-from iSLAT.Modules.Debug.PerformanceLogger import perf_log, log_timing, PerformanceSection
 from iSLAT.Modules.Debug.DebugConfig import debug_config
+from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing, perf_log
 
 #from .MoleculeLine import MoleculeLine
-
 # Lazy imports for performance
 from ._pandas_import import get_pandas as _get_pandas
 
@@ -212,6 +212,7 @@ def _make_line_objects(molecule_id, data: np.ndarray) -> list:
 
 from ._mixins import WavelengthRangeMixin
 
+
 class MoleculeLineList(WavelengthRangeMixin):
     """
     Efficient molecular line list with lazy loading and caching.
@@ -360,7 +361,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         """
         cls._ensure_registry()
 
-        from iSLAT.Modules.FileHandling.line_list_readers import detect_format, ReadResult
+        from iSLAT.Modules.FileHandling.line_list_readers import ReadResult, detect_format
 
         filepath = Path(filepath)
         fmt = format or detect_format(filepath)
@@ -760,7 +761,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         section.start()
         
         # Resolve full path for cache lookup
-        from iSLAT.Modules.FileHandling import hitran_data_folder_path, absolute_data_files_path
+        from iSLAT.Modules.FileHandling import absolute_data_files_path, hitran_data_folder_path
         
         if os.path.isabs(filename):
             source_filepath = str(filename)
@@ -894,6 +895,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         the feature is not used.
         """
         import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401 — register side-effect
+
         from .QuantumStateSchema import QuantumStateRegistry
         return QuantumStateRegistry.get_schema(self.species or self.molecule_id)
 
@@ -907,9 +909,10 @@ class MoleculeLineList(WavelengthRangeMixin):
         or its ``_`` prefix (``"H2O_hot_v0"`` -> ``"H2O"``), then the same for
         the file name.
         """
+        from iSLAT.Modules.FileHandling.line_list_species import species_override_for_file
+
         from .HITRANQuantumSchemas import species_for_hitran_number
         from .QuantumStateSchema import QuantumStateRegistry
-        from iSLAT.Modules.FileHandling.line_list_species import species_override_for_file
 
         self._ensure_header_info()
         file_stem = Path(str(self._filename)).stem if self._filename else None
@@ -986,6 +989,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         if not self.molecule_id:
             return
         import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401 — register side-effect
+
         from .QuantumStateSchema import QuantumStateRegistry
         QuantumStateRegistry.set_species(self.molecule_id, self.species)
 
@@ -1458,9 +1462,11 @@ class MoleculeLineList(WavelengthRangeMixin):
         chunk_size : int
             Number of lines to process per chunk
         """
-        from iSLAT.Modules.FileHandling.molecular_data_reader import read_molecular_data
         import multiprocessing as mp
+
         import numpy as np
+
+        from iSLAT.Modules.FileHandling.molecular_data_reader import read_molecular_data
         
         # First, read the file to determine size
         with open(filename, "r") as f:
@@ -1626,6 +1632,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         """
         import datetime
         from pathlib import Path as _Path
+
         from iSLAT.Modules.FileHandling.partition_function_writer import write_partition_function
 
         self._ensure_data_loaded()

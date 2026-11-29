@@ -2,6 +2,7 @@
 """Center View dialog helpers: data-point windows, exact ranges, and routing."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace

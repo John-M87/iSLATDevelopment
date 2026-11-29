@@ -8,9 +8,8 @@ it then loops forever.  This affects every later ``update()`` in the
 process, whichever test created the window.  :func:`pump_tk` processes
 events in short slices and always returns.
 """
-import time
-
 import _tkinter
+import time
 
 #: Longest time (s) events are processed before ``until`` is checked again.
 SLICE_S = 0.05

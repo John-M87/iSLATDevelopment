@@ -13,6 +13,7 @@ from iSLAT.Modules.GUI.Widgets.BulkApplyWindow import (
     resolve_target_names,
 )
 
+
 class _Mol:
     def __init__(self, **kwargs):
         for key, value in kwargs.items():

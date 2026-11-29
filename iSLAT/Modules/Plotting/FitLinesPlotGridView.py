@@ -23,34 +23,39 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .PlotView import FigurePanel, PlotView
-from .ArtistTags import MOLECULE_TAG, SUMMED_TAG, iter_tagged, set_tagged_visible
-from .BasePlot import BasePlot
-from .ModelOverlays import MoleculeTrace, plot_molecule_trace
-from .OwnedCanvasMixin import popup_menu
-from .PlotDebug import debug_config
-from .SavedLineLabels import labels_visible
-from .Theming import apply_figure_theme
-from .ToggleMixin import ToggleMixin
-from .FitLinesPlotGrid import FitLinesPlotGrid
-
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
 from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
 from iSLAT.Modules.GUI.TrackpadNavigation import (
-    attach_trackpad_navigation, bind_touchpad_scroll, is_right_click, touchpad_scroll_supported,
+    attach_trackpad_navigation,
+    bind_touchpad_scroll,
+    is_right_click,
+    touchpad_scroll_supported,
 )
+
+from .ArtistTags import MOLECULE_TAG, SUMMED_TAG, iter_tagged, set_tagged_visible
+from .BasePlot import BasePlot
+from .FitLinesPlotGrid import FitLinesPlotGrid
+from .ModelOverlays import MoleculeTrace, plot_molecule_trace
+from .OwnedCanvasMixin import popup_menu
+from .PlotDebug import debug_config
+from .PlotView import FigurePanel, PlotView
+from .SavedLineLabels import labels_visible
+from .Theming import apply_figure_theme
+from .ToggleMixin import ToggleMixin
 
 if TYPE_CHECKING:
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     from matplotlib.figure import Figure
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 try:
-    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     import tkinter as tk
     from tkinter import ttk
+
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 except ImportError:
     FigureCanvasTkAgg = None  # type: ignore[assignment,misc]
     tk = None  # type: ignore[assignment]

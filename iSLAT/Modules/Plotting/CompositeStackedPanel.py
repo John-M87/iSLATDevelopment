@@ -14,19 +14,19 @@ and spectrum+residual rows, respectively.
 from __future__ import annotations
 
 from typing import (
+    TYPE_CHECKING,
+    Any,
     Dict,
     List,
     Optional,
     Tuple,
-    Any,
-    TYPE_CHECKING,
 )
 
 import numpy as np
 from matplotlib.gridspec import GridSpec
 
+from .SpectralPanel import GapMode, SpectralPanel
 from .StackedSpectralPanel import StackedSpectralPanel, _extract_cell_kwargs
-from .SpectralPanel import SpectralPanel, GapMode
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec

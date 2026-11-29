@@ -1,13 +1,13 @@
 """Tests for the DataTypes mixins."""
 
 import pytest
+
 from iSLAT.Modules.DataTypes._mixins import (
     CacheStatsMixin,
-    WavelengthRangeMixin,
-    ObservableMixin,
     ClassObservableMixin,
+    ObservableMixin,
+    WavelengthRangeMixin,
 )
-
 
 # ═══════════════════════════════════════════════════════════════════
 #  Concrete test classes that compose the mixins with __slots__

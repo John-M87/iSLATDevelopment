@@ -10,9 +10,9 @@ across groups, serialization round-trips, and the human-readable rendering.
 import dataclasses
 import json
 
-import pytest
 import numpy as np
 import pandas as pd
+import pytest
 
 from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     Condition,
@@ -20,6 +20,7 @@ from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     ConditionGroup,
     FilterExpression,
     MaskContext,
+    _parse_vib_band,
     condition_mask,
     describe_condition,
     describe_expression,
@@ -29,11 +30,9 @@ from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     ops_for_kind,
     validate,
     velocity_separation_kms,
-    _parse_vib_band,
     vib_band_label,
     vib_band_mask,
 )
-
 
 # ============================================================================
 # Fixtures
@@ -869,8 +868,7 @@ class TestVibHelpersRelocated:
     """The helpers moved out of LineListMaker but stay importable from it."""
 
     def test_importable_from_both_modules(self):
-        from iSLAT.Modules.DataProcessing.LineListMaker import (
-            _parse_vib_band as from_maker)
+        from iSLAT.Modules.DataProcessing.LineListMaker import _parse_vib_band as from_maker
         assert from_maker is _parse_vib_band
 
     def test_parse_vib_band(self):

@@ -20,15 +20,16 @@ Covers:
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
+
+from unittest.mock import MagicMock, patch
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch
 
 import iSLAT.Constants as c
-
 
 # ===========================================================================
 # Shared test helpers — molecule / spectrum construction

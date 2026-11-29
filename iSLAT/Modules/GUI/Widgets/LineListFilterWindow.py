@@ -25,19 +25,17 @@ filter.
 """
 from __future__ import annotations
 
-import tkinter as tk
 import dataclasses
+import tkinter as tk
 from dataclasses import dataclass
-from tkinter import ttk, filedialog, messagebox
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, TYPE_CHECKING
+from tkinter import filedialog, messagebox, ttk
+from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 
 import iSLAT.Modules.DataTypes.Intensity  # noqa: F401  (registers the shared property list)
-from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisEntry, PlotAxisRegistry
-from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker
 from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     Condition,
     ConditionError,
@@ -50,11 +48,13 @@ from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     group_mask,
     validate,
 )
+from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker
+from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisEntry, PlotAxisRegistry
 from iSLAT.Modules.GUI.GUIFunctions import create_scrollable_frame
+from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 from iSLAT.Modules.GUI.Widgets.FilteredPopulationDiagramWindow import (
     _population_data_length as _population_row_count,
 )
-from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule
@@ -261,8 +261,8 @@ def shared_property_entries(species: Optional[str]) -> List[PlotAxisEntry]:
 def _quantum_field_descriptions(species: Optional[str]) -> Dict[str, str]:
     """Schema descriptions of *species*' quantum fields, by field name."""
     try:
-        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
         import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401
+        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
         return {f.name: getattr(f, "description", "") or ""
                 for f in QuantumStateRegistry.get_fields(species)}
     except Exception:
@@ -420,8 +420,8 @@ FORMAT_AUTO = "Auto"
 def quantum_format_choices() -> List[str]:
     """Formats a line list can be parsed as: ``FORMAT_AUTO``, then every registered schema."""
     try:
-        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
         import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401
+        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
         names = QuantumStateRegistry.list_molecules()
     except Exception:
         names = []

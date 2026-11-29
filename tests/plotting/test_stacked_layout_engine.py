@@ -12,6 +12,7 @@ including cells split into sub-panels - the same height.
 import io
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
@@ -19,10 +20,8 @@ import pytest
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.transforms import Bbox
 
-from iSLAT.Modules.Plotting import FullSpectrumPlot, ResidualSpectrumPlot
-from iSLAT.Modules.Plotting import StackedLayout
+from iSLAT.Modules.Plotting import FullSpectrumPlot, ResidualSpectrumPlot, StackedLayout
 from iSLAT.Modules.Plotting.StackedLayout import StackedPanelLayoutEngine
-
 from tests.plotting import make_wave_flux
 from tests.plotting.test_optical_depth_view import _MolDict
 from tests.plotting.test_plot_views import _make_test_molecule

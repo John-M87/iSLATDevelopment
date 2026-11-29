@@ -7,6 +7,7 @@ and the Plotting subsystem working together.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
@@ -14,7 +15,6 @@ import numpy as np
 import pytest
 
 import iSLAT.Constants as c
-
 
 # ======================================================================
 # Helpers
@@ -499,9 +499,9 @@ class TestStackedPlotIntegration:
     def test_full_spectrum_and_residual_composite(self):
         """FullSpectrumPlot + ResidualSpectrumPlot -> CompositeStackedPanel."""
         from iSLAT.Modules.Plotting import (
+            CompositeStackedPanel,
             FullSpectrumPlot,
             ResidualSpectrumPlot,
-            CompositeStackedPanel,
         )
 
         mol = _make_molecule()
@@ -631,8 +631,8 @@ class TestOpticalDepthFullStack:
     """Full stack: build molecule -> compute tau -> render OpticalDepthSpectrumPlot."""
 
     def test_od_spectrum_plot(self):
-        from iSLAT.Modules.Plotting import OpticalDepthSpectrumPlot
         from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+        from iSLAT.Modules.Plotting import OpticalDepthSpectrumPlot
 
         mol = _make_molecule()
         md = MoleculeDict()

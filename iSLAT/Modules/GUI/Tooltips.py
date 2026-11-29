@@ -1,4 +1,4 @@
-from tkinter import Toplevel, Label, LEFT, SOLID, TclError
+from tkinter import LEFT, SOLID, Label, TclError, Toplevel
 
 from .ThemeFonts import tooltip_font
 

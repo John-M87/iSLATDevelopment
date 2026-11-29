@@ -1,9 +1,11 @@
+import os
 import tkinter as tk
 from tkinter import ttk
-import os
-from .ResizableFrame import ResizableFrame
-from ..Tooltips import CreateToolTip
+
 from ..KeyBindings import with_shortcut
+from ..Tooltips import CreateToolTip
+from .ResizableFrame import ResizableFrame
+
 
 class trim_label(tk.Label):
     def __init__(self, parent, max_len: int = 25, **kwargs):
@@ -175,8 +177,8 @@ class FileInteractionPane(ttk.Frame):
 
     def load_spectra(self):
         """Choose spectrum file(s): the first is loaded, the rest are added to the sample."""
-        from iSLAT.Modules.GUI import GUI as GUIModule
         from iSLAT.Modules.FileHandling.iSLATFileHandling import example_data_folder_path
+        from iSLAT.Modules.GUI import GUI as GUIModule
         file_paths = GUIModule.file_selector(
             title='Choose Spectrum Data File(s)',
             initialdir=example_data_folder_path,
@@ -403,6 +405,7 @@ class FileInteractionPane(ttk.Frame):
     def _read_input_line_list(self):
         """Return the loaded input line list as a DataFrame (empty if none)."""
         import pandas as pd
+
         from iSLAT.Modules.FileHandling.iSLATFileHandling import read_line_saves
         path = getattr(self.islat_class, 'input_line_list', None)
         if not path:

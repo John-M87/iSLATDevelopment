@@ -17,7 +17,9 @@ Adding a new profile
 from __future__ import annotations
 
 import numpy as np
+
 import iSLAT.Constants as c
+
 
 # ---------------------------------------------------------------------------
 # Abstract base

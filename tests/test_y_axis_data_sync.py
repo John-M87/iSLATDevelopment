@@ -2,6 +2,7 @@
 """Sync Y to Data Min/Max: the shared menu / dialog controls and the main window's Views menu and dialog."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import importlib
@@ -38,8 +39,11 @@ def _button(widget, text):
 class TestSyncMenu:
     def test_radio_entries_drive_command_and_variable(self, tk_root):
         import tkinter as tk
+
         from iSLAT.Modules.GUI.YAxisDataSync import (
-            Y_DATA_SYNC_MENU_LABEL, add_y_data_sync_menu, y_data_sync_var_value,
+            Y_DATA_SYNC_MENU_LABEL,
+            add_y_data_sync_menu,
+            y_data_sync_var_value,
         )
         menu = tk.Menu(tk_root, tearoff=0)
         var = tk.StringVar(master=tk_root, value=y_data_sync_var_value(None))

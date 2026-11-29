@@ -6,11 +6,11 @@ import pytest
 
 from iSLAT.Modules.DataTypes import MoleculeLineList as mll_mod
 from iSLAT.Modules.DataTypes.MoleculeLineList import (
-    MoleculeLineList,
     _CACHE_VERSION,
     _LAM_ASCENDING,
     _LAM_DESCENDING,
     _LAM_UNSORTED,
+    MoleculeLineList,
     _rows_in_wavelength_range,
     _wavelength_order,
 )

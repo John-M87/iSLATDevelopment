@@ -13,17 +13,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from ..GUI.KeyBindings import with_shortcut
 from .ArtistTags import OBSERVED_TAG, SUMMED_TAG, iter_molecule_lines, iter_tagged, set_tagged_visible
 from .FigureClipboard import ClipboardError, copy_figure_to_clipboard
 from .FigureExport import isolated_axes, save_figure_file
 from .PlotDebug import debug_config
-from ..GUI.KeyBindings import with_shortcut
 
 if TYPE_CHECKING:
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     from matplotlib.figure import Figure
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 # ----------------------------------------------------------------------
 # Messages to the user and the save dialog

@@ -10,17 +10,18 @@ import math
 from typing import TYPE_CHECKING, Any, List, Optional, Tuple
 
 from .ArtistTags import SUMMED_TAG, iter_tagged, remove_tagged
-from .SpectrumPanelView import SpectrumPanelView
-from .LineInspectionPlot import LineInspectionPlot
 from .LineInspectionContextMixin import LineInspectionContextMixin
+from .LineInspectionPlot import LineInspectionPlot
 from .PlotDebug import debug_config
 from .PlotView import notify_user
+from .SpectrumPanelView import SpectrumPanelView
 
 if TYPE_CHECKING:
+    from typing import Dict
+
+    from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
-    from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
-    from typing import Dict
 
 #: Control-panel key of the line-marker threshold entry.
 LINE_THRESHOLD_KEY = "line_threshold"

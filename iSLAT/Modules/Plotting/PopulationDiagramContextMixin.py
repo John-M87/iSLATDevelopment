@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, Mapping, Optional
 
 from .OwnedCanvasMixin import add_view_switch_items
 
+
 class PopulationDiagramContextMixin:
     """Mixin that supplies the population-diagram right-click menu and dialogs.
 
@@ -193,6 +194,7 @@ class PopulationDiagramContextMixin:
         try:
             import tkinter as tk
             from tkinter import filedialog, messagebox
+
             import pandas as pd
         except ImportError:
             return

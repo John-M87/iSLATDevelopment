@@ -2,13 +2,17 @@
 LineAnalyzer - Line detection, identification, and analysis functionality
 """
 
-import numpy as np
-import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
-import pandas as pd
-import iSLAT.Constants as c
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Optional, Callable, Tuple, List, Dict, Any
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+import numpy as np
+import pandas as pd
+
+import iSLAT.Constants as c
+import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+
 from .spectral_utils import flux_integral
+
 
 class LineAnalyzer:
     """

@@ -41,22 +41,24 @@ Legacy API (deprecated but still functional)::
 
 from __future__ import annotations
 
+import json
 import math
 import os
-import json
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
+
 import numpy as np
 
-from iSLAT.Modules.DataProcessing import Chi2Spectrum
+import iSLAT.Constants as c
+from iSLAT.Modules.DataProcessing.chi2spectrum import Chi2Spectrum
 from iSLAT.Modules.DataTypes.Intensity import Intensity
-from iSLAT.Modules.DataTypes.Spectrum import Spectrum
 from iSLAT.Modules.DataTypes.Molecule import Molecule
 from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
-import iSLAT.Constants as c
+from iSLAT.Modules.DataTypes.Spectrum import Spectrum
 from iSLAT.Modules.FileHandling import line_saves_file_path
+
 
 def minimize(*args: Any, **kwargs: Any) -> Any:
     """``scipy.optimize.minimize``, imported on first use.

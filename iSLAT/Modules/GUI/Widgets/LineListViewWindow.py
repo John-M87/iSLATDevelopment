@@ -21,14 +21,12 @@ The other way round, :func:`show_line_in_line_list` opens a molecule's table
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
-from typing import (Any, Callable, Dict, List, Optional, Sequence, Tuple,
-                    TYPE_CHECKING)
+from tkinter import filedialog, messagebox, ttk
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 
-from iSLAT.Modules.DataProcessing.LineIdentity import LineRef, match_line
 from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     ConditionError,
     MaskContext,
@@ -36,6 +34,7 @@ from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     vib_band_label,  # noqa: F401  (re-exported for callers of this module)
     vib_band_labels,
 )
+from iSLAT.Modules.DataProcessing.LineIdentity import LineRef, match_line
 from iSLAT.Modules.GUI.Widgets.LineListFilterWindow import (
     _DERIVED_KEYS,
     PropertySpec,

@@ -9,27 +9,28 @@ With ``show_flux=True`` each row also gets a :class:`SpectrumPanel` directly ben
 Can also be combined with :class:`FullSpectrumPlot` using the ``+`` operator or :meth:`stack_with` to produce a composite flux + τ overview.
 """
 from functools import partial
-from typing import Optional, Tuple, List, Dict, Any, Callable, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.gridspec import GridSpecFromSubplotSpec
 from matplotlib.ticker import MaxNLocator
 
-from .StackedSpectralPanel import StackedSpectralPanel
-from .SpectralPanel import SpectralPanel, GapMode
+from .BasePlot import BasePlot
+from .ModelOverlays import build_molecule_traces
 from .OpticalDepthPanel import (
-    OpticalDepthPanel,
     FRACTION_YLIM,
+    OpticalDepthPanel,
     tau_axis_label,
     tau_normalization,
     tau_ylim,
 )
-from .BasePlot import BasePlot
-from .ModelOverlays import build_molecule_traces
+from .SpectralPanel import GapMode, SpectralPanel
+from .StackedSpectralPanel import StackedSpectralPanel
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 

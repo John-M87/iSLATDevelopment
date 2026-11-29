@@ -1,17 +1,29 @@
-from typing import (
-    Dict, List, Optional, Sequence, Tuple, Callable, Any, Union,
-    Iterator, ItemsView, ValuesView, overload,
-)
-import numpy as np
-import time
 import os
+import time
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    ItemsView,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+    ValuesView,
+    overload,
+)
+
+import numpy as np
+
+import iSLAT.Constants as default_parms
 
 # Performance logging
-from iSLAT.Modules.Debug.PerformanceLogger import perf_log, log_timing, PerformanceSection
+from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing, perf_log
 
-from .Molecule import Molecule
-import iSLAT.Constants as default_parms
 from ._mixins import ObservableMixin
+from .Molecule import Molecule
 
 _spectral_utils_cache = None
 

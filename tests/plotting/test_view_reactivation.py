@@ -13,20 +13,24 @@ full activation path.
 import os
 
 import matplotlib
+
 matplotlib.use("Agg")
+
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
-from unittest.mock import MagicMock
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from iSLAT.Modules.Plotting import (
-    LineInspectionView, PopulationDiagramView, ThreePanelView,
+    LineInspectionView,
+    PopulationDiagramView,
+    ThreePanelView,
 )
-
 from tests.plotting import make_line_list
-from tests.plotting.test_full_spectrum_overlays import _make_view as _make_fs_view, _render as _render_fs
+from tests.plotting.test_full_spectrum_overlays import _make_view as _make_fs_view
+from tests.plotting.test_full_spectrum_overlays import _render as _render_fs
 
 
 class _Recorder:

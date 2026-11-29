@@ -6,12 +6,16 @@ so the τ profiles, stems and total-τ line are the ones the GUI would draw.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
+
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
-from unittest.mock import MagicMock
 
+from iSLAT.Modules.GUI.ControlField import ActionField, DisplayRangeField, EntryField, ToggleField
+from iSLAT.Modules.GUI.ControlSurface import ControlBus, ControlSurface
 from iSLAT.Modules.Plotting import (
     FullSpectrumView,
     OpticalDepthSpectrumPlot,
@@ -20,12 +24,8 @@ from iSLAT.Modules.Plotting import (
 from iSLAT.Modules.Plotting.OpticalDepthPanel import DENSITY_YLABEL, TAU_STEM_TAG, TOTAL_TAU_TAG
 from iSLAT.Modules.Plotting.OpticalDepthView import TAU_OPTION_DEFAULTS
 from iSLAT.Modules.Plotting.SavedLineLabels import LABEL_VIEWS
-from iSLAT.Modules.GUI.ControlField import ActionField, DisplayRangeField, EntryField, ToggleField
-from iSLAT.Modules.GUI.ControlSurface import ControlBus, ControlSurface
-
 from tests.plotting import make_line_list
 from tests.plotting.test_plot_views import _make_test_molecule
-
 
 # ======================================================================
 # Helpers

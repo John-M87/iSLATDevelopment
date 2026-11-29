@@ -16,6 +16,7 @@ from iSLAT.Modules.Plotting.PlotView import (
     DEFAULT_WAVELENGTH_MARKER_COLOR,
     DEFAULT_WAVELENGTH_MARKER_OPACITY,
 )
+
 from .GUIFunctions import ColorButton
 
 #: (value, display name) pairs for the dialog's label-position and line-style choices.

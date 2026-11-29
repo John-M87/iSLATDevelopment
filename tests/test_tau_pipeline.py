@@ -7,8 +7,8 @@ Validates the full tau data flow:
    → BasePlot.get_molecule_tau_data() (plotting helper)
 """
 
-import pytest
 import numpy as np
+import pytest
 
 import iSLAT.Constants as c
 

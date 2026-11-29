@@ -16,7 +16,7 @@ import re
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import Any, Dict, Optional, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
 
 import numpy as np
 
@@ -336,8 +336,9 @@ class PartitionFunctionWindow(tk.Toplevel):
         self.bind("<Escape>", lambda _e: self._on_close())
 
     def _build_plot(self, parent) -> None:
-        from matplotlib.figure import Figure
         from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+        from matplotlib.figure import Figure
+
         from iSLAT.Modules.GUI.TrackpadNavigation import attach_trackpad_navigation
 
         bar = ttk.Frame(parent)

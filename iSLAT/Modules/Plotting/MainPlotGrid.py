@@ -8,25 +8,34 @@ Layout (GridSpec 2x2):
 
 The grid can be used entirely standalone in a notebook / script, or its axes can be shared with the GUI embedding layer.
 """
-from typing import Optional, Tuple, List, Dict, Any, NamedTuple, Union, TYPE_CHECKING
-import numpy as np
-import pandas as pd
+from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional, Tuple, Union
 
 import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
 from .ArtistTags import (
-    MOLECULE_TAG, OBSERVED_TAG, SUMMED_TAG, iter_molecule_lines, iter_tagged, remove_molecule_lines,
-    remove_tagged, set_molecule_visible,
+    MOLECULE_TAG,
+    OBSERVED_TAG,
+    SUMMED_TAG,
+    iter_molecule_lines,
+    iter_tagged,
+    remove_molecule_lines,
+    remove_tagged,
+    set_molecule_visible,
 )
 from .BasePlot import BasePlot
 from .CompositePlot import CompositePlot
-from .ModelOverlays import (
-    build_molecule_traces, draw_summed_fill, resolve_matched_sampling, summed_model_flux,
-)
 from .LineInspectionPlot import LineInspectionPlot
+from .ModelOverlays import (
+    build_molecule_traces,
+    draw_summed_fill,
+    resolve_matched_sampling,
+    summed_model_flux,
+)
 from .PopulationDiagramPlot import PopulationDiagramPlot
 from .SpectrumPanel import SpectrumPanel
 

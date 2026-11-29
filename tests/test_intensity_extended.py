@@ -13,8 +13,8 @@ Covers:
 - _repr_html_() notebook display
 """
 
-import pytest
 import numpy as np
+import pytest
 
 import iSLAT.Constants as c
 

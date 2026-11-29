@@ -10,6 +10,7 @@ handed-over span, or for a drag the user starts before the redraw) puts the
 old wavelength range back on screen.
 """
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace

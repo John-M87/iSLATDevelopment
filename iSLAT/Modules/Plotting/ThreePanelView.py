@@ -12,29 +12,30 @@ The axes and canvas are still owned by the :class:`iSLATPlot` controller
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, List
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from .PlotView import FigurePanel, PlotView
 from .ArtistTags import ATOMIC_LINE_TAG, SAVED_LINE_TAG, has_tagged, remove_molecule_lines
 from .BasePlot import BasePlot
-from .PlotDebug import debug_config
-from .Theming import apply_canvas_theme
-from .SavedLineLabels import labels_visible
-from .ToggleMixin import ToggleMixin
-from .MainPlotGrid import MainPlotGrid
-from .PopulationDiagramContextMixin import PopulationDiagramContextMixin
 from .LineInspectionContextMixin import LineInspectionContextMixin
+from .MainPlotGrid import MainPlotGrid
+from .PlotDebug import debug_config
+from .PlotView import FigurePanel, PlotView
+from .PopulationDiagramContextMixin import PopulationDiagramContextMixin
+from .SavedLineLabels import labels_visible
+from .Theming import apply_canvas_theme
+from .ToggleMixin import ToggleMixin
 
 if TYPE_CHECKING:
+    from matplotlib.axes import Axes
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     from matplotlib.figure import Figure
-    from matplotlib.axes import Axes
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
-    from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
+
     from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
+    from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+    from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
 import iSLAT.Constants as c
 
@@ -56,6 +57,7 @@ def _rest_frame_wave_data(islat: Any, mol_dict: "MoleculeDict", wave_data_obs: A
         return current
     return wave_data
 from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
+
 #from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
 
 class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineInspectionContextMixin):

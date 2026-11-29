@@ -1,7 +1,9 @@
 import tkinter as tk
 from tkinter import ttk
-from .ResizableFrame import ResizableFrame
+
 from ..ThemeFonts import text_output_font
+from .ResizableFrame import ResizableFrame
+
 
 class DataField(ttk.Frame):
     """

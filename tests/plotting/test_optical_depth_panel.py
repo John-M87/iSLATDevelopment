@@ -2,6 +2,7 @@
 """Tests for OpticalDepthPanel and OpticalDepthSpectrumPlot."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
@@ -16,7 +17,6 @@ from iSLAT.Modules.Plotting.OpticalDepthPanel import (
     tau_axis_label,
     tau_normalization,
 )
-
 from tests.plotting import make_wave_flux
 
 

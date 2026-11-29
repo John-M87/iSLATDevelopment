@@ -2,14 +2,15 @@
 """Main-plot Y-axis auto-scale / manual limits and observed-data visibility."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from matplotlib.figure import Figure  # not pyplot-managed: no open-figure warnings
 import numpy as np
 import pytest
+from matplotlib.figure import Figure  # not pyplot-managed: no open-figure warnings
 
 
 def _make_controller(ax=None):
@@ -190,8 +191,8 @@ class TestFullSpectrumViewInheritsPolicy:
 
     @staticmethod
     def _make_view():
-        from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView
         from iSLAT.Modules.Plotting.FullSpectrumPlot import FullSpectrumPlot
+        from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView
         wave = np.linspace(5.0, 11.0, 300)
         flux = np.where(wave < 8.0, 1.0, 4.0)
         pm = MagicMock()

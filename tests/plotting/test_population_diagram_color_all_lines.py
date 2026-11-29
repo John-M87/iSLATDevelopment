@@ -7,6 +7,7 @@ scale from them, while the uncolored diagram draws every line.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt

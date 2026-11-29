@@ -1,6 +1,7 @@
 import platform
 import tkinter as tk
-from tkinter import ttk, font
+from tkinter import font, ttk
+
 from .Tooltips import CreateToolTip
 from .TrackpadNavigation import bind_touchpad_scroll
 

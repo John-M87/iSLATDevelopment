@@ -11,13 +11,13 @@ Covers:
 - subtract_models_from_data output file is written
 - subtract_models_from_data with multiple visible molecules
 """
-import pytest
-import numpy as np
-import tempfile
 import os
+import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, patch, PropertyMock
+from unittest.mock import MagicMock, PropertyMock, patch
 
+import numpy as np
+import pytest
 
 # ---------------------------------------------------------------------------
 # Helpers

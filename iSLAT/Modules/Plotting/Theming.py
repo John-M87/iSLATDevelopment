@@ -18,6 +18,7 @@ from .ArtistTags import OBSERVED_TAG, SUMMED_TAG, iter_tagged
 
 if TYPE_CHECKING:
     from matplotlib.figure import Figure
+
     from .LegendStrategy import LegendStrategy
 
 #: Canvas widget background used when the theme has no ``background``.

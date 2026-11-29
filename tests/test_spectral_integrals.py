@@ -19,7 +19,6 @@ from scipy.special import ndtr
 
 import iSLAT.Constants as c
 from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral, opacity_integral
-
 from tests.plotting.test_plot_views import _make_test_intensity, _make_test_molecule
 
 C_UM = c.SPEED_OF_LIGHT_MICRONS

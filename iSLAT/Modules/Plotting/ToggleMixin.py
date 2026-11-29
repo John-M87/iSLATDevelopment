@@ -55,6 +55,7 @@ from typing import Any, Optional
 
 from .ArtistTags import SUMMED_TAG, set_tagged_visible
 
+
 class ToggleMixin:
     """Mixin providing toggle-state reconciliation for :class:`PlotView` subclasses."""
 

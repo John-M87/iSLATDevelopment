@@ -16,7 +16,6 @@ import os
 import pytest
 
 from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-
 from tests.plotting.test_plot_views import _make_test_molecule
 from tests.tk_events import pump_tk
 

@@ -16,15 +16,17 @@ The .par file format:
 - 07/12/2025: Johnny McCaskill, Refactored into separate module for better organization
 """
 
-import numpy as np
-from collections import namedtuple
-import time  # Add timing for performance debugging
-
-from pathlib import Path
 import os
+import time  # Add timing for performance debugging
+from collections import namedtuple
+from pathlib import Path
+
+import numpy as np
+
+from iSLAT.Modules.Debug.DebugConfig import debug_config
+
 #from iSLAT.Modules.FileHandling.iSLATFileHandling import data_files_path, hitran_data_folder_name
 from iSLAT.Modules.FileHandling import data_files_path, hitran_data_folder_name
-from iSLAT.Modules.Debug.DebugConfig import debug_config
 
 try:
     import pandas as pd

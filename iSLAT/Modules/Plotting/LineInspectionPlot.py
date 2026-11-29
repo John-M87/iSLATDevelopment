@@ -5,14 +5,15 @@ Shows the observed spectrum, overlaid molecule model(s), and optionally individu
 
 Can be used standalone (notebook / script) or embedded in a GUI layout.
 """
-from typing import Optional, Tuple, List, Dict, Any, Union, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
+
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from .SpectrumPanel import SpectrumPanel
 from .ModelOverlays import resolve_matched_sampling
+from .SpectrumPanel import SpectrumPanel
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule

@@ -2,6 +2,7 @@
 """SingleDrawSpanSelector: one figure render per draw while a selection is visible."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import io

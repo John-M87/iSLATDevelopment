@@ -122,6 +122,7 @@ class TestApplyThemeFonts:
 
     def test_text_output_pane_uses_the_text_output_font(self, root):
         import tkinter as tk
+
         from iSLAT.Modules.GUI.Widgets.DataField import DataField
         host = tk.Frame(root)
         try:

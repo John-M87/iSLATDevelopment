@@ -10,27 +10,34 @@ Inherits the stacking layout from :class:`StackedSpectralPanel` and implements :
 Can be used standalone (notebook / script) or embedded in a GUI layout.
 The interactive :class:`FullSpectrumView` composes an instance of this class for rendering, adding span-selectors and toggle sync on top.
 """
-from typing import Callable, Optional, Tuple, List, Dict, Any, Union, TYPE_CHECKING
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from .StackedSpectralPanel import StackedSpectralPanel
-from .SpectralPanel import SpectralPanel, GapMode
-from .SpectrumPanel import SpectrumPanel
 from .ArtistTags import (
-    MOLECULE_TAG, OBSERVED_TAG, SUMMED_TAG,
-    iter_tagged, remove_tagged, set_tagged_visible,
+    MOLECULE_TAG,
+    OBSERVED_TAG,
+    SUMMED_TAG,
+    iter_tagged,
+    remove_tagged,
+    set_tagged_visible,
 )
 from .ModelOverlays import (
-    build_molecule_traces, draw_summed_fill, plot_molecule_trace,
+    build_molecule_traces,
+    draw_summed_fill,
+    plot_molecule_trace,
 )
+from .SpectralPanel import GapMode, SpectralPanel
+from .SpectrumPanel import SpectrumPanel
+from .StackedSpectralPanel import StackedSpectralPanel
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 

@@ -20,14 +20,14 @@ Renders the optical-depth profile τ(λ) for one or more molecules on a single a
 Used both as a standalone single-panel plot and as the cell type created by :class:`OpticalDepthSpectrumPlot`.
 """
 import warnings
-from typing import Optional, List, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 import numpy as np
 from matplotlib.axes import Axes
 
-from .SpectralPanel import SpectralPanel, GapMode
-from .BasePlot import BasePlot
 from .ArtistTags import iter_tagged
+from .BasePlot import BasePlot
+from .SpectralPanel import GapMode, SpectralPanel
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule

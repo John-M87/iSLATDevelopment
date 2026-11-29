@@ -1,9 +1,11 @@
-import numpy as np
 import time
 import tkinter as tk
+from typing import Any, Callable, Dict, Optional, Tuple
+
+import numpy as np
 from matplotlib.widgets import SpanSelector
-from typing import Optional, Tuple, Callable, Dict, Any
-from .KeyBindings import Action, ActionRegistry, CommandPalette, TEXT_INPUT_CLASSES, chord_from_event
+
+from .KeyBindings import TEXT_INPUT_CLASSES, Action, ActionRegistry, CommandPalette, chord_from_event
 from .TrackpadNavigation import is_right_click
 
 #: How far (pixels) another animated artist's clip box must stay from a
@@ -816,8 +818,8 @@ class InteractionHandler:
         Steps from the line last stepped to while its selection is unchanged,
         otherwise from the centre of the selection or of the plot.
         """
-        from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
         import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+        from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
 
         lines = ifh.read_line_saves(file_name=getattr(self.islat, "input_line_list", None))
         refs = [r for r in (LineRef.from_row(row) for _, row in lines.iterrows()) if r is not None]

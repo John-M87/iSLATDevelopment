@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Unit tests for Molecule."""
 
-import pytest
 import numpy as np
+import pytest
 
 import iSLAT.Constants as c
 
@@ -291,9 +291,9 @@ class TestMoleculeWavelengthRangeExtension:
 
     def _make_molecule_with_lines(self, wavelength_range=None):
         """Create a Molecule whose line list spans 5–34 µm."""
+        import iSLAT.Constants as c_mod
         from iSLAT.Modules.DataTypes.Molecule import Molecule
         from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
-        import iSLAT.Constants as c_mod
 
         lines_data = [
             {'nr': i + 1,

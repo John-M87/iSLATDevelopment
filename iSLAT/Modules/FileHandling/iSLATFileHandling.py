@@ -1,21 +1,23 @@
-import os
 import csv
 import json
-import pandas as pd
-import numpy as np
+import os
 from contextlib import contextmanager
-from ...Constants import MOLECULES_DATA
-from .molecular_data_reader import read_molecular_data
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
+
+import numpy as np
+import pandas as pd
+
 from iSLAT.Modules.Debug.DebugConfig import debug_config
 
 #from pathlib import Path
-
 from iSLAT.Modules.FileHandling import *
 
-from typing import Dict, List, Optional, Tuple, Callable, Any, Union, TYPE_CHECKING
+from ...Constants import MOLECULES_DATA
+from .molecular_data_reader import read_molecular_data
+
 if TYPE_CHECKING:
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
     from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 def _load_default_user_settings(file_path=user_configuration_file_path, file_name=default_user_settings_file_name):
     """Load the DefaultUserSettings.json file and return its contents as a dict."""

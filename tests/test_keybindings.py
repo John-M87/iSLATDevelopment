@@ -301,6 +301,7 @@ class TestToggleGrid:
 
     def test_toggles_every_view_and_survives_clear(self):
         import matplotlib
+
         from iSLAT.Modules.Plotting.MainPlot import iSLATPlot
         with matplotlib.rc_context():
             controller, axes, colorbar = self._controller()
@@ -388,6 +389,7 @@ def test_filter_actions_finds_shortcuts():
 def palette(monkeypatch):
     """A CommandPalette over a hidden root, itself kept hidden."""
     import tkinter as tk
+
     from iSLAT.Modules.GUI.KeyBindings import CommandPalette
     try:
         root = tk.Tk()
@@ -607,6 +609,7 @@ class TestStepLineList:
 
     def _handler(self, monkeypatch, selection=None, plot_range=(17.0, 17.4)):
         import pandas as pd
+
         from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
         monkeypatch.setattr("iSLAT.Modules.FileHandling.iSLATFileHandling.read_line_saves",
                             lambda **_: pd.DataFrame({"lam": self.LAMS}))

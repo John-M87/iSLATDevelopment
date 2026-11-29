@@ -6,11 +6,15 @@ by both :class:`~iSLAT.Modules.DataTypes.Molecule.Molecule` and
 canonical implementation avoids duplication and makes updates easier.
 """
 from __future__ import annotations
-from typing import Optional, Tuple
+
 import warnings
+from typing import Optional, Tuple
+
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
+
 import iSLAT.Constants as c
+
 
 def make_bins(wavs: ArrayLike) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Given a series of wavelength points, find the edges and widths

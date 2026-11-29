@@ -27,7 +27,8 @@ direction is strictly ``LineListMaker -> LineFilterExpression``.
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass, field as _dc_field
+from dataclasses import dataclass
+from dataclasses import field as _dc_field
 from typing import (
     Any,
     Callable,
@@ -140,8 +141,8 @@ def _vib_part(level_str: str) -> str:
 
 def _vib_schema(species: Optional[str]) -> Any:
     """The quantum-state schema *species* is parsed with (generic if unknown)."""
-    from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
     import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401  (registers schemas)
+    from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
     return QuantumStateRegistry.get_schema(species)
 
 
@@ -667,8 +668,8 @@ class MaskContext:
             return cached
         if lev_col not in df.columns:
             raise ConditionError(f"This line list has no {lev_col!r} column.")
-        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
         import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401  (registers schemas)
+        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
 
         schema = QuantumStateRegistry.get_schema(self.species)
         labels = np.array(df[lev_col].fillna(""), dtype="U64")

@@ -43,6 +43,7 @@ def _result_queue(*results):
 def started_threads(monkeypatch):
     """Record the targets of threads the GUI module starts (the threads do not run)."""
     import sys
+
     import iSLAT.Modules.GUI.GUI  # noqa: F401  (the package attribute is the class, not the module)
     gui_module = sys.modules["iSLAT.Modules.GUI.GUI"]
     targets = []

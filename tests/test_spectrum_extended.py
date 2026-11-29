@@ -11,9 +11,9 @@ Covers:
 - flux_jy conversion correctness
 """
 
-import pytest
 import numpy as np
 import pandas as pd
+import pytest
 
 import iSLAT.Constants as c
 
@@ -266,9 +266,9 @@ class TestSpectrumResample:
     """Tests for resample_to() — flux-conserving resampling."""
 
     def _make_spectrum_with_lines(self):
-        from iSLAT.Modules.DataTypes.Spectrum import Spectrum
-        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         from iSLAT.Modules.DataTypes.Intensity import Intensity
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
+        from iSLAT.Modules.DataTypes.Spectrum import Spectrum
 
         lines_data = []
         for i, lam in enumerate([14.0, 15.0, 16.0]):
@@ -338,9 +338,9 @@ class TestSpectrumDistanceScaling:
     """Verify that flux scales as 1/distance² but tau does not."""
 
     def _make_spectrum_pair(self, d1=160.0, d2=320.0):
-        from iSLAT.Modules.DataTypes.Spectrum import Spectrum
-        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         from iSLAT.Modules.DataTypes.Intensity import Intensity
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
+        from iSLAT.Modules.DataTypes.Spectrum import Spectrum
 
         lines_data = []
         for i, lam in enumerate([14.0, 15.0, 16.0]):
@@ -383,9 +383,9 @@ class TestSpectrumFluxJy:
     """Tests for flux_jy conversion."""
 
     def _make_spectrum_with_lines(self):
-        from iSLAT.Modules.DataTypes.Spectrum import Spectrum
-        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         from iSLAT.Modules.DataTypes.Intensity import Intensity
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
+        from iSLAT.Modules.DataTypes.Spectrum import Spectrum
 
         lines_data = []
         for i, lam in enumerate([14.0, 15.0, 16.0]):
@@ -433,9 +433,9 @@ class TestSpectrumRFunc:
 
     def test_R_func_changes_line_width(self):
         """An R_func that halves R should produce broader lines."""
-        from iSLAT.Modules.DataTypes.Spectrum import Spectrum
-        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         from iSLAT.Modules.DataTypes.Intensity import Intensity
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
+        from iSLAT.Modules.DataTypes.Spectrum import Spectrum
 
         lines_data = []
         for i, lam in enumerate([14.0, 15.0, 16.0]):

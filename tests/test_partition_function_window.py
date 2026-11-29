@@ -2,6 +2,7 @@
 """Partition function viewer / extender window (control-panel right-click)."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import importlib
@@ -147,6 +148,7 @@ class TestWindow:
 
     def test_context_menu_copies_figure(self, open_window, monkeypatch):
         import tkinter as tk
+
         import iSLAT.Modules.Plotting.FigureClipboard as fc
         menus = []
 

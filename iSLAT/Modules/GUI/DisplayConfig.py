@@ -55,6 +55,7 @@ def _detect_windows_scale_factor() -> float:
     """Return the Windows DPI scale factor (e.g. 1.25, 1.5, 2.0)."""
     try:
         import ctypes
+
         from iSLAT.startup import enable_windows_dpi_awareness
         # DPI awareness so that Tk reports real screen dimensions and renders
         # correctly (already on when the startup dialog came first).

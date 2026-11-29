@@ -6,21 +6,21 @@ the pure-Python registration, routing, and state logic without constructing
 any Tk widgets.
 """
 
-import pytest
 from unittest.mock import MagicMock, call
+
+import pytest
 
 from iSLAT.Modules.GUI.ControlField import (
     ActionField,
     ControlField,
-    ToggleField,
-    EntryField,
     DisplayRangeField,
     DropdownField,
+    EntryField,
     LabelField,
     RenderContext,
+    ToggleField,
 )
 from iSLAT.Modules.GUI.ControlSurface import ControlBus, ControlSurface
-
 
 # ======================================================================
 # Headless surface stub

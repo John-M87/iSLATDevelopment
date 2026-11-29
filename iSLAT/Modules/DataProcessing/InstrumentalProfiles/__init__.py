@@ -14,11 +14,11 @@ Quick usage::
 """
 
 from .profiles import (
-    InstrumentalProfile,
-    ConstantProfile,
-    MiriMrsProfile,
-    PROFILE_REGISTRY,
     PROFILE_DISPLAY_NAMES,
+    PROFILE_REGISTRY,
+    ConstantProfile,
+    InstrumentalProfile,
+    MiriMrsProfile,
 )
 
 __all__ = [

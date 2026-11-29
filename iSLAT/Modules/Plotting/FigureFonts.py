@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
     from matplotlib.legend import Legend
+
     from .LegendStrategy import LegendStrategy
 
 #: The kinds of text, with the names the export settings dialog and errors use.

@@ -1,50 +1,69 @@
 import os
 import platform
-import traceback
 import tkinter as tk
 import tkinter.ttk as ttk
-from tkinter import messagebox, filedialog
+import traceback
+from tkinter import filedialog, messagebox
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 import iSLAT.Constants as c
+import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+from iSLAT.Modules.DataProcessing.BatchFittingService import BatchFittingService
+from iSLAT.Modules.DataProcessing.DeblendingService import DeblendingService
+from iSLAT.Modules.DataProcessing.LineSaveService import LineSaveService
+from iSLAT.Modules.DataProcessing.Slabfit import SlabModel
 from iSLAT.Modules.DataTypes.ParameterSet import ParameterSet
+from iSLAT.Modules.FileHandling import models_folder_path, save_folder_path
+from iSLAT.Modules.FileHandling.iSLATFileHandling import (
+    example_data_folder_path,
+    generate_csv,
+    line_saves_file_name,
+    line_saves_file_path,
+    read_from_user_csv,
+    write_molecules_to_csv,
+)
+from iSLAT.Modules.GUI.ControlSurface import ControlSurface
+from iSLAT.Modules.GUI.FullSpectrumWindow import FullSpectrumWindow
+from iSLAT.Modules.GUI.PanelRanges import DATA_END_KEYWORD, DATA_START_KEYWORD, parse_panel_ranges
+from iSLAT.Modules.GUI.PlotGridWindow import PlotGridWindow
+from iSLAT.Modules.GUI.Widgets.BulkApplyWindow import BulkApplyPropertiesWindow
+from iSLAT.Modules.GUI.Widgets.ChartWindow import MoleculeSelector
+from iSLAT.Modules.GUI.Widgets.IntensitySettingsWindow import IntensitySettingsWindow
+from iSLAT.Modules.GUI.Widgets.LineSearchWindow import LineSearchWindow
+from iSLAT.Modules.GUI.Widgets.SampleManagerWindow import SampleManagerWindow
+from iSLAT.Modules.GUI.Widgets.SortMoleculesWindow import SortMoleculesWindow
+from iSLAT.Modules.Plotting.FigureFonts import validate_font_sizes
+from iSLAT.Modules.Plotting.FullSpectrumView import (
+    DEFAULT_EXPORT_HEIGHT,
+    DEFAULT_EXPORT_WIDTH,
+    DEFAULT_ROWS_PER_PAGE,
+    get_export_fonts,
+    get_export_settings,
+    get_page_settings,
+    live_panel_count,
+    observed_wavelength_bounds,
+    output_full_spectrum,
+    output_full_spectrum_pages,
+    rows_per_page_list,
+    set_export_fonts,
+    set_export_settings,
+    set_page_settings,
+    validate_page_ranges,
+)
+
 from ..GUIFunctions import create_button, create_menu_btn
 from ..KeyBindings import action_description, action_tooltip, shortcut_text, with_shortcut
 from ..Tooltips import CreateToolTip, MenuToolTip
 from ..YAxisDataSync import (
-    Y_DATA_SYNC_MENU_LABEL, Y_DATA_SYNC_MENU_TIP, Y_DATA_SYNC_OFF,
-    add_y_data_range_controls, add_y_data_sync_menu, y_data_sync_var_value,
+    Y_DATA_SYNC_MENU_LABEL,
+    Y_DATA_SYNC_MENU_TIP,
+    Y_DATA_SYNC_OFF,
+    add_y_data_range_controls,
+    add_y_data_sync_menu,
+    y_data_sync_var_value,
 )
 from .ParameterSetMenu import ParameterSetMenu
 from .ResizableFrame import ResizableFrame
-from iSLAT.Modules.GUI.Widgets.ChartWindow import MoleculeSelector
-from iSLAT.Modules.GUI.Widgets.SampleManagerWindow import SampleManagerWindow
-from iSLAT.Modules.GUI.Widgets.SortMoleculesWindow import SortMoleculesWindow
-from iSLAT.Modules.GUI.Widgets.BulkApplyWindow import BulkApplyPropertiesWindow
-from iSLAT.Modules.GUI.Widgets.IntensitySettingsWindow import IntensitySettingsWindow
-from iSLAT.Modules.GUI.Widgets.LineSearchWindow import LineSearchWindow
-from iSLAT.Modules.GUI.PlotGridWindow import PlotGridWindow
-from iSLAT.Modules.GUI.FullSpectrumWindow import FullSpectrumWindow
-from iSLAT.Modules.GUI.PanelRanges import parse_panel_ranges, DATA_START_KEYWORD, DATA_END_KEYWORD
-from iSLAT.Modules.FileHandling.iSLATFileHandling import (
-    write_molecules_to_csv, generate_csv, line_saves_file_path,
-    line_saves_file_name, example_data_folder_path, read_from_user_csv
-)
-from iSLAT.Modules.FileHandling import save_folder_path, models_folder_path
-from iSLAT.Modules.Plotting.FullSpectrumView import (
-    output_full_spectrum, get_export_settings, set_export_settings,
-    get_export_fonts, set_export_fonts,
-    DEFAULT_EXPORT_WIDTH, DEFAULT_EXPORT_HEIGHT, DEFAULT_ROWS_PER_PAGE,
-    output_full_spectrum_pages, get_page_settings, set_page_settings,
-    rows_per_page_list, validate_page_ranges, observed_wavelength_bounds, live_panel_count,
-)
-from iSLAT.Modules.Plotting.FigureFonts import validate_font_sizes
-from iSLAT.Modules.DataProcessing.Slabfit import SlabModel
-from iSLAT.Modules.DataProcessing.BatchFittingService import BatchFittingService
-from iSLAT.Modules.DataProcessing.DeblendingService import DeblendingService
-from iSLAT.Modules.DataProcessing.LineSaveService import LineSaveService
-from iSLAT.Modules.GUI.ControlSurface import ControlSurface
 
 if TYPE_CHECKING:
     from iSLAT.Modules.Plotting.MainPlot import iSLATPlot
@@ -1699,8 +1718,8 @@ class TopBar(ResizableFrame):
 
     def set_saved_line_labels_visible(self, visible: bool) -> None:
         """Show or hide the saved-line labels in the active view."""
-        from iSLAT.Modules.Plotting.SavedLineLabels import LABEL_VIEWS
         from iSLAT.Modules.GUI.Widgets.SavedLineLabelDialog import set_saved_line_label_view_visible
+        from iSLAT.Modules.Plotting.SavedLineLabels import LABEL_VIEWS
         view = getattr(self.main_plot, 'active_view_name', None)
         if view in LABEL_VIEWS:
             set_saved_line_label_view_visible(self.islat, view, bool(visible))

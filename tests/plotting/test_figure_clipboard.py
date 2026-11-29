@@ -6,6 +6,7 @@ a fake ``subprocess.run`` so the tests never touch the real clipboard.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import importlib
@@ -23,7 +24,6 @@ from PIL import Image
 from iSLAT.Modules.Plotting import FigureClipboard as fc
 from iSLAT.Modules.Plotting.FigureClipboard import ClipboardError, copy_figure_to_clipboard
 from iSLAT.Modules.Plotting.PlotView import FigurePanel
-
 from tests.plotting.test_view_plumbing import _LiveFigureView
 
 # The package exports the PlotView class under the module's name.

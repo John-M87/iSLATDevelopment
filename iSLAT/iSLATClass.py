@@ -1,19 +1,12 @@
 # Import necessary modules
-import numpy as np
 import os
-import time
 import sys
+import time
+from typing import TYPE_CHECKING, Any, Literal, Optional, Union
 
-# Performance logging - import early for startup timing
-from .Modules.Debug.PerformanceLogger import (
-    perf_log, log_timing, PerformanceSection, 
-    mark_startup_begin, get_performance_summary, reset_performance_data
-)
+import numpy as np
 
-from .Modules.FileHandling.iSLATFileHandling import load_user_settings, save_user_settings, read_default_molecule_parameters, read_initial_molecule_parameters, read_full_molecule_parameters, read_HITRAN_data, read_from_user_csv, read_default_csv, read_spectral_data
-from .Modules.FileHandling.iSLATFileHandling import load_sample_config, save_sample_config, load_control_panel_fields_config
-from .Modules.FileHandling.iSLATFileHandling import molsave_file_name, save_folder_path, hitran_data_folder_path, hitran_data_folder_name, example_data_folder_path
-from .Modules.FileHandling.line_list_paths import to_portable_line_list_path
+from iSLAT import __version__ as iSLAT_version
 
 from . import Constants as c
 from .Modules.DataTypes.Molecule import Molecule
@@ -21,9 +14,36 @@ from .Modules.DataTypes.MoleculeDict import MoleculeDict
 from .Modules.DataTypes.ParameterSet import ApplyResult, ParameterSet, ParameterSetStore
 from .Modules.Debug.DebugConfig import debug_config
 
-from iSLAT import __version__ as iSLAT_version
+# Performance logging - import early for startup timing
+from .Modules.Debug.PerformanceLogger import (
+    PerformanceSection,
+    get_performance_summary,
+    log_timing,
+    mark_startup_begin,
+    perf_log,
+    reset_performance_data,
+)
+from .Modules.FileHandling.iSLATFileHandling import (
+    example_data_folder_path,
+    hitran_data_folder_name,
+    hitran_data_folder_path,
+    load_control_panel_fields_config,
+    load_sample_config,
+    load_user_settings,
+    molsave_file_name,
+    read_default_csv,
+    read_default_molecule_parameters,
+    read_from_user_csv,
+    read_full_molecule_parameters,
+    read_HITRAN_data,
+    read_initial_molecule_parameters,
+    read_spectral_data,
+    save_folder_path,
+    save_sample_config,
+    save_user_settings,
+)
+from .Modules.FileHandling.line_list_paths import to_portable_line_list_path
 
-from typing import Optional, Union, Literal, TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from os import PathLike
 
@@ -1413,9 +1433,10 @@ class iSLAT:
         Optional[str]
             Path to the saved subtracted spectrum file, or None if operation failed.
         """
-        import pandas as pd
         from pathlib import Path
-        
+
+        import pandas as pd
+
         # Import spectres via the lazy loader used throughout Molecule.py
         from .Modules.DataTypes.Molecule import _get_spectral_utils
         _, _spectres = _get_spectral_utils()

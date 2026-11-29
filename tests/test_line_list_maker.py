@@ -6,21 +6,19 @@ Tests the chainable builder API for filtering and exporting line lists.
 """
 
 import json
-
-import pytest
-import numpy as np
 import warnings
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import pytest
 
-from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
-from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker, _ensure_dataframe
 from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     Condition,
     ConditionError,
 )
-
+from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker, _ensure_dataframe
+from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
 
 # ============================================================================
 # Fixtures

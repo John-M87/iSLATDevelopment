@@ -11,6 +11,7 @@ chi^2 values - and leave the kinds it is not given alone.
 import io
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
@@ -29,7 +30,6 @@ from iSLAT.Modules.Plotting.FigureFonts import (
 )
 from iSLAT.Modules.Plotting.FullSpectrumView import draw_toggle_state_markers
 from iSLAT.Modules.Plotting.LegendStrategy import StandardLegend
-
 from tests.plotting import make_atomic_lines, make_line_list, make_wave_flux
 from tests.plotting.test_plot_views import _make_test_molecule
 

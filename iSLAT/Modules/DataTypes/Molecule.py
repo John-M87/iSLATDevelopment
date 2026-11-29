@@ -1,12 +1,14 @@
-from typing import Optional, Dict, Any, Literal, Tuple, Union, Callable, overload
-import numpy as np
-import warnings
-import time
 import threading
+import time
+import warnings
+from typing import Any, Callable, Dict, Literal, Optional, Tuple, Union, overload
+
+import numpy as np
+
+from iSLAT.Modules.Debug.DebugConfig import debug_config
 
 # Performance logging
-from iSLAT.Modules.Debug.PerformanceLogger import perf_log, log_timing, PerformanceSection
-from iSLAT.Modules.Debug.DebugConfig import debug_config
+from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing, perf_log
 
 # ================================
 # Spectral Resampling Functions (canonical home: DataProcessing.spectral_utils)
@@ -49,8 +51,10 @@ def _get_intensity_module():
     return _intensity_module
 
 import iSLAT.Constants as c
+
+from ._mixins import CacheStatsMixin, ClassObservableMixin, WavelengthRangeMixin
 from .MoleculeLineList import MoleculeLineList
-from ._mixins import CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin
+
 
 class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
     """
@@ -467,9 +471,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         # Build the instrumental profile object, then delegate the quadrature
         # combination with Keplerian FWHM to Spectrum.build_R_func.
         # ------------------------------------------------------------------
-        from iSLAT.Modules.DataProcessing.InstrumentalProfiles import (
-            PROFILE_REGISTRY, ConstantProfile
-        )
+        from iSLAT.Modules.DataProcessing.InstrumentalProfiles import PROFILE_REGISTRY, ConstantProfile
         profile_key = self._instrumental_profile_key or 'constant'
         profile_cls = PROFILE_REGISTRY.get(profile_key, ConstantProfile)
         profile = profile_cls(self._fwhm) if profile_key == 'constant' else profile_cls()

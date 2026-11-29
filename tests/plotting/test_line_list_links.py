@@ -12,6 +12,7 @@ select_line, which follows the same rules as clicking the line.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace

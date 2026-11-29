@@ -19,15 +19,14 @@ This class Spectrum creates a spectrum from intensity instances
 import itertools
 import threading
 from collections import OrderedDict
+from typing import Any, Dict, List, Optional, Union
 
 import numpy as np
-from typing import Optional, List, Dict, Any, Union
 
 import iSLAT.Constants as c
 
-from ._pandas_import import get_pandas as _get_pandas
 from ._mixins import CacheStatsMixin, WavelengthRangeMixin
-
+from ._pandas_import import get_pandas as _get_pandas
 
 # ---------------------------------------------------------------------------
 # Convolution helpers (module level, shared by all Spectrum instances)

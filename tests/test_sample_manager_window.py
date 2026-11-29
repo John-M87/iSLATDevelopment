@@ -6,16 +6,15 @@ import os
 
 import pytest
 
+from iSLAT.Modules.FileHandling.iSLATFileHandling import (
+    load_sample_config,
+    save_sample_config,
+)
 from iSLAT.Modules.GUI.Widgets.SampleManagerWindow import (
     format_override_value,
     load_global_override_fields,
     parse_override_value,
 )
-from iSLAT.Modules.FileHandling.iSLATFileHandling import (
-    load_sample_config,
-    save_sample_config,
-)
-
 
 # ---------------------------------------------------------------------------
 # parse_override_value / format_override_value
@@ -397,6 +396,7 @@ def test_bottom_buttons_are_packed_before_the_rows_area(monkeypatch):
     import tkinter as tk
     from tkinter import ttk
     from types import SimpleNamespace
+
     from iSLAT.Modules.GUI.Widgets.SampleManagerWindow import SampleManagerWindow
     try:
         root = tk.Tk()
@@ -437,6 +437,7 @@ def manager(monkeypatch):
     import tkinter as tk
     from types import SimpleNamespace
     from unittest.mock import MagicMock
+
     from iSLAT.Modules.GUI.Widgets.SampleManagerWindow import SampleManagerWindow
     try:
         root = tk.Tk()

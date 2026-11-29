@@ -71,6 +71,7 @@ class ParameterSet:
                  name: Optional[str] = None) -> Optional["ParameterSet"]:
         """Read a molsave CSV; ``None`` if it is missing or empty."""
         import os
+
         from iSLAT.Modules.FileHandling.iSLATFileHandling import read_from_user_csv
 
         if not os.path.exists(file_path):

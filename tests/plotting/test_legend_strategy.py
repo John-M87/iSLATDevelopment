@@ -6,15 +6,16 @@ plots) and :class:`MoleculeColorLegend` (default for stacked plots).
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
-import pytest
-import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.figure import Figure
+import numpy as np
+import pytest
 from matplotlib.axes import Axes
-from matplotlib.patches import Patch
+from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 
 from iSLAT.Modules.Plotting.LegendStrategy import (
     LegendStrategy,
@@ -561,8 +562,8 @@ class TestDefaultStrategyAssignment:
 
     def test_stacked_panel_default_is_molecule_color(self):
         """StackedSpectralPanel subclasses default to MoleculeColorLegend."""
-        from iSLAT.Modules.Plotting.StackedSpectralPanel import StackedSpectralPanel
         from iSLAT.Modules.Plotting.SpectralPanel import SpectralPanel
+        from iSLAT.Modules.Plotting.StackedSpectralPanel import StackedSpectralPanel
 
         wave = np.linspace(5, 25, 200)
         flux = np.random.default_rng(42).normal(0, 1, 200)

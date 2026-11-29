@@ -2,6 +2,7 @@
 """Display Full Spectrum window: the same options as the in-GUI Full Spectrum view."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
@@ -464,7 +465,7 @@ class TestPanelRanges:
     RANGES = [(9.0, 9.5), (5.5, 6.0), (7.0, 8.0)]
 
     def test_parse_and_format(self):
-        from iSLAT.Modules.GUI.FullSpectrumWindow import parse_panel_ranges, format_panel_ranges
+        from iSLAT.Modules.GUI.FullSpectrumWindow import format_panel_ranges, parse_panel_ranges
         text = "5.5 6.0\n\n# comment\n7-8\n9, 9.5\n10 to 11  # trailing\n12\u201313"
         assert parse_panel_ranges(text) == [(5.5, 6.0), (7.0, 8.0), (9.0, 9.5), (10.0, 11.0), (12.0, 13.0)]
         assert format_panel_ranges([1, 3], [2, 4]) == "1.0000 2.0000\n3.0000 4.0000"

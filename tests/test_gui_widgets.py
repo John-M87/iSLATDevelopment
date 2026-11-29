@@ -7,6 +7,7 @@ display server is unavailable (headless CI) the test is skipped.
 """
 
 import platform
+
 import pytest
 
 # ---------------------------------------------------------------------------
@@ -35,6 +36,7 @@ class TestTooltipTheme:
 
     def test_set_tooltip_theme_stores_theme(self):
         import sys
+
         from iSLAT.Modules.GUI.Tooltips import set_tooltip_theme
         theme = {"tooltip_background": "#222", "tooltip_foreground": "#eee"}
         set_tooltip_theme(theme)
@@ -46,8 +48,8 @@ class TestTooltipTheme:
 
     def test_resolve_tooltip_colors_uses_theme(self):
         from iSLAT.Modules.GUI.Tooltips import (
-            set_tooltip_theme,
             _resolve_tooltip_colors,
+            set_tooltip_theme,
         )
         theme = {"tooltip_background": "#111", "tooltip_foreground": "#fff"}
         set_tooltip_theme(theme)
@@ -58,8 +60,8 @@ class TestTooltipTheme:
 
     def test_resolve_tooltip_colors_explicit_overrides(self):
         from iSLAT.Modules.GUI.Tooltips import (
-            set_tooltip_theme,
             _resolve_tooltip_colors,
+            set_tooltip_theme,
         )
         theme = {"tooltip_background": "#111", "tooltip_foreground": "#fff"}
         set_tooltip_theme(theme)
@@ -70,9 +72,9 @@ class TestTooltipTheme:
 
     def test_resolve_tooltip_colors_no_theme_uses_defaults(self):
         from iSLAT.Modules.GUI.Tooltips import (
-            set_tooltip_theme,
-            _resolve_tooltip_colors,
             _LIGHT_DEFAULTS,
+            _resolve_tooltip_colors,
+            set_tooltip_theme,
         )
         set_tooltip_theme(None)
         bg, fg = _resolve_tooltip_colors()
@@ -85,6 +87,7 @@ class TestToolTipWidget:
 
     def test_create_tooltip(self, tk_root):
         import tkinter as tk
+
         from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 
         btn = tk.Button(tk_root, text="hover me")
@@ -95,6 +98,7 @@ class TestToolTipWidget:
 
     def test_tooltip_disable_enable(self, tk_root):
         import tkinter as tk
+
         from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 
         btn = tk.Button(tk_root, text="test")
@@ -107,6 +111,7 @@ class TestToolTipWidget:
 
     def test_tooltip_showtip_hidetip(self, tk_root):
         import tkinter as tk
+
         from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 
         btn = tk.Button(tk_root, text="tip")
@@ -141,6 +146,7 @@ class TestGUIFunctions:
     def test_create_button(self, tk_root):
         import tkinter as tk
         from tkinter import ttk
+
         from iSLAT.Modules.GUI.GUIFunctions import create_button
 
         frame = ttk.Frame(tk_root)
@@ -157,6 +163,7 @@ class TestGUIFunctions:
     def test_create_menu_btn(self, tk_root):
         import tkinter as tk
         from tkinter import ttk
+
         from iSLAT.Modules.GUI.GUIFunctions import create_menu_btn
 
         frame = ttk.Frame(tk_root)
@@ -172,6 +179,7 @@ class TestGUIFunctions:
 
     def test_create_wrapper_frame(self, tk_root):
         import tkinter as tk
+
         from iSLAT.Modules.GUI.GUIFunctions import create_wrapper_frame
 
         parent = tk.Frame(tk_root)
@@ -182,6 +190,7 @@ class TestGUIFunctions:
     def test_create_scrollable_frame(self, tk_root):
         import tkinter as tk
         from tkinter import ttk
+
         from iSLAT.Modules.GUI.GUIFunctions import create_scrollable_frame
 
         parent = ttk.Frame(tk_root)
@@ -333,6 +342,7 @@ class TestResizableFrame:
 
     def test_add_frame(self, tk_root):
         import tkinter as tk
+
         from iSLAT.Modules.GUI.Widgets.ResizableFrame import ResizableFrame
         rf = ResizableFrame(tk_root)
         rf.pack()
@@ -352,6 +362,7 @@ class TestResizableFrame:
 
     def test_theme_applied_to_sashes(self, tk_root):
         import tkinter as tk
+
         from iSLAT.Modules.GUI.Widgets.ResizableFrame import ResizableFrame
         rf = ResizableFrame(tk_root)
         rf.pack()
@@ -383,8 +394,9 @@ class TestDisplayConfigExtended:
         assert display_config.lines_antialiased is True
 
     def test_apply_matplotlib_defaults_idempotent(self):
-        from iSLAT.Modules.GUI.DisplayConfig import apply_matplotlib_defaults
         import matplotlib
+
+        from iSLAT.Modules.GUI.DisplayConfig import apply_matplotlib_defaults
         apply_matplotlib_defaults()
         dpi1 = matplotlib.rcParams["figure.dpi"]
         apply_matplotlib_defaults()
@@ -409,8 +421,9 @@ class TestInteractionHandler:
         """Build a minimal mock that satisfies InteractionHandler.__init__."""
         import matplotlib
         matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
         from unittest.mock import MagicMock
+
+        import matplotlib.pyplot as plt
 
         fig, (ax1, ax2, ax3) = plt.subplots(1, 3)
         canvas = fig.canvas
@@ -472,8 +485,9 @@ class TestInteractionHandler:
         assert ih._get_active_plot_range() == (10.0, 20.0)
 
     def test_apply_center_view_routes_through_control_panel(self, mock_plot_manager):
-        from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
         from unittest.mock import MagicMock
+
+        from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
         ih = InteractionHandler(mock_plot_manager)
 
         cp = MagicMock()

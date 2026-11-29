@@ -32,7 +32,6 @@ from iSLAT.Modules.FileHandling.molecular_data_reader import (
     read_par_lines_in_range,
 )
 from iSLAT.Modules.GUI.Widgets import LineSearchWindow as lsw
-
 from tests.tk_events import pump_tk
 
 

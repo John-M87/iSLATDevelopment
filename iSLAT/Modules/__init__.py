@@ -11,6 +11,7 @@ from importlib.util import find_spec as _find_spec
 
 # Package metadata
 from iSLAT import __version__
+
 __author__ = "iSLAT Development Team"
 __description__ = "interactive Spectral Line Analysis Tool (iSLAT) Components"
 

@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from .SpectrumPanelView import SpectrumPanelView
-from .PopulationDiagramPlot import PopulationDiagramPlot
-from .PopulationDiagramContextMixin import PopulationDiagramContextMixin
 from .PlotDebug import debug_config
+from .PopulationDiagramContextMixin import PopulationDiagramContextMixin
+from .PopulationDiagramPlot import PopulationDiagramPlot
+from .SpectrumPanelView import SpectrumPanelView
+
 
 class PopulationDiagramView(SpectrumPanelView, PopulationDiagramContextMixin):
     """

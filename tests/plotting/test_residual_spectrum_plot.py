@@ -2,6 +2,7 @@
 """Tests for ResidualSpectrumPlot, n_panels integration, and stacking."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
@@ -9,15 +10,13 @@ import pytest
 from matplotlib.axes import Axes
 
 from iSLAT.Modules.Plotting import (
+    CompositeStackedPanel,
     FullSpectrumPlot,
     ResidualSpectrumPlot,
-    CompositeStackedPanel,
 )
-from iSLAT.Modules.Plotting.SpectrumPanel import SpectrumPanel
 from iSLAT.Modules.Plotting.ResidualPanel import ResidualPanel
-
-from tests.plotting import make_wave_flux, make_atomic_lines, make_line_list
-
+from iSLAT.Modules.Plotting.SpectrumPanel import SpectrumPanel
+from tests.plotting import make_atomic_lines, make_line_list, make_wave_flux
 
 # ======================================================================
 # ResidualSpectrumPlot

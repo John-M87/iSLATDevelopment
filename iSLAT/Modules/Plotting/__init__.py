@@ -47,36 +47,37 @@ Class hierarchy::
         └── OpticalDepthView   — multi-panel optical depth τ(λ) GUI layout
 """
 
-from .BasePlot import BasePlot, DEFAULT_THEME, _detect_system_theme
+from .BasePlot import DEFAULT_THEME, BasePlot, _detect_system_theme
 from .BasePlot import BasePlot as _BP
+
 load_theme = _BP.load_theme  # Convenience alias at package level
 from .CompositePlot import CompositePlot
-from .LegendStrategy import LegendStrategy, StandardLegend, MoleculeColorLegend
-from .SpectralPanel import SpectralPanel, GapMode, XScaling
-from .StackedSpectralPanel import StackedSpectralPanel
 from .CompositeStackedPanel import CompositeStackedPanel
-from .SpectrumPanel import SpectrumPanel
-from .ResidualPanel import ResidualPanel
-from .LineInspectionPlot import LineInspectionPlot
-from .PopulationDiagramPlot import PopulationDiagramPlot
+from .FitLinesPlotGrid import FitLinesPlotGrid
+from .FitLinesPlotGridView import FitLinesPlotGridView
 from .FullSpectrumPlot import FullSpectrumPlot
-from .ResidualSpectrumPlot import ResidualSpectrumPlot
-from .SampleStackPlot import SampleStackPlot
+from .FullSpectrumView import FullSpectrumView
+from .LegendStrategy import LegendStrategy, MoleculeColorLegend, StandardLegend
+from .LineInspectionContextMixin import LineInspectionContextMixin
+from .LineInspectionPlot import LineInspectionPlot
+from .LineInspectionView import LineInspectionView
+from .MainPlotGrid import MainPlotGrid
 from .OpticalDepthPanel import OpticalDepthPanel
 from .OpticalDepthSpectrumPlot import OpticalDepthSpectrumPlot
-from .MainPlotGrid import MainPlotGrid
-from .FitLinesPlotGrid import FitLinesPlotGrid
-from .PlotView import PlotView
-from .ToggleMixin import ToggleMixin
-from .PopulationDiagramContextMixin import PopulationDiagramContextMixin
-from .LineInspectionContextMixin import LineInspectionContextMixin
-from .SpectrumPanelView import SpectrumPanelView
-from .ThreePanelView import ThreePanelView
-from .FullSpectrumView import FullSpectrumView
 from .OpticalDepthView import OpticalDepthView
+from .PlotView import PlotView
+from .PopulationDiagramContextMixin import PopulationDiagramContextMixin
+from .PopulationDiagramPlot import PopulationDiagramPlot
 from .PopulationDiagramView import PopulationDiagramView
-from .LineInspectionView import LineInspectionView
-from .FitLinesPlotGridView import FitLinesPlotGridView
+from .ResidualPanel import ResidualPanel
+from .ResidualSpectrumPlot import ResidualSpectrumPlot
+from .SampleStackPlot import SampleStackPlot
+from .SpectralPanel import GapMode, SpectralPanel, XScaling
+from .SpectrumPanel import SpectrumPanel
+from .SpectrumPanelView import SpectrumPanelView
+from .StackedSpectralPanel import StackedSpectralPanel
+from .ThreePanelView import ThreePanelView
+from .ToggleMixin import ToggleMixin
 
 __all__ = [
     "BasePlot",

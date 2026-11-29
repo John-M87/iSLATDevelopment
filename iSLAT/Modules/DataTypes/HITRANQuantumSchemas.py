@@ -40,8 +40,8 @@ from .QuantumStateSchema import (
     QuantumField,
     QuantumStateRegistry,
     QuantumStateSchema,
-    _DelimitedSchema,
     _coerce,
+    _DelimitedSchema,
 )
 
 __all__: List[str] = []   # concrete classes are not part of the public API;

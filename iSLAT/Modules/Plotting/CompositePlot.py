@@ -24,7 +24,7 @@ directly - the shared child-panel registry and helper methods remain
 available regardless.
 """
 from abc import abstractmethod
-from typing import Any, Dict, Iterator, List, Optional, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Optional
 
 from matplotlib.axes import Axes
 

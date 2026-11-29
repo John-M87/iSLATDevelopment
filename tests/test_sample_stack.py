@@ -13,11 +13,14 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from iSLAT.Modules.DataProcessing.SampleStack import (
+    SampleStackBuilder,
+    molecule_save_row,
+    same_path,
+    sample_signature,
+)
 from iSLAT.Modules.DataTypes.Molecule import Molecule
 from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-from iSLAT.Modules.DataProcessing.SampleStack import (
-    SampleStackBuilder, molecule_save_row, sample_signature, same_path,
-)
 
 ROOT = Path(__file__).resolve().parents[1]
 CO_PAR = ROOT / "iSLAT" / "DATAFILES" / "HITRANdata" / "data_Hitran_CO.par"

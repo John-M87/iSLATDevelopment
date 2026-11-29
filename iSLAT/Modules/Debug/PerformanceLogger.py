@@ -26,14 +26,14 @@ Usage:
     enable_memory_tracking(False)
 """
 
-import time
 import functools
 import os
-import tracemalloc
-from typing import Dict, List, Optional, Callable, Any, Tuple
-from contextlib import contextmanager
-from collections import defaultdict
 import threading
+import time
+import tracemalloc
+from collections import defaultdict
+from contextlib import contextmanager
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 try:
     import resource  # Unix/macOS only

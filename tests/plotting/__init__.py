@@ -8,13 +8,13 @@ so the suite is safe for headless CI environments.
 from typing import List, Optional, Tuple
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
 import pandas as pd
 
 from iSLAT.Modules.Plotting import SpectralPanel
-
 
 # ======================================================================
 # Synthetic-data generators

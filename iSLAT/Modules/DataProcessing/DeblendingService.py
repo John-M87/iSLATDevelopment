@@ -6,11 +6,13 @@ separated from GUI concerns to enable reuse and testing.
 """
 
 import os
-import numpy as np
-from typing import Any, Dict, List, Optional, Tuple, Callable
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
-import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+import numpy as np
+
 import iSLAT.Constants as c
+import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+
 
 class DeblendingService:
     """

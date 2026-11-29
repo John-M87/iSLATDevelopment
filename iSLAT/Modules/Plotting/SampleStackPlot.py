@@ -31,7 +31,7 @@ Usage (notebook)::
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from matplotlib import transforms
@@ -40,12 +40,13 @@ from matplotlib.gridspec import GridSpecFromSubplotSpec
 
 from .FullSpectrumPlot import FullSpectrumPlot
 from .ModelOverlays import draw_molecule_traces, draw_summed_fill
-from .StackedSpectralPanel import draw_boxed_label
-from .SpectralPanel import SpectralPanel, GapMode, peak_ylim
+from .SpectralPanel import GapMode, SpectralPanel, peak_ylim
 from .SpectrumPanel import SpectrumPanel
+from .StackedSpectralPanel import draw_boxed_label
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
+
     from iSLAT.Modules.DataProcessing.SampleStack import SampleSpectrum
 
 #: Layouts and model modes, in the order the GUI lists them.

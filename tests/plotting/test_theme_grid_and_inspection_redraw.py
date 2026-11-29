@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import matplotlib
+
 matplotlib.use("Agg")
 from matplotlib.figure import Figure
 

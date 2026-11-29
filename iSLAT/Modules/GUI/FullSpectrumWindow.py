@@ -23,20 +23,27 @@ Two checkboxes on the bar keep the window in step with the main window:
 import copy
 import tkinter as tk
 from tkinter import ttk
-from typing import Any, Callable, Dict, Optional, Sequence, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Sequence, Tuple
 
 import numpy as np
 from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
 
-from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView, SKIP_GAPS_TIP
+from iSLAT.Modules.Plotting.FullSpectrumView import SKIP_GAPS_TIP, FullSpectrumView
 from iSLAT.Modules.Plotting.PlotView import WavelengthMarkerStoreMixin, normalize_y_data_sync
+
 from .PanelRanges import (  # noqa: F401 - parse_panel_ranges & co. are re-exported
-    DATA_END_KEYWORD, DATA_START_KEYWORD, format_panel_ranges, parse_panel_ranges,
+    DATA_END_KEYWORD,
+    DATA_START_KEYWORD,
+    format_panel_ranges,
+    parse_panel_ranges,
 )
 from .Tooltips import MenuToolTip, ToolTip
 from .YAxisDataSync import (
-    Y_DATA_SYNC_MENU_LABEL, Y_DATA_SYNC_MENU_TIP,
-    add_y_data_range_controls, add_y_data_sync_menu, y_data_sync_var_value,
+    Y_DATA_SYNC_MENU_LABEL,
+    Y_DATA_SYNC_MENU_TIP,
+    add_y_data_range_controls,
+    add_y_data_sync_menu,
+    y_data_sync_var_value,
 )
 
 if TYPE_CHECKING:

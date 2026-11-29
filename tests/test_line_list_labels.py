@@ -4,7 +4,10 @@ import pandas as pd
 import pytest
 
 from iSLAT.Modules.DataTypes.MoleculeLineList import (
-    MoleculeLineList, _LINE_DTYPE, _decode_labels, _encode_labels,
+    _LINE_DTYPE,
+    MoleculeLineList,
+    _decode_labels,
+    _encode_labels,
 )
 
 

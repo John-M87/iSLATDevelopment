@@ -9,6 +9,7 @@ import platform
 import tkinter as tk
 from tkinter import filedialog
 
+
 def file_selector(title: str = None, filetypes=None, initialdir=None, use_abspath=True, allow_multiple=False):
     """Ask for one file (a path, ``""`` when cancelled) or several (a list).
 
@@ -38,7 +39,7 @@ def file_selector(title: str = None, filetypes=None, initialdir=None, use_abspat
     # dialog is not hidden behind other application windows.
     if platform.system() == "Darwin":
         try:
-            from AppKit import NSApplication, NSApp  # type: ignore[import-untyped]
+            from AppKit import NSApp, NSApplication  # type: ignore[import-untyped]
             NSApplication.sharedApplication()
             NSApp.activateIgnoringOtherApps_(True)
         except ImportError:

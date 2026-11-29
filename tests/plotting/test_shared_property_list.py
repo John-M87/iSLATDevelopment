@@ -7,6 +7,7 @@ the same names, in the same order, and each one actually works everywhere.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from unittest.mock import patch
@@ -16,9 +17,8 @@ import pandas as pd
 import pytest
 
 import iSLAT.Constants as c
-import iSLAT.Modules.DataTypes.Intensity  # noqa: F401  (registers the shared list)
 import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401  (registers quantum entries)
-from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisRegistry
+import iSLAT.Modules.DataTypes.Intensity  # noqa: F401  (registers the shared list)
 from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     Condition,
     MaskContext,
@@ -26,9 +26,10 @@ from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     nearest_neighbour_separation_kms,
     vib_band_label,
 )
+from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisRegistry
 from iSLAT.Modules.GUI.Widgets.LineListFilterWindow import (
-    QUICK_ADD_KEYS,
     _DERIVED_KEYS,
+    QUICK_ADD_KEYS,
     build_property_catalog,
     model_quantity_frame,
     row_state_to_condition,
@@ -54,9 +55,9 @@ _LAMS = [6.50, 6.51, 12.40, 14.0, 17.20]
 
 
 def _h2o_molecule(name="H2O"):
-    from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
     from iSLAT.Modules.DataTypes.Intensity import Intensity
     from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
     lines = []
     for i, ((up, low), lam) in enumerate(zip(_LEVELS, _LAMS)):
         lines.append({

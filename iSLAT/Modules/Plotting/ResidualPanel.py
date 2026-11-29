@@ -5,14 +5,14 @@ Renders the ``(observed - model)`` residual with error bars, a zero reference li
 This is the lower sub-panel in each :class:`ResidualSpectrumPlot` row.
 """
 
-from typing import Optional, Tuple, List, Dict, Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 
 from .ErrorBars import fast_errorbar
-from .SpectralPanel import SpectralPanel, GapMode
+from .SpectralPanel import GapMode, SpectralPanel
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict

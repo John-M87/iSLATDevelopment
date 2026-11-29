@@ -36,8 +36,8 @@ def tk_root():
 
 @pytest.fixture
 def figure_canvas(tk_root):
-    from matplotlib.figure import Figure
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+    from matplotlib.figure import Figure
     fig = Figure(figsize=(6, 3), dpi=100)
     canvas = FigureCanvasTkAgg(fig, master=tk_root)
     canvas.get_tk_widget().pack()
@@ -293,6 +293,7 @@ def test_explicit_legend_location_untouched(figure_canvas):
 
 def test_gesture_is_one_toolbar_history_step(figure_canvas, tk_root):
     from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
+
     from tests.tk_events import pump_tk
     ax = _linear_axes(figure_canvas)
     toolbar = NavigationToolbar2Tk(figure_canvas, tk_root, pack_toolbar=False)
@@ -356,6 +357,7 @@ def test_attach_is_idempotent(figure_canvas):
 def test_owned_canvas_views_get_navigation(tk_root):
     """Views built on OwnedCanvasMixin (full spectrum, spectrum panels) get trackpad navigation."""
     from matplotlib.figure import Figure
+
     from iSLAT.Modules.Plotting.OwnedCanvasMixin import OwnedCanvasMixin
 
     class _View(OwnedCanvasMixin):

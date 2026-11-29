@@ -24,51 +24,71 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
+import matplotlib
 import numpy as np
 import pandas as pd
-
-import matplotlib
 from matplotlib.figure import Figure as MplFigure
 from matplotlib.widgets import SpanSelector
 
+from ..GUI.KeyBindings import action_tooltip, with_shortcut
+from .ArtistTags import (
+    ATOMIC_LINE_TAG,
+    OBSERVED_TAG,
+    PICKED_RANGE_TAG,
+    SAVED_LINE_TAG,
+    SUMMED_TAG,
+    iter_tagged,
+    remove_molecule_lines,
+    remove_tagged,
+    set_molecule_visible,
+    set_tagged_visible,
+    tag_artist,
+)
+from .BasePlot import BasePlot
 from .FigureExport import save_figure_file, save_figure_pages, save_figures_to_pdf
 from .FigureFonts import (
-    FONT_SIZE_KINDS, apply_figure_font_sizes, default_font_sizes, validate_font_size, validate_font_sizes,
+    FONT_SIZE_KINDS,
+    apply_figure_font_sizes,
+    default_font_sizes,
+    validate_font_size,
+    validate_font_sizes,
 )
+from .FullSpectrumPlot import FullSpectrumPlot
+from .ModelOverlays import draw_summed_fill, plot_molecule_trace
 from .OwnedCanvasMixin import OwnedCanvasMixin
 from .PlotDebug import debug_config
 from .PlotView import (
-    FigurePanel, PlotView, ask_save_path, default_save_name, draw_wavelength_markers,
-    normalize_y_data_sync, notify_user,
+    FigurePanel,
+    PlotView,
+    ask_save_path,
+    default_save_name,
+    draw_wavelength_markers,
+    normalize_y_data_sync,
+    notify_user,
 )
-from ..GUI.KeyBindings import action_tooltip, with_shortcut
-from .StackedSpectralPanel import StackedSpectralPanel
-from .FullSpectrumPlot import FullSpectrumPlot
 from .ResidualSpectrumPlot import ResidualSpectrumPlot
 from .SampleStackPlot import (
-    SampleStackPlot, normalize_stack_layout, normalize_stack_model_mode,
-)
-from .ArtistTags import (
-    ATOMIC_LINE_TAG, OBSERVED_TAG, PICKED_RANGE_TAG, SAVED_LINE_TAG, SUMMED_TAG, iter_tagged,
-    remove_molecule_lines, remove_tagged, set_molecule_visible, set_tagged_visible, tag_artist,
+    SampleStackPlot,
+    normalize_stack_layout,
+    normalize_stack_model_mode,
 )
 from .SavedLineLabels import get_saved_line_label_settings
-from .BasePlot import BasePlot
-from .ModelOverlays import draw_summed_fill, plot_molecule_trace
+from .SpectralPanel import GapMode, XScaling
+from .StackedSpectralPanel import StackedSpectralPanel
 from .Theming import apply_canvas_theme
 from .ToggleMixin import ToggleMixin
-from .SpectralPanel import GapMode, XScaling
 
 if TYPE_CHECKING:
-    from matplotlib.figure import Figure
     from matplotlib.axes import Axes
+    from matplotlib.figure import Figure
     from matplotlib.legend import Legend
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
 
-from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
-from iSLAT.Modules.FileHandling import absolute_data_files_path
+    from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+from iSLAT.Modules.FileHandling import absolute_data_files_path
+from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
 
 # Suppress constrained_layout warnings triggered by adding/removing overlay
 # artists after the layout engine has already run.

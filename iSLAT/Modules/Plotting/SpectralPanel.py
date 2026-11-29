@@ -16,7 +16,7 @@ The :class:`StackedSpectralPanel` composer creates and manages many
 """
 from abc import abstractmethod
 from enum import Enum
-from typing import Optional, Tuple, Dict, Any, List, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from matplotlib.axes import Axes
@@ -89,6 +89,7 @@ class XScaling(Enum):
 
 if TYPE_CHECKING:
     import pandas as pd
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 

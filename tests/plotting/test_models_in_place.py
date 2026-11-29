@@ -8,6 +8,7 @@ result must look exactly like a full re-render.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
@@ -21,7 +22,6 @@ from matplotlib.figure import Figure
 from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 from iSLAT.Modules.Plotting.ArtistTags import OBSERVED_TAG, SUMMED_TAG, iter_molecule_lines, iter_tagged
 from iSLAT.Modules.Plotting.MainPlotGrid import MainPlotGrid
-
 from tests.plotting import make_wave_flux
 from tests.plotting.test_plot_views import _make_test_molecule
 

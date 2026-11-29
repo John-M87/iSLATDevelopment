@@ -5,12 +5,12 @@ Unit tests for iSLAT.Modules.DataProcessing.chi2spectrum.
 Tests the Chi2Spectrum class and FluxMeasurement namedtuple.
 """
 
-import pytest
-import numpy as np
 from unittest.mock import MagicMock
 
-from iSLAT.Modules.DataProcessing.chi2spectrum import Chi2Spectrum, FluxMeasurement
+import numpy as np
+import pytest
 
+from iSLAT.Modules.DataProcessing.chi2spectrum import Chi2Spectrum, FluxMeasurement
 
 # ============================================================================
 # FluxMeasurement namedtuple

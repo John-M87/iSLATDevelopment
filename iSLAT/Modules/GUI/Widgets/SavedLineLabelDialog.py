@@ -14,12 +14,12 @@ from typing import Any, Iterable, List, Optional
 from iSLAT.Modules.Plotting.SavedLineLabels import (
     DEFAULT_HIDDEN_VIEWS,
     LABEL_VIEWS,
+    SavedLineLabelSettings,
     get_saved_line_label_settings,
     saved_line_labels,
     set_labels_visible,
     set_saved_line_label_settings,
     store_in_user_settings,
-    SavedLineLabelSettings,
 )
 
 #: Combobox entry meaning "no column override".

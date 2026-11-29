@@ -5,6 +5,7 @@ from tkinter import messagebox, simpledialog
 from typing import Any, Dict, Optional
 
 from iSLAT.Modules.DataTypes.Molecule import Molecule
+
 from ..GUIFunctions import create_menu_btn
 from ..KeyBindings import shortcut_text
 from ..Tooltips import CreateToolTip

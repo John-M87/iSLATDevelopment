@@ -8,24 +8,25 @@ Each cell in the stacked layout contains two sub-panels produced by :meth:`_crea
 
 Designed for best-fit comparison plots, works with any model flux array.
 """
-from typing import Optional, Tuple, List, Dict, Any, Union, TYPE_CHECKING
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
-from matplotlib.text import Text
 from matplotlib.gridspec import GridSpec, GridSpecFromSubplotSpec
+from matplotlib.text import Text
 
+from .BasePlot import BasePlot
 from .ErrorBars import fast_errorbar
 from .FullSpectrumPlot import FullSpectrumPlot
-from .SpectralPanel import SpectralPanel, GapMode
 from .ResidualPanel import ResidualPanel, residual_ylim
-from .BasePlot import BasePlot
+from .SpectralPanel import GapMode, SpectralPanel
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 

@@ -9,9 +9,9 @@ headless.
 
 import os
 
-import pytest
 import numpy as np
 import pandas as pd
+import pytest
 
 from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     Condition,
@@ -22,6 +22,7 @@ from iSLAT.Modules.DataProcessing.LineFilterExpression import (
 )
 from iSLAT.Modules.GUI.Widgets.LineListFilterWindow import (
     FORMAT_AUTO,
+    _rows_align,
     build_expression,
     build_property_catalog,
     diagnose_empty_group,
@@ -32,7 +33,6 @@ from iSLAT.Modules.GUI.Widgets.LineListFilterWindow import (
     quantum_format_choices,
     row_state_to_condition,
     split_unit,
-    _rows_align,
 )
 
 
@@ -603,8 +603,8 @@ def unidentified_co_par(tmp_path, monkeypatch):
 @pytest.fixture
 def renamed_co_maker(unidentified_co_par):
     """A CO line list whose species cannot be identified ('band_v1-0', blank header)."""
-    from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
     from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker
+    from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
     line_list = MoleculeLineList(molecule_id='band_v1-0',
                                  filename=unidentified_co_par,
                                  wavelength_range=(4.9, 5.2))
@@ -641,8 +641,8 @@ def test_maker_format_override_parses_without_renaming(renamed_co_maker):
     ('band_v1-0', "# HITRAN CO; id:5; iso:1;gid:26\n"),  # species from the file header
 ])
 def test_renamed_list_parses_without_an_override(unidentified_co_par, name, header):
-    from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
     from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker
+    from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
     lines = open(unidentified_co_par).read().splitlines(keepends=True)
     open(unidentified_co_par, "w").write(header + "".join(lines[1:]))
     maker = LineListMaker(MoleculeLineList(molecule_id=name, filename=unidentified_co_par,
@@ -734,6 +734,7 @@ def test_window_remembers_format_per_molecule(tk_root, renamed_co_molecule):
 
 def test_window_format_change_reapplies_committed_filter(tk_root, renamed_co_molecule):
     from unittest import mock
+
     from iSLAT.Modules.GUI.Widgets import LineListFilterWindow as mod
     win = mod.LineListFilterWindow(tk_root, renamed_co_molecule)
     win.withdraw()
@@ -848,6 +849,7 @@ def test_window_remembers_whole_list_choice(tk_root, renamed_co_molecule):
 
 def test_window_whole_list_apply_keeps_lines_outside_range(tk_root, renamed_co_molecule):
     from unittest import mock
+
     from iSLAT.Modules.GUI.Widgets import LineListFilterWindow as mod
     win, in_range = _open_whole(tk_root, renamed_co_molecule)
     try:

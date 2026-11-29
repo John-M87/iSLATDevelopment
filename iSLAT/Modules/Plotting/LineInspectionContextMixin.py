@@ -114,6 +114,7 @@ class LineInspectionContextMixin:
     def _display_line_info(self, value: Dict[str, Any], clear_data_field: bool = True) -> None:
         """Print the line *value*, with flux and opacity integrals over the selection, to the data field."""
         from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral, opacity_integral
+
         from .LineInspectionPlot import LineInspectionPlot
         from .PlotView import notify_user
 

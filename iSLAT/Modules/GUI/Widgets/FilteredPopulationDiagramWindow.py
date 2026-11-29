@@ -349,12 +349,14 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
         return theme if isinstance(theme, dict) else {}
 
     def _build_ui(self) -> None:
-        from matplotlib.figure import Figure
         from matplotlib.backends.backend_tkagg import (
-            FigureCanvasTkAgg, NavigationToolbar2Tk,
+            FigureCanvasTkAgg,
+            NavigationToolbar2Tk,
         )
-        from iSLAT.Modules.Plotting.BasePlot import BasePlot
+        from matplotlib.figure import Figure
+
         from iSLAT.Modules.GUI.TrackpadNavigation import attach_trackpad_navigation
+        from iSLAT.Modules.Plotting.BasePlot import BasePlot
 
         outer = ttk.Frame(self)
         outer.pack(fill=tk.BOTH, expand=True)

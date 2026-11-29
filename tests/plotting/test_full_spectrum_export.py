@@ -2,6 +2,7 @@
 """Full-spectrum export: GUI toggle-state sync and figure-size overrides."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import importlib
@@ -12,7 +13,6 @@ import numpy as np
 import pytest
 
 from iSLAT.Modules.Plotting import FullSpectrumPlot, ResidualSpectrumPlot
-from iSLAT.Modules.Plotting.SpectralPanel import XScaling
 from iSLAT.Modules.Plotting.FullSpectrumView import (
     DEFAULT_EXPORT_HEIGHT,
     DEFAULT_EXPORT_WIDTH,
@@ -30,7 +30,7 @@ from iSLAT.Modules.Plotting.FullSpectrumView import (
     toggle_state_display_kwargs,
     validate_page_ranges,
 )
-
+from iSLAT.Modules.Plotting.SpectralPanel import XScaling
 from tests.plotting import make_atomic_lines
 
 # The package re-exports the FullSpectrumView *class* under the submodule's name.

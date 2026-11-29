@@ -1,6 +1,7 @@
 """The main navigation toolbar follows the active plot view's canvas (Pan / Zoom / Home in every view)."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
@@ -44,6 +45,7 @@ def canvases(tk_root):
 @pytest.fixture
 def toolbar(tk_root, canvases):
     import tkinter as tk
+
     from iSLAT.Modules.GUI.Widgets.iSLATToolbar import iSLATNavigationToolbar
     frame = tk.Frame(tk_root)
     return iSLATNavigationToolbar(canvases[0][0], window=frame)

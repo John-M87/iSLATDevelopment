@@ -1,20 +1,24 @@
+import platform as _plat
 import tkinter as tk
 from tkinter import ttk
-import platform as _plat
+from typing import TYPE_CHECKING, List
+
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
-from iSLAT.Modules.Plotting.FitLinesPlotGrid import FitLinesPlotGrid
 from iSLAT.Modules.GUI.TrackpadNavigation import (
-    attach_trackpad_navigation, bind_touchpad_scroll, touchpad_scroll_supported,
+    attach_trackpad_navigation,
+    bind_touchpad_scroll,
+    touchpad_scroll_supported,
 )
+from iSLAT.Modules.Plotting.FitLinesPlotGrid import FitLinesPlotGrid
 
-from typing import List, TYPE_CHECKING
 if TYPE_CHECKING:
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from lmfit.model import ModelResult
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
-    from lmfit.model import ModelResult
+
+    from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 # Size settings - each subplot will be approximately this size
 SUBPLOT_WIDTH_INCHES = 1.8

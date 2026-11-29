@@ -1,7 +1,9 @@
-from typing import ClassVar, Dict, NamedTuple, Any, Optional, Union
+from typing import Any, ClassVar, Dict, NamedTuple, Optional, Union
+
 import numpy as np
 
 from ._pandas_import import get_pandas as _get_pandas
+
 
 class PropertyInfo(NamedTuple):
     """Holds both a LaTeX and a plain-text label for a MoleculeLine property."""
@@ -160,6 +162,7 @@ class MoleculeLine:
         label: str = self.lev_up if state == 'upper' else self.lev_low
         if schema is None:
             import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401
+
             from .QuantumStateSchema import QuantumStateRegistry
             schema = QuantumStateRegistry.get_schema(self.molecule_id)
         return schema.parse_label(label or '')

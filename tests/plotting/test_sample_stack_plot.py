@@ -7,24 +7,31 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from iSLAT.Modules.DataProcessing.SampleStack import SampleSpectrum
 from iSLAT.Modules.DataTypes.Molecule import Molecule
 from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-from iSLAT.Modules.DataProcessing.SampleStack import SampleSpectrum
 from iSLAT.Modules.GUI.ControlField import DropdownField, ToggleField
 from iSLAT.Modules.GUI.ControlSurface import ControlBus, ControlSurface
 from iSLAT.Modules.Plotting import FullSpectrumPlot, ResidualSpectrumPlot, SampleStackPlot
 from iSLAT.Modules.Plotting.FullSpectrumView import (
-    FullSpectrumView, SAMPLE_STACK_DEFAULTS, SAMPLE_STACK_LAYOUT_LABELS, SAMPLE_STACK_MODEL_LABELS,
+    SAMPLE_STACK_DEFAULTS,
+    SAMPLE_STACK_LAYOUT_LABELS,
+    SAMPLE_STACK_MODEL_LABELS,
+    FullSpectrumView,
 )
 from iSLAT.Modules.Plotting.OpticalDepthView import OpticalDepthView
 from iSLAT.Modules.Plotting.SampleStackPlot import (
-    ERRORBAR_TAG, MIN_SLOT_FRACTION, STACK_LABEL_TAG, SampleOffsetPanel,
+    ERRORBAR_TAG,
+    MIN_SLOT_FRACTION,
+    STACK_LABEL_TAG,
+    SampleOffsetPanel,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -426,6 +433,7 @@ class TestView:
     def test_export_settings_outputs_draw_the_stack(self, view_setup, tmp_path, monkeypatch):
         # The Full Spectrum Export Settings dialog's exports: the multi-page PDF and Output Full Spectrum.
         import tkinter.filedialog
+
         import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
         from iSLAT.Modules.Plotting.FullSpectrumView import output_full_spectrum, output_full_spectrum_pages
         make, islat, _paths = view_setup

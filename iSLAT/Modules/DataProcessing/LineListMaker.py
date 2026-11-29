@@ -38,9 +38,9 @@ from .LineFilterExpression import (  # noqa: F401  (re-exported for back-compat)
     ConditionGroup,
     FilterExpression,
     MaskContext,
+    _parse_vib_band,
     describe_expression,
     expression_mask,
-    _parse_vib_band,
     vib_band_mask,
 )
 
@@ -427,8 +427,8 @@ class LineListMaker:
             return self
 
         # Lazy import so the quantum machinery is only loaded when needed.
-        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
         import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # register all schemas
+        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
 
         schema = QuantumStateRegistry.get_schema(self.schema_species)
         labels = np.array(self._df[lev_col].fillna(""), dtype="U64")
@@ -905,8 +905,9 @@ class LineListMaker:
         MoleculeLineList
             A fresh instance containing only the filtered lines.
         """
-        from ..DataTypes.MoleculeLineList import MoleculeLineList as _MLL
         from iSLAT.Modules.FileHandling.line_list_readers import CORE_FIELD_NAMES
+
+        from ..DataTypes.MoleculeLineList import MoleculeLineList as _MLL
 
         df = self._df.drop(columns=["species"], errors="ignore")
 

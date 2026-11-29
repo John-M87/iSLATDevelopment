@@ -5,9 +5,12 @@ This module handles the logic for extracting and saving line information,
 separated from GUI concerns to enable reuse and testing.
 """
 
-import numpy as np
 from typing import Any, Dict, Optional, Tuple
+
+import numpy as np
+
 from .spectral_utils import flux_integral
+
 
 class LineSaveService:
     """

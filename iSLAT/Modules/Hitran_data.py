@@ -1,9 +1,10 @@
-from typing import List, Optional, Tuple, Union, TYPE_CHECKING
-import os
 import datetime
+import os
 from pathlib import Path
-from .FileHandling.partition_function_writer import write_partition_function
+from typing import TYPE_CHECKING, List, Optional, Tuple, Union
+
 from .FileHandling.line_data_writer import write_line_data
+from .FileHandling.partition_function_writer import write_partition_function
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -121,9 +122,10 @@ def get_molar_mass(molecule_name, isotopologue_number):
 def get_Hitran_data(Molecule_name, isotopologue_number, min_vu, max_vu):
     import ssl
     import urllib.request
+
     import pandas as pd
-    from astroquery import hitran
     from astropy import units as un
+    from astroquery import hitran
 
     context = ssl.create_default_context()
     context.check_hostname = False

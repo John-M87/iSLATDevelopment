@@ -10,10 +10,12 @@ Usage
     BulkApplyPropertiesWindow.open(parent_widget, islat_instance, control_panel, theme)
 """
 from __future__ import annotations
+
 import tkinter as tk
 import tkinter.ttk as ttk
 from tkinter import messagebox
 from typing import Any, Dict, List, Optional, Tuple
+
 from iSLAT.Modules.DataProcessing.InstrumentalProfiles import PROFILE_DISPLAY_NAMES
 
 # Ordered mapping of display label -> molecule attribute. Each property is a

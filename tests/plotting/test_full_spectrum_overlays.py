@@ -15,24 +15,25 @@ Rendered headlessly (Agg) with real test molecules.
 import os
 
 import matplotlib
+
 matplotlib.use("Agg")
+
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
-from unittest.mock import MagicMock
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 
 from iSLAT.Modules.GUI.InteractionHandler import SingleDrawSpanSelector
 from iSLAT.Modules.Plotting import FullSpectrumView
 from iSLAT.Modules.Plotting.ArtistTags import ATOMIC_LINE_TAG, SAVED_LINE_TAG
 from iSLAT.Modules.Plotting.SavedLineLabels import (
-    reset_saved_line_label_settings, set_saved_line_label_settings,
+    reset_saved_line_label_settings,
+    set_saved_line_label_settings,
 )
-
 from tests.plotting import make_line_list
 from tests.plotting.test_optical_depth_view import _MolDict
 from tests.plotting.test_plot_views import _make_test_molecule
-
 
 # ======================================================================
 # Helpers

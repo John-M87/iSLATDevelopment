@@ -2,12 +2,16 @@
 FittingEngine - LMFIT operations and model fitting functionality
 """
 
+import sys
+
 import numpy as np
+
+import iSLAT.Constants as c
+
 # lmfit (and the scipy.stats it pulls in, ~1 s) is imported in the fit
 # methods, so creating a FittingEngine at GUI startup does not load it.
 from iSLAT.Modules.DataProcessing.Slabfit import SlabFit
-import iSLAT.Constants as c
-import sys
+
 
 class FittingEngine:
     """

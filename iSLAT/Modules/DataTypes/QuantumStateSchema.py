@@ -27,10 +27,9 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
-from typing import Any, ClassVar, Dict, Iterable, List, Literal, Optional, Set, Tuple
+from typing import Any, ClassVar, Dict, Iterable, List, Literal, NamedTuple, Optional, Set, Tuple
 
 import numpy as np
-from typing import NamedTuple
 
 __all__ = [
     "QuantumField",
@@ -526,11 +525,12 @@ class QuantumStateRegistry:
         # Register quantum-field axis entries with PlotAxisRegistry so that
         # GUI dialogs and plot classes discover them automatically.
         try:
+            import numpy as _np
+
             from iSLAT.Modules.DataTypes.PlotAxisRegistry import (
                 PlotAxisEntry,
                 PlotAxisRegistry,
             )
-            import numpy as _np
 
             all_fields = list(schema.global_fields) + list(schema.local_fields)
             for _f in all_fields:

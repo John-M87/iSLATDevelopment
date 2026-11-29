@@ -7,6 +7,7 @@ the layout re-runs only when a reach changed too.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import io

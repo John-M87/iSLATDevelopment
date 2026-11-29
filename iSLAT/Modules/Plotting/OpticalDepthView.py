@@ -15,23 +15,28 @@ What differs from the full spectrum view:
 The τ display options live in the controller's ``toggle_state`` (see :data:`TAU_OPTION_DEFAULTS`).
 """
 from __future__ import annotations
-from typing import TYPE_CHECKING, Any, Dict, Optional, Sequence, Tuple
 
-from .ArtistTags import OBSERVED_TAG, SUMMED_TAG, iter_tagged, set_tagged_visible
-from .FullSpectrumView import DEFAULT_PANEL_EXPORT_HEIGHT, FullSpectrumView, draw_toggle_state_markers
-from .PlotView import (
-    PlotView, data_synced_y_limits, fit_y_limits_to_data, fit_y_limits_to_model,
-    normalize_y_data_sync,
-)
-from .OpticalDepthPanel import TOTAL_TAU_TAG
-from .OpticalDepthSpectrumPlot import OpticalDepthSpectrumPlot
-from .SpectralPanel import XScaling
-from ..GUI.KeyBindings import shortcut_text
+from typing import TYPE_CHECKING, Any, Dict, Optional, Sequence, Tuple
 
 from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
 
+from ..GUI.KeyBindings import shortcut_text
+from .ArtistTags import OBSERVED_TAG, SUMMED_TAG, iter_tagged, set_tagged_visible
+from .FullSpectrumView import DEFAULT_PANEL_EXPORT_HEIGHT, FullSpectrumView, draw_toggle_state_markers
+from .OpticalDepthPanel import TOTAL_TAU_TAG
+from .OpticalDepthSpectrumPlot import OpticalDepthSpectrumPlot
+from .PlotView import (
+    PlotView,
+    data_synced_y_limits,
+    fit_y_limits_to_data,
+    fit_y_limits_to_model,
+    normalize_y_data_sync,
+)
+from .SpectralPanel import XScaling
+
 if TYPE_CHECKING:
     import numpy as np
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 

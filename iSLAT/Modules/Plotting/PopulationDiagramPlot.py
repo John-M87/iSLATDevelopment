@@ -13,24 +13,33 @@ from __future__ import annotations
 import re
 import weakref
 from typing import (
-    Optional, Tuple, List, Dict, Any, Sequence, Union, TYPE_CHECKING,
+    TYPE_CHECKING,
+    Any,
+    Dict,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
 )
+
+import matplotlib
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
+from matplotlib.colors import LogNorm, Normalize
 from matplotlib.figure import Figure
-from matplotlib.colors import Normalize, LogNorm
-import matplotlib
 
-from .BasePlot import BasePlot
 import iSLAT.Constants as c
 from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine as _MoleculeLine
 from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisRegistry as _AxisReg
 
+from .BasePlot import BasePlot
+
 if TYPE_CHECKING:
+    from iSLAT.Modules.DataTypes.Intensity import Intensity
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.Intensity import Intensity
     from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
 # Default color cycle used when the caller does not supply colors.

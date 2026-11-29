@@ -25,6 +25,7 @@ from .Theming import apply_canvas_theme, apply_figure_theme
 
 if TYPE_CHECKING:
     from matplotlib.figure import Figure
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 

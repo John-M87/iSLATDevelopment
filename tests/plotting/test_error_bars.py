@@ -12,6 +12,7 @@ plots draw with it both on first render and on an in-place update.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import warnings

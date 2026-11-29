@@ -9,8 +9,7 @@ import pytest
 
 from iSLAT.Modules.DataTypes.Molecule import Molecule
 from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-from iSLAT.Modules.DataTypes.ParameterSet import (APPLIED_PARAMETERS, SAVE_COLUMNS, ParameterSet,
-                                                   ParameterSetStore)
+from iSLAT.Modules.DataTypes.ParameterSet import APPLIED_PARAMETERS, SAVE_COLUMNS, ParameterSet, ParameterSetStore
 
 ROOT = Path(__file__).resolve().parents[1]
 HITRAN = ROOT / "iSLAT" / "DATAFILES" / "HITRANdata"
@@ -478,6 +477,7 @@ class TestParameterSetMenu:
     @pytest.fixture
     def menu(self, dicts, monkeypatch):
         import tkinter as tk
+
         from iSLAT.iSLATClass import iSLAT
         from iSLAT.Modules.GUI.Widgets.ParameterSetMenu import ParameterSetMenu
         try:
@@ -637,6 +637,7 @@ class TestUntitled:
 
 def test_menu_label_keeps_the_mark_on_long_names(dicts):
     import tkinter as tk
+
     from iSLAT.Modules.GUI.Widgets.ParameterSetMenu import MODIFIED_MARK, ParameterSetMenu
     try:
         root = tk.Tk()

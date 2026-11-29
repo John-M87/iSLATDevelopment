@@ -161,8 +161,8 @@ def test_written_par_keeps_the_species(tmp_path):
 
 
 def test_rename_keeps_the_species(tmp_path):
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
     from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
     path = _par(tmp_path, "l.par", "# HITRAN H2O; id:1; iso:1;gid:1")
     md = MoleculeDict()
     md.load_molecules([{"name": "warm", "file": str(path)}], {}, strategy="sequential")

@@ -18,6 +18,7 @@ from tkinter import ttk
 from typing import Any, Callable, Dict, Optional, Tuple
 
 from iSLAT.Modules.Plotting.PlotView import normalize_y_data_sync
+
 from .Tooltips import CreateToolTip, MenuToolTip
 
 #: Label of the menu cascade holding the sync choices.

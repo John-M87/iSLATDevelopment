@@ -114,6 +114,7 @@ def _copy_unix(png: bytes) -> None:
 def _png_to_dib(png: bytes) -> bytes:
     """The PNG *png* as a ``CF_DIB`` bitmap: a BMP file without its 14-byte file header."""
     import io
+
     from PIL import Image
 
     with Image.open(io.BytesIO(png)) as img:

@@ -1,17 +1,21 @@
 #import traceback
 import platform
 import tkinter as tk
-from tkinter import ttk, colorchooser, simpledialog, messagebox
+from tkinter import colorchooser, messagebox, simpledialog, ttk
 from typing import Optional
+
 import numpy as np
+
 from iSLAT.Modules.DataTypes.Molecule import Molecule
-from iSLAT.Modules.FileHandling.iSLATFileHandling import load_control_panel_fields_config
 from iSLAT.Modules.Debug import debug_config
+from iSLAT.Modules.FileHandling.iSLATFileHandling import load_control_panel_fields_config
 from iSLAT.Modules.GUI.ControlSurface import ControlSurface
-from ..GUIFunctions import create_wrapper_frame, create_scrollable_frame, ColorButton
+
+from ..GUIFunctions import ColorButton, create_scrollable_frame, create_wrapper_frame
+from ..KeyBindings import action_tooltip, shortcut_text, with_shortcut
+
 #from .RegularFrame import RegularFrame
 from ..Tooltips import CreateToolTip
-from ..KeyBindings import action_tooltip, shortcut_text, with_shortcut
 
 # Platform-specific layout constants — Windows uses larger font metrics than macOS
 _IS_WINDOWS = platform.system() == "Windows"
@@ -508,7 +512,7 @@ class ControlPanel(ttk.Frame):
             if mol_name not in self.mol_visibility:
                 self.mol_visibility[mol_name] = visibility_var
 
-            from ..GUIFunctions import _MOLNAME_STYLE, _DELETE_STYLE, configure_all_button_styles
+            from ..GUIFunctions import _DELETE_STYLE, _MOLNAME_STYLE, configure_all_button_styles
             if hasattr(self, 'theme') and self.theme:
                 configure_all_button_styles(self.theme)
 
@@ -1726,8 +1730,8 @@ class ControlPanel(ttk.Frame):
 
     def _change_line_list_action(self, mol_name: str) -> None:
         """Open a file dialog to pick a new .par line-list file for *mol_name*."""
-        from tkinter import filedialog
         import os
+        from tkinter import filedialog
         mol_obj = self.islat.molecules_dict.get(mol_name)
         if mol_obj is None:
             return

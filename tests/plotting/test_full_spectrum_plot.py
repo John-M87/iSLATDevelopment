@@ -2,6 +2,7 @@
 """Tests for FullSpectrumPlot."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
@@ -10,8 +11,7 @@ from matplotlib.axes import Axes
 
 from iSLAT.Modules.Plotting import FullSpectrumPlot
 from iSLAT.Modules.Plotting.SpectrumPanel import SpectrumPanel
-
-from tests.plotting import make_wave_flux, make_atomic_lines, make_line_list
+from tests.plotting import make_atomic_lines, make_line_list, make_wave_flux
 
 
 class TestFullSpectrumPlot:

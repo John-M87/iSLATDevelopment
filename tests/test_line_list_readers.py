@@ -27,14 +27,13 @@ import pytest
 import iSLAT.Constants as c
 from iSLAT.Modules.FileHandling.line_list_readers import (
     CORE_FIELD_NAMES,
-    CsvLineListReader,
     DEFAULT_READERS,
+    CsvLineListReader,
     LineListReader,
     ReadResult,
     SavedLinesReader,
     detect_format,
 )
-
 
 # ────────────────────────────────────────────────────────────────────
 #  Fixtures
@@ -554,8 +553,8 @@ class TestLineListMakerIntegration:
 
     def test_existing_linelist_with_extras(self):
         """LineListMaker(MoleculeLineList_with_extras) includes extras in _df."""
-        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
 
         lines_data = [
             {"nr": 0, "lev_up": "", "lev_low": "", "lam": 10.0,

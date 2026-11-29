@@ -2,6 +2,7 @@
 """The views' Save Figure dialog offers PDF, PNG and SVG; the selected type decides the format."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import sys
@@ -14,8 +15,8 @@ from iSLAT.Modules.Plotting.PlotView import ask_save_path, with_format_extension
 # The package re-exports the class under the module's name: patch the module itself.
 plot_view_module = sys.modules["iSLAT.Modules.Plotting.PlotView"]
 
-from tests.plotting.test_panel_save import _PanelView, _event, _two_panel_figure
-from tests.plotting.test_view_plumbing import _LiveFigureView, _figure
+from tests.plotting.test_panel_save import _event, _PanelView, _two_panel_figure
+from tests.plotting.test_view_plumbing import _figure, _LiveFigureView
 
 FORMATS = ("pdf", "png", "svg")
 REAL_TYPE_VARIABLE = plot_view_module._selected_type_variable

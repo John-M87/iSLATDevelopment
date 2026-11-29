@@ -1,9 +1,9 @@
-import tkinter as tk
-from tkinter import filedialog, ttk, font, simpledialog, messagebox
 import os
 import platform
-import threading
 import queue
+import threading
+import tkinter as tk
+from tkinter import filedialog, font, messagebox, simpledialog, ttk
 
 from iSLAT.Modules.Debug.PerformanceLogger import get_performance_summary
 from iSLAT.Modules.FileHandling.iSLATFileHandling import write_molecules_to_csv
@@ -11,13 +11,13 @@ from iSLAT.Modules.FileHandling.iSLATFileHandling import write_molecules_to_csv
 # High-DPI / Retina display support — imported before figures are created so that matplotlib rcParams are configured early.
 from iSLAT.Modules.GUI.DisplayConfig import apply_tk_scaling, display_config
 
-from .Widgets.DataField import DataField
-from .Widgets.ControlPanel import ControlPanel
-from .Widgets.TopBar import TopBar
-from .Widgets.FileInteractionPane import FileInteractionPane
-from .Tooltips import set_tooltip_theme
 from .GUIFunctions import configure_all_button_styles
 from .ThemeFonts import apply_theme_fonts
+from .Tooltips import set_tooltip_theme
+from .Widgets.ControlPanel import ControlPanel
+from .Widgets.DataField import DataField
+from .Widgets.FileInteractionPane import FileInteractionPane
+from .Widgets.TopBar import TopBar
 
 #: Sizes in the Windows window / taskbar icon made from the logo PNG.
 ICON_SIZES = ((16, 16), (32, 32), (48, 48), (64, 64))
@@ -274,7 +274,7 @@ class GUI:
 
     def _on_appearance_changed(self, _event=None):
         """Callback fired by Tk when the macOS appearance changes."""
-        from iSLAT.Modules.Plotting.BasePlot import _detect_system_theme, BasePlot
+        from iSLAT.Modules.Plotting.BasePlot import BasePlot, _detect_system_theme
 
         new_theme_name = _detect_system_theme()
 

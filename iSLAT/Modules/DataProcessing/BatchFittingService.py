@@ -6,22 +6,24 @@ separated from GUI concerns to enable reuse and testing.
 """
 
 import os
-from pathlib import Path
 import sys
+import threading
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+
 import numpy as np
 import pandas as pd
-import threading
-from datetime import datetime
-from dataclasses import dataclass
-from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor, as_completed
-from typing import Any, Dict, List, Optional, Tuple, Callable, Union
 
-from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral
-import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 import iSLAT.Constants as c
+import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
 from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
+from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral
 from iSLAT.Modules.Debug.DebugConfig import debug_config
+
 
 def _fit_spectrum_batch_worker(
     batch_data: Dict[str, Any],
@@ -54,6 +56,7 @@ def _fit_spectrum_batch_worker(
     # Imports are inside the function because this runs in a fresh
     # worker process that doesn't inherit the parent's import state.
     from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
+
     #from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
     from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral
 
@@ -1352,10 +1355,10 @@ class BatchFittingService:
         # -- save model parameters used for each spectrum -------------------
         save_params: bool = batch_config.get("save_model_parameters", True)
         if save_params and output_folder and molecules_dict is not None:
+            from iSLAT.Modules.FileHandling import molsave_file_name
             from iSLAT.Modules.FileHandling.iSLATFileHandling import (
                 write_molecules_to_csv,
             )
-            from iSLAT.Modules.FileHandling import molsave_file_name
 
             # Snapshot the original global values so we can restore after
             original_rv: float = getattr(molecules_dict, '_global_stellar_rv', 0.0)

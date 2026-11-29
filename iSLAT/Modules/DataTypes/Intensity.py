@@ -15,14 +15,16 @@ The class Intensity calculates the intensities
 - 11/01/2025 Johnny McCaskill, redesigned for performance and to enable overlapping line treatment
 
 """
-import numpy as np
 import threading
 import time
-from typing import Optional, Union, Literal, TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal, Optional, Union
+
+import numpy as np
+
 import iSLAT.Constants as c
 
 # Performance logging
-from iSLAT.Modules.Debug.PerformanceLogger import perf_log, log_timing, PerformanceSection
+from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing, perf_log
 
 # Lazy imports for performance
 _scipy_imported = False
@@ -36,11 +38,12 @@ def _get_scipy():
         _scipy_imported = True
     return fixed_quad
 
-from ._pandas_import import get_pandas as _get_pandas
 from ._mixins import WavelengthRangeMixin
+from ._pandas_import import get_pandas as _get_pandas
 
 if TYPE_CHECKING:
     import pandas
+
     from .MoleculeLineList import MoleculeLineList
 else:
     # Lazy import for runtime
@@ -1871,7 +1874,8 @@ class Intensity(WavelengthRangeMixin):
         if molecule is not None and len(wavelength) > 0:
             try:
                 from iSLAT.Modules.DataProcessing.InstrumentalProfiles import (
-                    PROFILE_REGISTRY, ConstantProfile,
+                    PROFILE_REGISTRY,
+                    ConstantProfile,
                 )
                 profile_key = (
                     getattr(molecule, "instrumental_profile_key", "constant") or "constant"
@@ -1985,7 +1989,8 @@ class Intensity(WavelengthRangeMixin):
         if molecule is not None and lam is not None:
             try:
                 from iSLAT.Modules.DataProcessing.InstrumentalProfiles import (
-                    PROFILE_REGISTRY, ConstantProfile,
+                    PROFILE_REGISTRY,
+                    ConstantProfile,
                 )
                 profile_key = (
                     getattr(molecule, "instrumental_profile_key", "constant") or "constant"
@@ -2111,8 +2116,9 @@ class Intensity(WavelengthRangeMixin):
 # ═══════════════════════════════════════════════════════════════════
 def _register_standard_entries() -> None:
     """Register all standard Intensity / MoleculeLine properties."""
-    from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisEntry, PlotAxisRegistry
     import numpy as _np
+
+    from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisEntry, PlotAxisRegistry
 
     def _arr(key):
         """Return a resolve_array callback for a direct component-dict key."""

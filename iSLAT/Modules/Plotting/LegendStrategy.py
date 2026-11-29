@@ -38,6 +38,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure as MplFigure
 
+
 # ======================================================================
 # Abstract base class
 # ======================================================================
