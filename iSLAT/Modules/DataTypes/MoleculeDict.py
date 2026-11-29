@@ -34,8 +34,10 @@ def _release_convolution_kernels() -> None:
     The kernels are keyed by content, so this only releases memory; the
     remaining molecules rebuild theirs on later parameter changes.
     """
+    from ._overlap_perline import clear_overlap_cache
     from .Spectrum import Spectrum
     Spectrum.clear_convolution_cache()
+    clear_overlap_cache()
 
 def _ci_get(data: dict, key: str):
     """Look up *key* in *data* with a case-insensitive fallback.

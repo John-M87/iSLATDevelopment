@@ -38,6 +38,7 @@ def _get_scipy():
     return fixed_quad
 
 from ._mixins import WavelengthRangeMixin
+from . import _overlap_perline as _overlap
 from ._overlap_perline import build_tables as _perline_build_tables, perline_fint as _perline_fint
 from ._pandas_import import get_pandas as _get_pandas
 
@@ -372,6 +373,23 @@ class Intensity(WavelengthRangeMixin):
             cls._GAUSS_QUAD_VERSION += 1
             cls._initialize_gauss_quad()
         return cls._GAUSS_QUAD_POINTS, cls._GAUSS_QUAD_HALF_WIDTH
+
+    # Overlap-integral cache: per-job neighbour geometry and Gaussian weights,
+    # which depend on the line list, dv and the quadrature rule but not on T or N.
+    @staticmethod
+    def clear_overlap_cache() -> None:
+        """Release the overlap integral's cached geometry and Gaussian weights (only frees memory)."""
+        _overlap.clear_overlap_cache()
+
+    @staticmethod
+    def set_overlap_cache_limit(max_bytes: int) -> None:
+        """Set the byte budget of the overlap cache (0 disables it; default 128 MiB)."""
+        _overlap.set_overlap_cache_limit(max_bytes)
+
+    @staticmethod
+    def overlap_cache_info() -> dict[str, int]:
+        """Entries and bytes held by the overlap cache."""
+        return _overlap.overlap_cache_info()
 
     def _fint_multi(self, center_tau: np.ndarray, dv_cond: np.ndarray,
                    bb_vals: np.ndarray, freq_ratio: np.ndarray, sqrt_ln2_inv: float,

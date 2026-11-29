@@ -241,9 +241,11 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         self._initialize_caching_system()
         self._line_data_replaced()
 
-        # Free the convolution kernels of the old lines (they are keyed by
-        # content, so this only releases memory).
+        # Free the convolution kernels and overlap-integral caches of the old
+        # lines (this only releases memory).
         _get_spectrum_module().clear_convolution_cache()
+        from ._overlap_perline import clear_overlap_cache
+        clear_overlap_cache()
 
         # Recompute parameter hashes from the current (non-line-list) params
         self._calculate_initial_parameter_hashes()
