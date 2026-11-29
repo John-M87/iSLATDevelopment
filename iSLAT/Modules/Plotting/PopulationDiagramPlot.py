@@ -24,7 +24,12 @@ import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.colors import LogNorm, Normalize
 
-import iSLAT.Constants as c
+from iSLAT.Modules.DataProcessing.LineInfo import (
+    beam_solid_angle,
+    line_info,
+    population_data_for_molecule,
+    rotation_diagram_y,
+)
 from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisRegistry as _AxisReg
 
 from .BasePlot import BasePlot
@@ -271,17 +276,13 @@ class PopulationDiagramPlot(BasePlot):
 
         radius = getattr(molecule, "radius", 1.0)
         distance = getattr(molecule, "distance", 140.0)
-        area = np.pi * (radius * c.ASTRONOMICAL_UNIT_M * 1e2) ** 2
-        dist = distance * c.PARSEC_CM
-        beam_s = area / dist ** 2
+        beam_s = beam_solid_angle(radius, distance)
 
         x_vals: list[float] = []
         y_vals: list[float] = []
         # Each entry: (info_dict, al_idx) where al_idx is the index of the
         # matching vline entry in active_lines, or None when no vline exists.
         value_data_list: list[tuple[dict[str, Any], int | None]] = []
-
-        from iSLAT.Modules.DataTypes.Intensity import Intensity as _Intensity
 
         mol_name = getattr(molecule, "name", "") if molecule else ""
 
@@ -323,33 +324,17 @@ class PopulationDiagramPlot(BasePlot):
                 continue  # no scatter point for this line
 
             F = intensity * beam_s
-            freq = c.SPEED_OF_LIGHT_MICRONS / line.lam
             rd_yax = (
-                np.log(4 * np.pi * F / (line.a_stein * c.PLANCK_CONSTANT * freq * line.g_up))
+                float(rotation_diagram_y(F, line.lam, line.a_stein, line.g_up))
                 if (F > 0 and line.a_stein > 0) else np.nan
             )
 
-            # Delegate per-line metadata (including FWHM breakdown) to Intensity
-            # so all physics computation lives on the data object.
-            info = _Intensity.get_line_info(line, intensity, tau_val, molecule=molecule)
+            info = line_info(line, intensity, tau_val, molecule=molecule)
             info["rd_yax"] = rd_yax  # computed here using beam_s
             info["intensity_percent"] = frac * 100
             info["molecule_name"] = mol_name  # needed for pick-highlight routing
 
-            # Build the axis-property lookup map; FWHM values come from info.
-            _LINE_MAP = {
-                "eu":                    line.e_up,
-                "e_low":                 line.e_low,
-                "rd_yax":                rd_yax,
-                "wavelength":            line.lam,
-                "intens":                intensity,
-                "a_stein":               line.a_stein,
-                "g_up":                  line.g_up,
-                "g_low":                 line.g_low,
-                "tau":                   tau_val,
-                "fwhm_instrumental_kms": info.get("fwhm_instrumental_kms"),
-                "fwhm_convolved_kms":    info.get("fwhm_convolved_kms"),
-            }
+            _LINE_MAP = self._line_axis_values(line, intensity, tau_val, rd_yax, info)
             xv = self._scalar_axis_value(self._x_prop, line, _mol_id, mol_name, _LINE_MAP)
             yv = self._scalar_axis_value(self._y_prop, line, _mol_id, mol_name, _LINE_MAP)
             if xv is None or yv is None:
@@ -836,7 +821,7 @@ class PopulationDiagramPlot(BasePlot):
         """Compute population-diagram values for a single component.
 
         Delegates all physics to
-        :meth:`~iSLAT.Modules.DataTypes.Intensity.Intensity.get_population_diagram_data`
+        :mod:`~iSLAT.Modules.DataProcessing.LineInfo`
         and annotates the result with the rendering metadata (name, color)
         that only the plotting layer knows.
 
@@ -849,36 +834,7 @@ class PopulationDiagramPlot(BasePlot):
         distance     = comp["distance"]
 
         if mol is not None:
-            # Ensure intensity has been calculated
-            if not hasattr(mol, "intensity") or mol.intensity is None:
-                if hasattr(mol, "calculate_intensity"):
-                    mol.calculate_intensity()
-            intensity_from_mol = getattr(mol, "intensity", None)
-            if intensity_from_mol is None:
-                return None
-
-            data = intensity_from_mol.get_population_diagram_data(
-                radius, distance, molecule=mol, full_range=True
-            )
-
-            # Fall back to active-range when full-range returns all-NaN intensities
-            if data is not None:
-                intens_arr = data.get("intens")
-                if (
-                    intens_arr is not None
-                    and not (np.isfinite(intens_arr) & (intens_arr > 0)).any()
-                ):
-                    data_active = intensity_from_mol.get_population_diagram_data(
-                        radius, distance, molecule=mol, full_range=False
-                    )
-                    if data_active is not None:
-                        active_intens = data_active.get("intens")
-                        if (
-                            active_intens is not None
-                            and (np.isfinite(active_intens) & (active_intens > 0)).any()
-                        ):
-                            data = data_active
-
+            data = population_data_for_molecule(mol, radius, distance)
         elif intensity_obj is not None:
             data = intensity_obj.get_population_diagram_data(radius, distance)
         else:
@@ -1911,6 +1867,24 @@ class PopulationDiagramPlot(BasePlot):
             return val if np.isfinite(val) else None
         return None
 
+    @staticmethod
+    def _line_axis_values(line: Any, intensity: float, tau: Any, rd_yax: float,
+                          info: dict[str, Any]) -> dict[str, Any]:
+        """Axis-property values of one active / highlighted line, for :meth:`_scalar_axis_value`."""
+        return {
+            "eu":                    line.e_up,
+            "e_low":                 line.e_low,
+            "rd_yax":                rd_yax,
+            "wavelength":            line.lam,
+            "intens":                intensity,
+            "a_stein":               line.a_stein,
+            "g_up":                  line.g_up,
+            "g_low":                 line.g_low,
+            "tau":                   tau,
+            "fwhm_instrumental_kms": info.get("fwhm_instrumental_kms"),
+            "fwhm_convolved_kms":    info.get("fwhm_convolved_kms"),
+        }
+
     def _scalar_axis_value(
         self,
         prop: str,
@@ -2000,8 +1974,6 @@ class PopulationDiagramPlot(BasePlot):
             return
         color = self._get_theme_value("active_scatter_line_color", "green")
 
-        from iSLAT.Modules.DataTypes.Intensity import Intensity as _Intensity
-
         x_vals: list[float] = []
         y_vals: list[float] = []
 
@@ -2014,11 +1986,10 @@ class PopulationDiagramPlot(BasePlot):
 
             # Pre-compute derived values used by multiple axis options
             F = intensity * beam_s
-            freq = c.SPEED_OF_LIGHT_MICRONS / line_obj.lam
-            rd = np.log(
-                4 * np.pi * F
-                / (line_obj.a_stein * c.PLANCK_CONSTANT * freq * line_obj.g_up)
-            ) if (F > 0 and line_obj.a_stein > 0) else np.nan
+            rd = (
+                float(rotation_diagram_y(F, line_obj.lam, line_obj.a_stein, line_obj.g_up))
+                if (F > 0 and line_obj.a_stein > 0) else np.nan
+            )
 
             # Resolve the active molecule for FWHM lookup.
             _hl_mol = self.molecule or (
@@ -2028,27 +1999,13 @@ class PopulationDiagramPlot(BasePlot):
                 else None
             )
 
-            # Delegate per-line metadata (including FWHM) to Intensity.get_line_info
-            # so all physics computation lives on the data object.
-            _hl_info = _Intensity.get_line_info(line_obj, intensity, tau, molecule=_hl_mol)
+            _hl_info = line_info(line_obj, intensity, tau, molecule=_hl_mol)
 
             # Resolve molecule_id for quantum-field axis lookups.
             _hl_mol_id: str | None = self._molecule_id_of(_hl_mol)
             _hl_mol_name = getattr(_hl_mol, "name", None)
 
-            _LINE_MAP = {
-                "eu":                    line_obj.e_up,
-                "e_low":                 line_obj.e_low,
-                "rd_yax":                rd,
-                "wavelength":            line_obj.lam,
-                "intens":                intensity,
-                "a_stein":               line_obj.a_stein,
-                "g_up":                  line_obj.g_up,
-                "g_low":                 line_obj.g_low,
-                "tau":                   tau,
-                "fwhm_instrumental_kms": _hl_info.get("fwhm_instrumental_kms"),
-                "fwhm_convolved_kms":    _hl_info.get("fwhm_convolved_kms"),
-            }
+            _LINE_MAP = self._line_axis_values(line_obj, intensity, tau, rd, _hl_info)
             xv = self._scalar_axis_value(self._x_prop, line_obj, _hl_mol_id, _hl_mol_name, _LINE_MAP)
             yv = self._scalar_axis_value(self._y_prop, line_obj, _hl_mol_id, _hl_mol_name, _LINE_MAP)
             if xv is None or yv is None or np.isnan(xv) or np.isnan(yv):

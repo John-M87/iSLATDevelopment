@@ -29,6 +29,10 @@ from typing import Any
 
 import numpy as np
 
+from iSLAT.Modules.DataProcessing.LineInfo import (
+    population_data_length,
+    subset_population_data,
+)
 from iSLAT.Modules.GUI.TrackpadNavigation import is_right_click
 from iSLAT.Modules.Plotting.PopulationDiagramContextMixin import (
     PopulationDiagramContextMixin,
@@ -38,14 +42,6 @@ from iSLAT.Modules.Plotting.PopulationDiagramContextMixin import (
 # Pure helpers (no Tk, no matplotlib display)
 # ---------------------------------------------------------------------------
 
-#: Keys in a population-diagram data dict that are per-line arrays and must be
-#: subset together.  Anything else (e.g. ``beam_s``) is a scalar and is copied.
-_PER_LINE_KEYS: tuple = (
-    "eu", "rd_yax", "wavelength", "intens", "a_stein", "g_up", "g_low",
-    "lev_up", "lev_low", "e_low", "tau", "valid_mask",
-    "fwhm_instrumental_kms", "fwhm_convolved_kms", "freq", "velocity_sep_kms",
-)
-
 #: The settings a user can change through the population-diagram context menu.
 #: Everything else about the diagram's appearance lives in shared *code* and
 #: therefore cannot drift between the two windows.
@@ -53,81 +49,6 @@ _STYLE_FIELDS: tuple = (
     "_x_prop", "_y_prop", "_x_log", "_y_log", "_x_lim", "_y_lim",
     "_color_mapping", "_shape_mapping", "_marker_size",
 )
-
-def subset_population_data(data: dict[str, Any] | None,
-                           mask: Sequence[bool] | None) -> dict[str, Any] | None:
-    """Return *data* restricted to the rows selected by *mask*.
-
-    ``data`` is a dict as returned by
-    :meth:`~iSLAT.Modules.DataTypes.Intensity.Intensity.get_population_diagram_data`.
-    Per-line arrays are indexed; scalars are passed through untouched.
-
-    Passing ``None`` for *mask* returns the data unchanged, so "no filter" and
-    "everything selected" render identically.
-
-    Raises
-    ------
-    ValueError
-        If *mask* length does not match the per-line arrays - indexing with a
-        stale mask would silently plot the wrong lines.
-    """
-    if data is None:
-        return None
-    if mask is None:
-        return data
-
-    mask_arr = np.asarray(mask, dtype=bool)
-    length = _population_data_length(data)
-    if length is not None and mask_arr.shape[0] != length:
-        raise ValueError(
-            f"Mask length {mask_arr.shape[0]} does not match the "
-            f"population-diagram arrays ({length})."
-        )
-
-    out: dict[str, Any] = {}
-    for key, value in data.items():
-        if key in _PER_LINE_KEYS and _is_per_line(value, length):
-            out[key] = np.asarray(value)[mask_arr]
-        else:
-            out[key] = value
-    out["valid_mask"] = _recompute_valid_mask(out)
-    return out
-
-def _recompute_valid_mask(data: dict[str, Any]) -> Any:
-    """Rebuild ``valid_mask`` from the retained lines' own fluxes.
-
-    Intensity defines it as "flux above 1% of the maximum flux", and the
-    renderer uses it to pick the points that set the axis limits.  Slicing the
-    original mask would keep that threshold pinned to the *unfiltered* list's
-    brightest line, so filtering down to a set of faint lines would mark every
-    one of them invalid and draw an empty diagram.  Recomputing over the subset
-    reproduces exactly what Intensity would have returned for these lines.
-    """
-    intens = data.get("intens")
-    if intens is None or np.ndim(intens) < 1:
-        return data.get("valid_mask")
-    values = np.asarray(intens, dtype=float)
-    if values.size == 0:
-        return np.zeros(0, dtype=bool)
-    positive = np.isfinite(values) & (values > 0)
-    if not positive.any():
-        return np.zeros(values.shape, dtype=bool)
-    threshold = np.nanmax(values[positive]) / 100.0
-    return values > threshold
-
-def _population_data_length(data: dict[str, Any]) -> int | None:
-    """Number of lines represented by a population-diagram data dict."""
-    for key in _PER_LINE_KEYS:
-        value = data.get(key)
-        if value is not None and np.ndim(value) >= 1:
-            return int(np.shape(value)[0])
-    return None
-
-def _is_per_line(value: Any, length: int | None) -> bool:
-    """True when *value* is an array of one entry per line."""
-    if value is None or np.ndim(value) < 1:
-        return False
-    return length is None or int(np.shape(value)[0]) == length
 
 def capture_pdp_style(pdp: Any) -> dict[str, Any]:
     """Snapshot the user-adjustable settings of a PopulationDiagramPlot.
@@ -568,7 +489,7 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
         """
         self._full_data = data
         self._base_length = (None if data is None
-                             else _population_data_length(data))
+                             else population_data_length(data))
         if data is not None:
             self._sticky_message = None
 
@@ -623,7 +544,7 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
             return
 
         total = self._base_length or 0
-        shown = _population_data_length(data) or 0
+        shown = population_data_length(data) or 0
         self._source.set_data(data if shown else None)
         try:
             self._pdp.generate_plot()

@@ -186,11 +186,8 @@ class PopulationDiagramContextMixin:
     def _save_active_lines_as_line_list(self, parent_widget: Any) -> None:
         """Open a save-as dialog and write the currently active lines to a CSV line list file compatible with iSLAT's fitting workflow.
 
-        Each row contains the columns produced by
-        :meth:`LineSaveService.format_line_for_save`:
-        ``species``, ``lam``, ``xmin``, ``xmax``, ``lev_up``,
-        ``lev_low``, ``tau``, ``intens``, ``a_stein``,
-        ``e_up``, ``g_up``, ``e_low``, ``g_low``.
+        Each row has the columns of
+        :meth:`LineSaveService.format_line_for_save`.
         """
         try:
             import tkinter as tk
@@ -199,6 +196,7 @@ class PopulationDiagramContextMixin:
             import pandas as pd
         except ImportError:
             return
+        from iSLAT.Modules.DataProcessing.LineInfo import SAVED_LINE_FIELDS, line_record
 
         # Resolve the active pdp so we can read its cache
         pdp = getattr(self, "_plot", None)
@@ -223,18 +221,9 @@ class PopulationDiagramContextMixin:
             lam = float(lam)
             rows.append({
                 "species":  info.get("molecule_name", ""),
-                "lam":      lam,
+                **line_record(info, SAVED_LINE_FIELDS, lam=lam),
                 "xmin":     float(info.get("xmin", lam - _DEFAULT_HALF_WIN)),
                 "xmax":     float(info.get("xmax", lam + _DEFAULT_HALF_WIN)),
-                "lev_up":   info.get("up_lev", ""),
-                "lev_low":  info.get("low_lev", ""),
-                "tau":      info.get("tau", 0.0),
-                "intens":   info.get("intensity", info.get("inten", 0.0)),
-                "a_stein":  info.get("a_stein", 0.0),
-                "e_up":     info.get("e_up", 0.0),
-                "g_up":     info.get("g_up", 1.0),
-                "e_low":    info.get("e_low", 0.0),
-                "g_low":    info.get("g_low", 1.0),
             })
 
         if not rows:

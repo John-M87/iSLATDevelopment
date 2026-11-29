@@ -11,6 +11,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 
+from iSLAT.Modules.DataProcessing.LineInfo import line_info, line_info_dataframe
+
 from .ModelOverlays import resolve_matched_sampling
 from .SpectrumPanel import SpectrumPanel
 
@@ -306,87 +308,26 @@ class LineInspectionPlot(SpectrumPanel):
     # ------------------------------------------------------------------
     # Line information helpers
     # ------------------------------------------------------------------
+    # Kept for existing callers; see iSLAT.Modules.DataProcessing.LineInfo.
     @staticmethod
-    def get_line_info(
-        line: "MoleculeLine",
-        intensity: float,
-        tau: float | None = None,
-        data_flux_in_range: float | None = None,
-        model_flux_in_range: float | None = None,
-        opacity_in_range: float | None = None,
-        molecule: Any | None = None,
-    ) -> dict[str, Any]:
-        """Build a structured information dict for a single molecular line.
-
-        Delegates to :meth:`~iSLAT.Modules.DataTypes.Intensity.Intensity.get_line_info` so that the data object owns the canonical implementation.
-        This method is kept here for backward compatibility; all callers that already use ``LineInspectionPlot.get_line_info`` continue to work unchanged.
-
-        Parameters
-        ----------
-        line : MoleculeLine
-            The molecular transition.
-        intensity : float
-            Computed model intensity for this line.
-        tau : float, optional
-            Line opacity.
-        data_flux_in_range : float, optional
-            Observed (data) flux integral in the selection range
-            (erg s^-1 cm^-2).
-        model_flux_in_range : float, optional
-            Model flux integral in the selection range (erg s^-1 cm^-2).
-        opacity_in_range: float, optional
-            Integral of the model optical-depth profile over the selection
-            range: the summed line-center optical depth of the lines in it.
-        molecule : Molecule, optional
-            Active molecule.  When provided the instrumental, Keplerian,
-            and convolved FWHM at the line wavelength are included in the
-            output and formatted text.
-
-        Returns
-        -------
-        dict
-            Keys: ``lam``, ``e_up``, ``e_low``, ``a_stein``, ``g_up``,
-            ``g_low``, ``up_lev``, ``low_lev``, ``intensity``, ``tau``,
-            ``data_flux_in_range``, ``model_flux_in_range``,
-            ``fwhm_instrumental_kms``, ``fwhm_keplerian_kms``,
-            ``fwhm_convolved_kms``, ``formatted_text``.
-        """
-        from iSLAT.Modules.DataTypes.Intensity import Intensity as _Intensity
-        return _Intensity.get_line_info(
-            line, intensity, tau,
-            data_flux_in_range=data_flux_in_range,
-            model_flux_in_range=model_flux_in_range,
-            opacity_in_range=opacity_in_range,
-            molecule=molecule,
-        )
+    def get_line_info(line: "MoleculeLine", intensity: float, tau: float | None = None,
+                      data_flux_in_range: float | None = None,
+                      model_flux_in_range: float | None = None,
+                      opacity_in_range: float | None = None,
+                      molecule: Any | None = None) -> dict[str, Any]:
+        """See :func:`iSLAT.Modules.DataProcessing.LineInfo.line_info`."""
+        return line_info(line, intensity, tau, data_flux_in_range=data_flux_in_range,
+                         model_flux_in_range=model_flux_in_range,
+                         opacity_in_range=opacity_in_range, molecule=molecule)
 
     @staticmethod
     def format_line_info(info: dict[str, Any]) -> str:
-        """Return the pre-built formatted text from a :meth:`get_line_info` dict."""
+        """The formatted text of a :meth:`get_line_info` dict."""
         return info.get("formatted_text", "")
 
     @staticmethod
     def get_line_info_dataframe(
         line_data: list[tuple["MoleculeLine", float, float | None]],
     ) -> "pd.DataFrame":
-        """Build a :class:`~pandas.DataFrame` with one row per molecular line.
-
-        Delegates to :meth:`~iSLAT.Modules.DataTypes.Intensity.Intensity.get_line_info_dataframe` so that the data object owns the canonical implementation.
-        This method is kept here for backward compatibility.
-
-        Parameters
-        ----------
-        line_data : list of (MoleculeLine, intensity, tau)
-            Line tuples as returned by
-            ``Molecule.intensity.get_lines_in_range_with_intensity()``.
-
-        Returns
-        -------
-        pd.DataFrame
-            Columns: ``wavelength_um``, ``e_up_K``, ``e_low_K``,
-            ``a_stein``, ``g_up``, ``g_low``, ``upper_level``,
-            ``lower_level``, ``intensity``, ``tau``.
-            Rows are sorted by wavelength.
-        """
-        from iSLAT.Modules.DataTypes.Intensity import Intensity as _Intensity
-        return _Intensity.get_line_info_dataframe(line_data)
+        """See :func:`iSLAT.Modules.DataProcessing.LineInfo.line_info_dataframe`."""
+        return line_info_dataframe(line_data)

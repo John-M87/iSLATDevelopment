@@ -6,6 +6,7 @@ from tkinter import filedialog, messagebox
 from typing import TYPE_CHECKING, Any
 
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+from iSLAT.Modules.DataProcessing.LineInfo import line_record
 from iSLAT.Modules.DataProcessing.BatchFittingService import BatchFittingService
 from iSLAT.Modules.DataProcessing.DeblendingService import DeblendingService
 from iSLAT.Modules.DataProcessing.LineSaveService import LineSaveService
@@ -558,19 +559,7 @@ class TopBar(ResizableFrame):
             for line_obj, intensity, tau in line_data:
                 try:
                     line_info = self.line_save_service.format_line_for_save(
-                        {
-                            'lam': line_obj.lam,
-                            'up_lev': getattr(line_obj, 'lev_up', ''),
-                            'low_lev': getattr(line_obj, 'lev_low', ''),
-                            'tau': tau if tau is not None else 0.0,
-                            'intensity': intensity,
-                            'inten': intensity,
-                            'e_up': getattr(line_obj, 'e_up', 0.0),
-                            'e_low': getattr(line_obj, 'e_low', 0.0),
-                            'a_stein': getattr(line_obj, 'a_stein', 0.0),
-                            'g_up': getattr(line_obj, 'g_up', 1.0),
-                            'g_low': getattr(line_obj, 'g_low', 1.0),
-                        },
+                        line_record(line_obj, intens=intensity, tau=tau),
                         mol.name,
                         xmin,
                         xmax,

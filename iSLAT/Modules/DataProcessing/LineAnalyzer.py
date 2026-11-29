@@ -12,6 +12,7 @@ import pandas as pd
 import iSLAT.Constants as c
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 
+from .LineInfo import saved_line_fit_inputs
 from .spectral_utils import flux_integral
 
 
@@ -275,26 +276,7 @@ class LineAnalyzer:
         tuple
             (line_index, result_entry, fit_result, fitted_wave, fitted_flux)
         """
-        # Extract line information from saved file
-        center_wave = float(line_row['lam']) if 'lam' in line_row else 0.0
-        xmin = float(line_row['xmin']) if 'xmin' in line_row and not pd.isna(line_row['xmin']) else center_wave - 0.01
-        xmax = float(line_row['xmax']) if 'xmax' in line_row and not pd.isna(line_row['xmax']) else center_wave + 0.01
-        
-        # Create line info from saved data
-        line_info = {
-            'species': line_row.get('species', 'Unknown'),
-            'lev_up': line_row.get('lev_up', ''),
-            'lev_low': line_row.get('lev_low', ''),
-            'lam': center_wave,
-            'a_stein': float(line_row.get('a_stein', 0.0)) if not pd.isna(line_row.get('a_stein', 0.0)) else 0.0,
-            'e_up': float(line_row.get('e_up', 0.0)) if not pd.isna(line_row.get('e_up', 0.0)) else 0.0,
-            'e_low': float(line_row.get('e_low', 0.0)) if not pd.isna(line_row.get('e_low', 0.0)) else 0.0,
-            'g_up': float(line_row.get('g_up', 1.0)) if not pd.isna(line_row.get('g_up', 1.0)) else 1.0,
-            'g_low': float(line_row.get('g_low', 1.0)) if not pd.isna(line_row.get('g_low', 1.0)) else 1.0,
-        }
-
-        # Add any other rows that were present in the saved file
-        line_info.update({key: line_row[key] for key in line_row.index if key not in line_info})
+        center_wave, xmin, xmax, line_info = saved_line_fit_inputs(line_row)
 
         fit_mask = (calc_wave_data >= xmin) & (calc_wave_data <= xmax)
         x_fit = calc_wave_data[fit_mask]

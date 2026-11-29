@@ -12,6 +12,7 @@ import numpy as np
 
 import iSLAT.Constants as c
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+from iSLAT.Modules.DataProcessing.LineInfo import line_record
 
 
 class DeblendingService:
@@ -71,28 +72,11 @@ class DeblendingService:
             # Try to match with line info
             if component_idx < len(line_info):
                 try:
-                    current_tripple = line_info[component_idx]
-                    current_line_info = current_tripple[0].get_dict()
-                    current_intens = current_tripple[1]
-                    current_tau = current_tripple[2]
-                    
-                    # Calculate Doppler shift
-                    doppler = ((comp_params['center'] - current_line_info["lam"]) / 
-                              current_line_info["lam"] * c.SPEED_OF_LIGHT_KMS) if current_line_info["lam"] else np.nan
-                    
-                    component_data.update({
-                        'lev_up': current_line_info['lev_up'],
-                        'lev_low': current_line_info['lev_low'],
-                        'lam': current_line_info['lam'],
-                        'tau': current_tau,
-                        'intens': current_intens,
-                        'a_stein': current_line_info['a_stein'],
-                        'e_up': current_line_info['e_up'],
-                        'e_low': current_line_info['e_low'],
-                        'g_up': current_line_info['g_up'],
-                        'g_low': current_line_info['g_low'],
-                        'doppler': doppler
-                    })
+                    line_obj, current_intens, current_tau = line_info[component_idx]
+                    record = line_record(line_obj.get_dict(), intens=current_intens, tau=current_tau)
+                    lam = record['lam']
+                    doppler = ((comp_params['center'] - lam) / lam * c.SPEED_OF_LIGHT_KMS) if lam else np.nan
+                    component_data.update(record, doppler=doppler)
                 except Exception:
                     # If we can't get line info, just use fit parameters
                     pass
@@ -121,16 +105,7 @@ class DeblendingService:
         """
         return {
             'species': component.get('molecule_name', 'Unknown'),
-            'lev_up': component.get('lev_up', ''),
-            'lev_low': component.get('lev_low', ''),
-            'lam': component.get('lam', 0.0),
-            'tau': component.get('tau', 0.0),
-            'intens': component.get('intens', 0.0),
-            'a_stein': component.get('a_stein', 0.0),
-            'e_up': component.get('e_up', 0.0),
-            'e_low': component.get('e_low', 0.0),
-            'g_up': component.get('g_up', 1.0),
-            'g_low': component.get('g_low', 1.0),
+            **line_record(component, defaults={'lam': 0.0}),
             'Flux_fit': component['area'],
             'Err_fit': component['area_stderr'],
             'FWHM_fit': component['fwhm'],

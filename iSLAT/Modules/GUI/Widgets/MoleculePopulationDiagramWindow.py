@@ -14,10 +14,8 @@ import tkinter as tk
 from collections.abc import Callable
 from typing import Any
 
-from iSLAT.Modules.GUI.Widgets.FilteredPopulationDiagramWindow import (
-    FilteredPopulationDiagramWindow,
-    _population_data_length,
-)
+from iSLAT.Modules.DataProcessing.LineInfo import population_data_length
+from iSLAT.Modules.GUI.Widgets.FilteredPopulationDiagramWindow import FilteredPopulationDiagramWindow
 
 #: Parameter changes that do not affect the population diagram.
 _IGNORED_PARAMS = frozenset({"is_visible", "is_bold"})
@@ -136,7 +134,7 @@ class MoleculePopulationDiagramWindow(FilteredPopulationDiagramWindow):
             return
         self._draw_idle()
         components = getattr(self._pdp, "_component_data", None) or []
-        shown = sum(_population_data_length(c) or 0 for c in components)
+        shown = sum(population_data_length(c) or 0 for c in components)
         self._status_var.set(
             f"Showing {shown} lines." if shown else "No population-diagram data available.")
 

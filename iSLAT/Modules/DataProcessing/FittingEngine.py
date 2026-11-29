@@ -10,6 +10,7 @@ import iSLAT.Constants as c
 
 # lmfit (and the scipy.stats it pulls in, ~1 s) is imported in the fit
 # methods, so creating a FittingEngine at GUI startup does not load it.
+from iSLAT.Modules.DataProcessing.LineInfo import FIT_LINE_FIELDS, line_record
 from iSLAT.Modules.DataProcessing.Slabfit import SlabFit
 
 
@@ -576,16 +577,7 @@ class FittingEngine:
         # Prepare base result dictionary with data measurements
         result_entry = {
             'species': line_info.get('species', 'Unknown'),
-            'lev_up': line_info.get('lev_up', ''),
-            'lev_low': line_info.get('lev_low', ''),
-            'lam': line_info.get('lam', rest_wavelength),
-            #'tau': line_info.get('tau', 0.0),
-            #'intens': line_info.get('intens', 0.0),
-            'a_stein': line_info.get('a_stein', 0.0),
-            'e_up': line_info.get('e_up', 0.0),
-            'e_low': line_info.get('e_low', 0.0),
-            'g_up': line_info.get('g_up', 1.0),
-            'g_low': line_info.get('g_low', 1.0),
+            **line_record(line_info, FIT_LINE_FIELDS, defaults={'lam': rest_wavelength}),
             'xmin': xmin,
             'xmax': xmax,
         }

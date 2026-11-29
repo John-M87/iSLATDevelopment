@@ -22,6 +22,7 @@ import iSLAT.Constants as c
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
 from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
+from iSLAT.Modules.DataProcessing.LineInfo import saved_line_fit_inputs
 from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral
 from iSLAT.Modules.Debug.DebugConfig import debug_config
 
@@ -744,27 +745,9 @@ class BatchFittingService:
         # Pre-convert the DataFrame to a list of plain dicts ONCE.
         # This avoids the slow pd.Series construction that iterrows()
         # performs for every row x every spectrum.
-        _FLOAT_FIELDS = {'a_stein': 0.0, 'e_up': 0.0, 'e_low': 0.0, 'g_up': 1.0, 'g_low': 1.0}
         line_records: list[dict[str, Any]] = []
         for raw_row in saved_lines_df.to_dict('records'):
-            center_wave = float(raw_row['lam']) if 'lam' in raw_row else 0.0
-            raw_xmin = raw_row.get('xmin')
-            raw_xmax = raw_row.get('xmax')
-            xmin = float(raw_xmin) if raw_xmin is not None and not pd.isna(raw_xmin) else center_wave - 0.01
-            xmax = float(raw_xmax) if raw_xmax is not None and not pd.isna(raw_xmax) else center_wave + 0.01
-
-            line_info: dict[str, Any] = {
-                'species': raw_row.get('species', 'Unknown'),
-                'lev_up': raw_row.get('lev_up', ''),
-                'lev_low': raw_row.get('lev_low', ''),
-                'lam': center_wave,
-            }
-            for fld, default in _FLOAT_FIELDS.items():
-                val = raw_row.get(fld, default)
-                line_info[fld] = float(val) if val is not None and not pd.isna(val) else default
-            # Include any extra columns from the saved line list
-            line_info.update({k: v for k, v in raw_row.items() if k not in line_info})
-
+            center_wave, xmin, xmax, line_info = saved_line_fit_inputs(raw_row)
             line_records.append({
                 'center_wave': center_wave,
                 'xmin': xmin,

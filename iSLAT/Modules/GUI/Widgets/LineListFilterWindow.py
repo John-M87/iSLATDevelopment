@@ -50,12 +50,10 @@ from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     validate,
 )
 from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker
+from iSLAT.Modules.DataProcessing.LineInfo import population_data_length as _population_row_count
 from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisEntry, PlotAxisRegistry
 from iSLAT.Modules.GUI.GUIFunctions import create_scrollable_frame
 from iSLAT.Modules.GUI.Tooltips import CreateToolTip
-from iSLAT.Modules.GUI.Widgets.FilteredPopulationDiagramWindow import (
-    _population_data_length as _population_row_count,
-)
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule

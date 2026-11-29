@@ -342,44 +342,16 @@ class InteractionHandler:
             if hasattr(molecule, 'intensity') and hasattr(molecule.intensity, 'get_table'):
                 line_table = molecule.intensity.get_table
                 if idx < len(line_table):
-                    # Get line data for the clicked point
-                    line_data = line_table.iloc[idx]
-                    
-                    # Create line info dictionary
-                    line_info = {
-                        'wavelength': line_data['lam'],
-                        'intensity': line_data['intens'],
-                        'e_up': line_data['e_up'],
-                        'e_low': line_data['e_low'],
-                        'a_stein': line_data['a_stein'],
-                        'g_up': line_data['g_up'],
-                        'g_low': line_data['g_low'],
-                        'up_lev': line_data.get('lev_up', 'N/A'),
-                        'low_lev': line_data.get('lev_low', 'N/A'),
-                        'tau': line_data.get('tau', 'N/A')
-                    }
-                    
-                    # Display line information in data field
-                    self._display_scatter_line_info(line_info)
-    
-    def _display_scatter_line_info(self, line_info):
-        """Display information about clicked scatter point"""
+                    from iSLAT.Modules.DataProcessing.LineInfo import line_info
+                    row = line_table.iloc[idx]
+                    self._display_scatter_line_info(line_info(row, row['intens'], row.get('tau')))
+
+    def _display_scatter_line_info(self, info):
+        """Show a :func:`~iSLAT.Modules.DataProcessing.LineInfo.line_info` dict in the data field."""
+        from iSLAT.Modules.DataProcessing.LineInfo import format_line_info
         if hasattr(self.plot_manager.islat, 'GUI') and hasattr(self.plot_manager.islat.GUI, 'data_field'):
-            data_field = self.plot_manager.islat.GUI.data_field
-            
-            # Format and display line information
-            info_text = "Selected Line Information:\n"
-            info_text += f"Wavelength: {line_info['wavelength']:.6f} μm\n"
-            info_text += f"Intensity: {line_info['intensity']:.3e} Jy\n"
-            info_text += f"Upper Energy: {line_info['e_up']:.1f} K\n"
-            info_text += f"Einstein A: {line_info['a_stein']:.3e} s⁻¹\n"
-            info_text += f"Statistical Weight: {line_info['g_up']}\n"
-            info_text += f"Upper Level: {line_info['up_lev']}\n"
-            info_text += f"Lower Level: {line_info['low_lev']}\n"
-            if line_info['tau'] != 'N/A':
-                info_text += f"Optical Depth: {line_info['tau']:.3f}\n"
-            
-            data_field.insert_text(info_text, console_print=True, clear_after=False)
+            self.plot_manager.islat.GUI.data_field.insert_text(
+                format_line_info(info), console_print=True, clear_after=False)
     
     def _on_scroll(self, event):
         """Handle scroll events for zooming"""        

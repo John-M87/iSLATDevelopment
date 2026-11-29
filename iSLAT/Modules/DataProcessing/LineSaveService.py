@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from .LineInfo import SAVED_LINE_FIELDS, line_record
 from .spectral_utils import flux_integral
 
 
@@ -91,16 +92,7 @@ class LineSaveService:
         """
         return {
             'species': species_name,
-            'lev_up': selected_line_info.get('up_lev', ''),
-            'lev_low': selected_line_info.get('low_lev', ''),
-            'lam': selected_line_info['lam'],
-            'tau': selected_line_info.get('tau', 0.0),
-            'intens': selected_line_info.get('inten', selected_line_info.get('intensity', 0.0)),
-            'a_stein': selected_line_info.get('a_stein', 0.0),
-            'e_up': selected_line_info.get('e_up', 0.0),
-            'g_up': selected_line_info.get('g_up', 1.0),
-            'e_low': selected_line_info.get('e_low', 0.0),
-            'g_low': selected_line_info.get('g_low', 1.0),
+            **line_record(selected_line_info, SAVED_LINE_FIELDS),
             'xmin': xmin,
             'xmax': xmax,
         }
