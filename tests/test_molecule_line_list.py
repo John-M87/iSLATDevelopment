@@ -2,7 +2,6 @@
 """Unit tests for MoleculeLineList."""
 
 import numpy as np
-import pytest
 
 
 class TestMoleculeLineList:

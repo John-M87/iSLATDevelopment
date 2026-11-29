@@ -14,7 +14,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from iSLAT.Modules.DataProcessing import LineRangeSearch as lrs
 from iSLAT.Modules.DataProcessing.LineRangeSearch import (
     FILE_COLUMN,
     LINE_COLUMNS,

@@ -21,16 +21,14 @@ from __future__ import annotations
 
 import json
 import math
-import warnings
 from pathlib import Path
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
 
 import iSLAT.Constants as c
 from iSLAT.Modules.DataProcessing.Slabfit import (
-    _DEFAULT_FIT_PARAMETERS,
     FitParameter,
     FitResult,
     SlabFit,

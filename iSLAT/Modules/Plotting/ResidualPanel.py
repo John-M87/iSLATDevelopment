@@ -5,7 +5,7 @@ Renders the ``(observed - model)`` residual with error bars, a zero reference li
 This is the lower sub-panel in each :class:`ResidualSpectrumPlot` row.
 """
 
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -15,7 +15,7 @@ from .ErrorBars import fast_errorbar
 from .SpectralPanel import GapMode, SpectralPanel
 
 if TYPE_CHECKING:
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+    pass
 
 def residual_ylim(flux: np.ndarray, model: np.ndarray, error: Optional[np.ndarray] = None) -> Tuple[float, float]:
     """Symmetric ``(-pad, pad)`` limits: the largest finite |flux - model| or error, plus 30%."""

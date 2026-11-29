@@ -6,7 +6,7 @@ separated from GUI concerns to enable reuse and testing.
 """
 
 import os
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 import numpy as np
 

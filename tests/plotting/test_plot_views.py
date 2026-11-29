@@ -14,14 +14,10 @@ from unittest.mock import MagicMock
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import pytest
-from matplotlib.axes import Axes
-from matplotlib.figure import Figure as MplFigure
 
 import iSLAT.Constants as c
 from iSLAT.Modules.Plotting import (
-    BasePlot,
     CompositeStackedPanel,
     FullSpectrumPlot,
     GapMode,

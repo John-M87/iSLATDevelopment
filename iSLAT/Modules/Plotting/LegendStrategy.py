@@ -33,7 +33,7 @@ Swap the legend with a custom implementation::
     plot = FullSpectrumPlot(wave, flux, legend_strategy=MinimalLegend())
 """
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure as MplFigure
@@ -272,7 +272,6 @@ class MoleculeColorLegend(LegendStrategy):
 
         Uses the matplotlib renderer when available for exact text measurement; falls back to a character-width heuristic otherwise.
         """
-        import numpy as np
 
         # --- Attempt renderer-based measurement -----------------------
         renderer = fig.canvas.get_renderer() if hasattr(fig.canvas, "get_renderer") else None

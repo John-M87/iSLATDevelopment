@@ -37,7 +37,6 @@ if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
     from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
-import iSLAT.Constants as c
 
 
 def _rest_frame_wave_data(islat: Any, mol_dict: "MoleculeDict", wave_data_obs: Any) -> Any:
@@ -413,7 +412,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         in ax2 using each molecule's own color.  The population diagram (ax3)
         shows only the primary active molecule until the user clicks on a line.
         """
-        debug_config.verbose("line_inspection", f"on_selection called", xmin=xmin, xmax=xmax)
+        debug_config.verbose("line_inspection", "on_selection called", xmin=xmin, xmax=xmax)
 
         self._current_selection = (xmin, xmax)
 

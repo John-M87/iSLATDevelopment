@@ -2,7 +2,7 @@ import csv
 import json
 import os
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -629,7 +629,7 @@ def read_HITRAN_data(file_path):
             lines = f.readlines()
         #print(f"Successfully read HITRAN data from {file_path}")
         return lines
-    except Exception as e:
+    except Exception:
         #print(f"Failed to read HITRAN file '{file_path}': {e}")
         return []
 

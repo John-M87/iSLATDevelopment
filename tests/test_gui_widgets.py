@@ -6,7 +6,6 @@ Tkinter widgets require a Tk root. Every test that needs one uses the
 display server is unavailable (headless CI) the test is skipped.
 """
 
-import platform
 
 import pytest
 
@@ -144,7 +143,6 @@ class TestGUIFunctions:
         configure_all_button_styles(theme)
 
     def test_create_button(self, tk_root):
-        import tkinter as tk
         from tkinter import ttk
 
         from iSLAT.Modules.GUI.GUIFunctions import create_button
@@ -161,7 +159,6 @@ class TestGUIFunctions:
         assert isinstance(btn, ttk.Button)
 
     def test_create_menu_btn(self, tk_root):
-        import tkinter as tk
         from tkinter import ttk
 
         from iSLAT.Modules.GUI.GUIFunctions import create_menu_btn
@@ -188,7 +185,6 @@ class TestGUIFunctions:
         assert isinstance(wrapper, tk.Frame)
 
     def test_create_scrollable_frame(self, tk_root):
-        import tkinter as tk
         from tkinter import ttk
 
         from iSLAT.Modules.GUI.GUIFunctions import create_scrollable_frame

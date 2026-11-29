@@ -4,7 +4,6 @@ from tkinter import ttk
 
 from ..KeyBindings import with_shortcut
 from ..Tooltips import CreateToolTip
-from .ResizableFrame import ResizableFrame
 
 
 class trim_label(tk.Label):

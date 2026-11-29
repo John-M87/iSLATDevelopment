@@ -1,7 +1,5 @@
 """Level labels are stored as byte strings and come back out as str."""
 import numpy as np
-import pandas as pd
-import pytest
 
 from iSLAT.Modules.DataTypes.MoleculeLineList import (
     _LINE_DTYPE,

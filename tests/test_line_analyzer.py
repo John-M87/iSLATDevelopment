@@ -9,7 +9,6 @@ and rotation diagram calculations.
 import numpy as np
 import pytest
 
-import iSLAT.Constants as c
 from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
 
 # ============================================================================

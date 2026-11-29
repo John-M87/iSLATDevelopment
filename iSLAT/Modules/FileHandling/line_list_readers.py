@@ -17,14 +17,11 @@ Third-party readers can be registered at runtime via
 from __future__ import annotations
 
 import csv
-import os
-import warnings
 from collections import namedtuple
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple, Union, runtime_checkable
+from typing import Any, Dict, List, Optional, Protocol, Union, runtime_checkable
 
-import numpy as np
 
 from iSLAT import Constants as c
 

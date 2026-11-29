@@ -12,9 +12,6 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
-from matplotlib.axes import Axes
-from matplotlib.figure import Figure
-from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from iSLAT.Modules.Plotting.LegendStrategy import (
@@ -562,7 +559,6 @@ class TestDefaultStrategyAssignment:
 
     def test_stacked_panel_default_is_molecule_color(self):
         """StackedSpectralPanel subclasses default to MoleculeColorLegend."""
-        from iSLAT.Modules.Plotting.SpectralPanel import SpectralPanel
         from iSLAT.Modules.Plotting.StackedSpectralPanel import StackedSpectralPanel
 
         wave = np.linspace(5, 25, 200)

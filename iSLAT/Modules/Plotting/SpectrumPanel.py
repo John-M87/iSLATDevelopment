@@ -4,7 +4,7 @@ SpectrumPanel -- Concrete :class:`SpectralPanel` for observed spectrum display.
 Renders observed data, individual molecule models, a summed model spectrum, and optionally line-list annotations and atomic-line markers onto a single axes.
 This is the panel type used by :class:`FullSpectrumPlot` (one per row) and the upper sub-panel in each :class:`ResidualSpectrumPlot` row.
 """
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
@@ -13,7 +13,7 @@ from matplotlib.lines import Line2D
 
 from .ErrorBars import fast_errorbar
 from .ModelOverlays import draw_molecule_traces, draw_summed_fill
-from .SpectralPanel import GapMode, SpectralPanel
+from .SpectralPanel import SpectralPanel
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule

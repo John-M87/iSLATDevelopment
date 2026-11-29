@@ -1,14 +1,13 @@
 import threading
 import time
-import warnings
-from typing import Any, Callable, Dict, Literal, Optional, Tuple, Union, overload
+from typing import Any, Dict, Literal, Optional, Tuple, Union, overload
 
 import numpy as np
 
 from iSLAT.Modules.Debug.DebugConfig import debug_config
 
 # Performance logging
-from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing, perf_log
+from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing
 
 # ================================
 # Spectral Resampling Functions (canonical home: DataProcessing.spectral_utils)

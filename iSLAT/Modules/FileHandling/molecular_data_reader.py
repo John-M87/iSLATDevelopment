@@ -19,14 +19,13 @@ The .par file format:
 import os
 import time  # Add timing for performance debugging
 from collections import namedtuple
-from pathlib import Path
 
 import numpy as np
 
 from iSLAT.Modules.Debug.DebugConfig import debug_config
 
 #from iSLAT.Modules.FileHandling.iSLATFileHandling import data_files_path, hitran_data_folder_name
-from iSLAT.Modules.FileHandling import data_files_path, hitran_data_folder_name
+from iSLAT.Modules.FileHandling import data_files_path
 
 try:
     import pandas as pd

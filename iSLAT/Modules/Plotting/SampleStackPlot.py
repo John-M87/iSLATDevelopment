@@ -40,7 +40,7 @@ from matplotlib.gridspec import GridSpecFromSubplotSpec
 
 from .FullSpectrumPlot import FullSpectrumPlot
 from .ModelOverlays import draw_molecule_traces, draw_summed_fill
-from .SpectralPanel import GapMode, SpectralPanel, peak_ylim
+from .SpectralPanel import SpectralPanel, peak_ylim
 from .SpectrumPanel import SpectrumPanel
 from .StackedSpectralPanel import draw_boxed_label
 

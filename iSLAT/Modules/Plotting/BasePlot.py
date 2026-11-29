@@ -8,20 +8,16 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
 
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure as MplFigure
-from matplotlib.lines import Line2D
 
-import iSLAT.Constants as c
 from iSLAT.Modules.Plotting.ArtistTags import remove_tagged
 from iSLAT.Modules.Plotting.FigureExport import save_figure_file
 from iSLAT.Modules.Plotting.LegendStrategy import (
     LegendStrategy,
-    MoleculeColorLegend,
     StandardLegend,
 )
 from iSLAT.Modules.Plotting.ModelOverlays import (
@@ -40,7 +36,6 @@ except ImportError:
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
 def _detect_system_theme() -> str:
     """Return ``'DarkTheme'`` or ``'LightTheme'`` based on the OS appearance.

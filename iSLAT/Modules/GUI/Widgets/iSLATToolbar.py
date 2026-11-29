@@ -17,7 +17,7 @@ from __future__ import annotations
 import tkinter as tk
 import tkinter.ttk as ttk
 import weakref
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 from matplotlib import cbook
 from matplotlib.backend_bases import _Mode

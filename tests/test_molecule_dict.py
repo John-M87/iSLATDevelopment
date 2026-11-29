@@ -654,7 +654,6 @@ class TestGetSummedFluxCanonicalGrid:
     def test_sum_exceeds_single_molecule(self):
         """Summed flux should be greater than either molecule alone,
         confirming both contribute."""
-        from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
         md = self._make_dict(pixel_res=0.001, native_sizes=(80, 150))
         wave_obs = np.linspace(4.9, 5.1, 200)
 

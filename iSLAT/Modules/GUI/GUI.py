@@ -3,13 +3,13 @@ import platform
 import queue
 import threading
 import tkinter as tk
-from tkinter import filedialog, font, messagebox, simpledialog, ttk
+from tkinter import font, simpledialog, ttk
 
 from iSLAT.Modules.Debug.PerformanceLogger import get_performance_summary
 from iSLAT.Modules.FileHandling.iSLATFileHandling import write_molecules_to_csv
 
 # High-DPI / Retina display support — imported before figures are created so that matplotlib rcParams are configured early.
-from iSLAT.Modules.GUI.DisplayConfig import apply_tk_scaling, display_config
+from iSLAT.Modules.GUI.DisplayConfig import apply_tk_scaling
 
 from .GUIFunctions import configure_all_button_styles
 from .ThemeFonts import apply_theme_fonts

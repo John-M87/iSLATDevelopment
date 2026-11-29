@@ -3,7 +3,7 @@ LineAnalyzer - Line detection, identification, and analysis functionality
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -431,7 +431,7 @@ class LineAnalyzer:
                         completed_count += 1
                         if progress_callback:
                             progress_callback(completed_count, total_lines)
-                    except Exception as e:
+                    except Exception:
                         # Log but continue processing other lines
                         pass
         else:

@@ -16,7 +16,6 @@ from matplotlib.axes import Axes
 from matplotlib.gridspec import GridSpecFromSubplotSpec
 from matplotlib.ticker import MaxNLocator
 
-from .BasePlot import BasePlot
 from .ModelOverlays import build_molecule_traces
 from .OpticalDepthPanel import (
     FRACTION_YLIM,
@@ -25,13 +24,12 @@ from .OpticalDepthPanel import (
     tau_normalization,
     tau_ylim,
 )
-from .SpectralPanel import GapMode, SpectralPanel
+from .SpectralPanel import SpectralPanel
 from .StackedSpectralPanel import StackedSpectralPanel
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
 
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 #: Height (inches) of one τ panel when the figure size is computed automatically.

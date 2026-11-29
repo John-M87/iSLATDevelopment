@@ -8,10 +8,8 @@ import sys
 import time
 import tkinter
 
-import numpy as np
 import pytest
 
-import iSLAT.Constants as c
 
 # On some Windows setups tkinter.Tk() intermittently raises TclError
 # ("Can't find a usable tk.tcl") even though the Tk library files exist.
@@ -35,9 +33,8 @@ tkinter.Tk.__init__ = _retrying_tk_init
 
 # VS Code's test runner passes every test id explicitly (even for "Run All").
 # On Windows pytest then falls back to samefile_nofollow() for each id against
-# each sibling file, about 667k lstat calls for this suite (~55 s per process,
-# repeated in every xdist worker). The files do not change during collection,
-# so cache the result per path pair. Private pytest API, so patch only if present.
+# each sibling file. The files do not change during collection, so cache the 
+# result per path pair. Private pytest API, so patch only if present.
 if sys.platform == "win32":
     try:
         import _pytest.main as _pytest_main

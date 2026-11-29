@@ -1,20 +1,15 @@
 #import pandas as pd
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from matplotlib.ticker import MaxNLocator
 
-from .BasePlot import BasePlot
 from .CompositePlot import CompositePlot
 from .SpectrumPanel import SpectrumPanel
 
 if TYPE_CHECKING:
     from lmfit.model import ModelResult
-    from matplotlib.axes import Axes
-    from matplotlib.figure import Figure
 
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 class FitLinesPlotGrid(CompositePlot):
     def __init__(self, #files : List[str], 

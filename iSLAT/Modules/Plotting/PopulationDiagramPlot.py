@@ -28,10 +28,8 @@ import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.colors import LogNorm, Normalize
-from matplotlib.figure import Figure
 
 import iSLAT.Constants as c
-from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine as _MoleculeLine
 from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisRegistry as _AxisReg
 
 from .BasePlot import BasePlot
@@ -851,7 +849,6 @@ class PopulationDiagramPlot(BasePlot):
 
         Returns a data dict or ``None`` if no valid data is available.
         """
-        from iSLAT.Modules.DataTypes.Intensity import Intensity as _Intensity
 
         mol          = comp.get("molecule")
         intensity_obj = comp.get("intensity")

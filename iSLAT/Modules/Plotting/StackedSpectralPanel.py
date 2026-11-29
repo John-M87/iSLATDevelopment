@@ -34,17 +34,14 @@ from typing import (
     Tuple,
 )
 
-import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure as MplFigure
-from matplotlib.gridspec import GridSpec, GridSpecFromSubplotSpec
+from matplotlib.gridspec import GridSpec
 from matplotlib.ticker import MaxNLocator
 
 from .ArtistTags import tag_artist
-from .BasePlot import BasePlot
 from .CompositePlot import CompositePlot
-from .LegendStrategy import LegendStrategy, MoleculeColorLegend
+from .LegendStrategy import MoleculeColorLegend
 from .ModelOverlays import summed_model_flux
 from .SpectralPanel import GapMode, SpectralPanel, XScaling, peak_ylim
 from .SpectrumPanel import SpectrumPanel

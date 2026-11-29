@@ -1,6 +1,5 @@
 """Tests for the DataTypes mixins."""
 
-import pytest
 
 from iSLAT.Modules.DataTypes._mixins import (
     CacheStatsMixin,

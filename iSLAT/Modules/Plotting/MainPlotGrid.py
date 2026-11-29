@@ -10,12 +10,9 @@ The grid can be used entirely standalone in a notebook / script, or its axes can
 """
 from typing import TYPE_CHECKING, Any, Dict, List, NamedTuple, Optional, Tuple, Union
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure
-from matplotlib.lines import Line2D
 
 from .ArtistTags import (
     MOLECULE_TAG,
@@ -1051,7 +1048,7 @@ class MainPlotGrid(CompositePlot):
             all_mode = self._pdp_mode == "molecule" and getattr(self.pop_diagram_panel, "_all_molecules_mode", False)
             panel = self._population_plot(ax, "molecule", **({} if all_mode else {"molecule": molecule}))
             panel.refresh(force=force_redraw)
-        except Exception as e:
+        except Exception:
             ax.clear()
             mol_label = (
                 BasePlot.get_molecule_display_name(molecule) if molecule

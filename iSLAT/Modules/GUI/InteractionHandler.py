@@ -366,7 +366,7 @@ class InteractionHandler:
             data_field = self.plot_manager.islat.GUI.data_field
             
             # Format and display line information
-            info_text = f"Selected Line Information:\n"
+            info_text = "Selected Line Information:\n"
             info_text += f"Wavelength: {line_info['wavelength']:.6f} μm\n"
             info_text += f"Intensity: {line_info['intensity']:.3e} Jy\n"
             info_text += f"Upper Energy: {line_info['e_up']:.1f} K\n"

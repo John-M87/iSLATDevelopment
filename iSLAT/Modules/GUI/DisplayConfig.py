@@ -28,8 +28,7 @@ from __future__ import annotations
 
 import platform
 import subprocess
-import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 import matplotlib

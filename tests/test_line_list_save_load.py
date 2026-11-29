@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Save / load line-list helpers used by the filter window."""
 
-from pathlib import Path
 
 import pytest
 

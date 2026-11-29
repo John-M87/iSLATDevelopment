@@ -11,7 +11,7 @@ The class Intensity calculates the intensities
 
 """
 
-from typing import TYPE_CHECKING, Any, Literal, Optional, Union
+from typing import TYPE_CHECKING, Any, Literal, Optional
 
 import numpy as np
 
@@ -43,7 +43,6 @@ def _get_pandas():
     return pd
 
 if TYPE_CHECKING:
-    import pandas as pd
 
     from .MoleculeLineList import MoleculeLineList
 else:

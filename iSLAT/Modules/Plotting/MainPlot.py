@@ -2,13 +2,11 @@ import matplotlib
 
 matplotlib.use("TkAgg")
 import weakref
-from typing import TYPE_CHECKING, Any, Callable, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 
-import iSLAT.Constants as c
 from iSLAT.Modules.DataTypes.Molecule import Molecule
 
 from .CachedLayout import CachedConstrainedLayoutEngine
@@ -37,7 +35,6 @@ GRID_LINE_PROPS = {"color": "#808080", "alpha": 0.35, "linewidth": 0.5}
 GRID_STYLE = {f"grid.{key}": value for key, value in GRID_LINE_PROPS.items()}
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
-from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
 from iSLAT.Modules.GUI.ControlSurface import ControlBus
 from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
 from iSLAT.Modules.GUI.TrackpadNavigation import attach_trackpad_navigation

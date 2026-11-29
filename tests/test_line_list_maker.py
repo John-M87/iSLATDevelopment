@@ -6,10 +6,7 @@ Tests the chainable builder API for filtering and exporting line lists.
 """
 
 import json
-import warnings
-from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import pytest
 

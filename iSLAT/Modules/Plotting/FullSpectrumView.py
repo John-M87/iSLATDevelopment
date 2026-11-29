@@ -24,10 +24,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
-import matplotlib
 import numpy as np
 import pandas as pd
-from matplotlib.figure import Figure as MplFigure
 from matplotlib.widgets import SpanSelector
 
 from ..GUI.KeyBindings import action_tooltip, with_shortcut
@@ -45,7 +43,7 @@ from .ArtistTags import (
     tag_artist,
 )
 from .BasePlot import BasePlot
-from .FigureExport import save_figure_file, save_figure_pages, save_figures_to_pdf
+from .FigureExport import save_figure_file, save_figure_pages
 from .FigureFonts import (
     FONT_SIZE_KINDS,
     apply_figure_font_sizes,

@@ -6,7 +6,7 @@ of the iSLAT spectroscopy tool.
 """
 
 import enum
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 
 class DebugLevel(enum.IntEnum):

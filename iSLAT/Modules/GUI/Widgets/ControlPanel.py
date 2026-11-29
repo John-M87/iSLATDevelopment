@@ -4,7 +4,6 @@ import tkinter as tk
 from tkinter import colorchooser, messagebox, simpledialog, ttk
 from typing import Optional
 
-import numpy as np
 
 from iSLAT.Modules.DataTypes.Molecule import Molecule
 from iSLAT.Modules.Debug import debug_config
@@ -1157,7 +1156,7 @@ class ControlPanel(ttk.Frame):
         # Trigger selective plot refresh to show/hide the molecule
         if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'plot') and hasattr(self.islat.GUI.plot, 'on_molecule_visibility_changed'):
             self.islat.GUI.plot.on_molecule_visibility_changed(molecule_name, new_visibility)
-            debug_config.trace("control_panel", f"Triggered selective plot refresh for visibility change")
+            debug_config.trace("control_panel", "Triggered selective plot refresh for visibility change")
 
     def _toggle_all_molecule_visibility(self):
         """Toggle the visibility of all molecules at once"""

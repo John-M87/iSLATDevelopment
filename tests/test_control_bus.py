@@ -6,7 +6,7 @@ the pure-Python registration, routing, and state logic without constructing
 any Tk widgets.
 """
 
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock
 
 import pytest
 

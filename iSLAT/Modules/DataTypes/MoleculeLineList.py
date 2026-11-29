@@ -1,6 +1,4 @@
-import hashlib
 import os
-import time
 from bisect import bisect_left, bisect_right
 from collections import namedtuple
 from pathlib import Path
@@ -13,7 +11,7 @@ if TYPE_CHECKING:
 
 # Performance logging
 from iSLAT.Modules.Debug.DebugConfig import debug_config
-from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing, perf_log
+from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection
 
 #from .MoleculeLine import MoleculeLine
 # Lazy imports for performance
@@ -761,7 +759,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         section.start()
         
         # Resolve full path for cache lookup
-        from iSLAT.Modules.FileHandling import absolute_data_files_path, hitran_data_folder_path
+        from iSLAT.Modules.FileHandling import absolute_data_files_path
         
         if os.path.isabs(filename):
             source_filepath = str(filename)
@@ -1462,11 +1460,8 @@ class MoleculeLineList(WavelengthRangeMixin):
         chunk_size : int
             Number of lines to process per chunk
         """
-        import multiprocessing as mp
 
-        import numpy as np
 
-        from iSLAT.Modules.FileHandling.molecular_data_reader import read_molecular_data
         
         # First, read the file to determine size
         with open(filename, "r") as f:

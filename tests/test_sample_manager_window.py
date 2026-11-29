@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """Unit tests for the SampleManagerWindow helpers, per-spectrum global
 overrides, and sample config persistence."""
-import json
 import os
 
 import pytest

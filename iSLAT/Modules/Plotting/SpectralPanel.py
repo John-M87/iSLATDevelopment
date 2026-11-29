@@ -14,13 +14,11 @@ every spectral panel shares the same fundamental contract:
 The :class:`StackedSpectralPanel` composer creates and manages many
 ``SpectralPanel`` instances to build multi-panel stacked figures.
 """
-from abc import abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, List, Optional, Tuple
 
 import numpy as np
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure as MplFigure
 
 from .ArtistTags import remove_tagged
 from .BasePlot import BasePlot
@@ -90,7 +88,6 @@ class XScaling(Enum):
 if TYPE_CHECKING:
     import pandas as pd
 
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 class SpectralPanel(BasePlot):

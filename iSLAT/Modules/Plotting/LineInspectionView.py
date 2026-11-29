@@ -17,11 +17,9 @@ from .PlotView import notify_user
 from .SpectrumPanelView import SpectrumPanelView
 
 if TYPE_CHECKING:
-    from typing import Dict
 
     from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
     from iSLAT.Modules.DataTypes.Molecule import Molecule
-    from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
 #: Control-panel key of the line-marker threshold entry.
 LINE_THRESHOLD_KEY = "line_threshold"

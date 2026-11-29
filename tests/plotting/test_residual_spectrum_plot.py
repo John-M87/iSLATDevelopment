@@ -16,7 +16,7 @@ from iSLAT.Modules.Plotting import (
 )
 from iSLAT.Modules.Plotting.ResidualPanel import ResidualPanel
 from iSLAT.Modules.Plotting.SpectrumPanel import SpectrumPanel
-from tests.plotting import make_atomic_lines, make_line_list, make_wave_flux
+from tests.plotting import make_atomic_lines, make_wave_flux
 
 # ======================================================================
 # ResidualSpectrumPlot

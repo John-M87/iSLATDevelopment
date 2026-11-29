@@ -5,12 +5,11 @@ Shows the observed spectrum, overlaid molecule model(s), and optionally individu
 
 Can be used standalone (notebook / script) or embedded in a GUI layout.
 """
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure
 
 from .ModelOverlays import resolve_matched_sampling
 from .SpectrumPanel import SpectrumPanel

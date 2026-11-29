@@ -1,12 +1,10 @@
 import os
-import platform
 import tkinter as tk
 import tkinter.ttk as ttk
 import traceback
 from tkinter import filedialog, messagebox
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
-import iSLAT.Constants as c
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.DataProcessing.BatchFittingService import BatchFittingService
 from iSLAT.Modules.DataProcessing.DeblendingService import DeblendingService
@@ -20,7 +18,6 @@ from iSLAT.Modules.FileHandling.iSLATFileHandling import (
     line_saves_file_name,
     line_saves_file_path,
     read_from_user_csv,
-    write_molecules_to_csv,
 )
 from iSLAT.Modules.GUI.ControlSurface import ControlSurface
 from iSLAT.Modules.GUI.FullSpectrumWindow import FullSpectrumWindow
@@ -613,7 +610,6 @@ class TopBar(ResizableFrame):
         xmin, xmax = pm.current_selection
 
         try:
-            import numpy as np
             fit_mask = (pm.islat.wave_data >= xmin) & (pm.islat.wave_data <= xmax)
             x_fit = pm.islat.wave_data[fit_mask]
             y_fit = pm.islat.flux_data[fit_mask]
@@ -728,7 +724,7 @@ class TopBar(ResizableFrame):
             self.main_plot.save_fig(figpath, dpi=300)
             
             if saved_count > 0:
-                self.data_field.insert_text(f"\nDe-blended line saved in /LINESAVES!", clear_after=False)
+                self.data_field.insert_text("\nDe-blended line saved in /LINESAVES!", clear_after=False)
 
     def _display_single_gaussian_results(self, line_params):
         """Display single Gaussian fit results."""
@@ -1081,7 +1077,7 @@ class TopBar(ResizableFrame):
         try:
             result = self.islat.subtract_models_from_data(visible_only=True)
             if result:
-                self.data_field.insert_text(f"Model subtraction complete.\n", clear_after=False)
+                self.data_field.insert_text("Model subtraction complete.\n", clear_after=False)
             else:
                 self.data_field.insert_text("Model subtraction failed. Check console for details.\n", clear_after=False)
         except Exception as e:

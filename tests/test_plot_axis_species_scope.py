@@ -8,7 +8,6 @@ matplotlib.use("Agg")
 
 from types import SimpleNamespace
 
-import pytest
 
 import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401  (registers quantum-field entries)
 import iSLAT.Modules.DataTypes.Intensity  # noqa: F401  (registers physics axis entries)

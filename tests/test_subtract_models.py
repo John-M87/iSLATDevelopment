@@ -14,7 +14,7 @@ Covers:
 import os
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -146,7 +146,6 @@ def _build_islat_mock(wave, flux, mol_fluxes, visible_names=None, tmpdir=None):
     visible_names : list|None — which molecules are "visible" (default: all)
     tmpdir : str|None   — directory for saving output (default: system tmp)
     """
-    from iSLAT.Modules.DataTypes.Molecule import _get_spectral_utils
 
     if visible_names is None:
         visible_names = list(mol_fluxes.keys())

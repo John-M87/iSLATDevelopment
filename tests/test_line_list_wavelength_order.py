@@ -4,7 +4,6 @@ import os
 import numpy as np
 import pytest
 
-from iSLAT.Modules.DataTypes import MoleculeLineList as mll_mod
 from iSLAT.Modules.DataTypes.MoleculeLineList import (
     _CACHE_VERSION,
     _LAM_ASCENDING,

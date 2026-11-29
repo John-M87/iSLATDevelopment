@@ -2,17 +2,15 @@
 import os
 import sys
 import time
-from typing import TYPE_CHECKING, Any, Literal, Optional, Union
+from typing import TYPE_CHECKING, Optional, Union
 
 import numpy as np
 
-from iSLAT import __version__ as iSLAT_version
 
 from . import Constants as c
 from .Modules.DataTypes.Molecule import Molecule
 from .Modules.DataTypes.MoleculeDict import MoleculeDict
 from .Modules.DataTypes.ParameterSet import ApplyResult, ParameterSet, ParameterSetStore
-from .Modules.Debug.DebugConfig import debug_config
 
 # Performance logging - import early for startup timing
 from .Modules.Debug.PerformanceLogger import (
@@ -20,12 +18,10 @@ from .Modules.Debug.PerformanceLogger import (
     get_performance_summary,
     log_timing,
     mark_startup_begin,
-    perf_log,
     reset_performance_data,
 )
 from .Modules.FileHandling.iSLATFileHandling import (
     example_data_folder_path,
-    hitran_data_folder_name,
     hitran_data_folder_path,
     load_control_panel_fields_config,
     load_sample_config,
@@ -35,7 +31,6 @@ from .Modules.FileHandling.iSLATFileHandling import (
     read_default_molecule_parameters,
     read_from_user_csv,
     read_full_molecule_parameters,
-    read_HITRAN_data,
     read_initial_molecule_parameters,
     read_spectral_data,
     save_folder_path,
@@ -531,7 +526,7 @@ class iSLAT:
                     self.GUI.control_panel.refresh_from_molecules_dict()
                 if hasattr(self.GUI, 'data_field'):
                     self.GUI.data_field.insert_text(
-                        f'Successfully loaded parameters from defaults',
+                        'Successfully loaded parameters from defaults',
                         clear_after=True
                     )
             print(f"Successfully loaded {len(self.molecules_dict)} default molecules.")
@@ -1297,7 +1292,7 @@ class iSLAT:
                 self.GUI.start(display_spectrum_async=True)
                         
             else:
-                raise AttributeError(f"GUI object does not have a callable 'start' method")
+                raise AttributeError("GUI object does not have a callable 'start' method")
                 
         except Exception as e:
             section.end()

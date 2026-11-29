@@ -23,7 +23,6 @@ from typing import (
     Dict,
     List,
     Optional,
-    Sequence,
     Tuple,
     Union,
 )
@@ -427,7 +426,6 @@ class LineListMaker:
             return self
 
         # Lazy import so the quantum machinery is only loaded when needed.
-        import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # register all schemas
         from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
 
         schema = QuantumStateRegistry.get_schema(self.schema_species)

@@ -2,7 +2,6 @@
 """Integration tests that combine multiple data types, plus helper and edge-case tests."""
 
 import numpy as np
-import pytest
 
 import iSLAT.Constants as c
 

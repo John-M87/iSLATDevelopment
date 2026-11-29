@@ -17,14 +17,14 @@ The class Intensity calculates the intensities
 """
 import threading
 import time
-from typing import TYPE_CHECKING, Any, Literal, Optional, Union
+from typing import TYPE_CHECKING, Any, Literal, Optional
 
 import numpy as np
 
 import iSLAT.Constants as c
 
 # Performance logging
-from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing, perf_log
+from iSLAT.Modules.Debug.PerformanceLogger import log_timing
 
 # Lazy imports for performance
 _scipy_imported = False
@@ -723,7 +723,6 @@ class Intensity(WavelengthRangeMixin):
 
         # Ensure freq is always a numpy array (guards against stale list fallbacks)
         if not isinstance(lines.freq, np.ndarray):
-            from collections import namedtuple as _nt
             lines = lines._replace(
                 freq=np.asarray(lines.freq, dtype=np.float64),
                 a_stein=np.asarray(lines.a_stein, dtype=np.float64),
@@ -860,7 +859,7 @@ class Intensity(WavelengthRangeMixin):
             self._dv == dv and
             self._method == method and
             self._intensity is not None):
-            log_timing(f"Intensity.calc_intensity(cache_hit)", time.perf_counter() - start_time, verbose=False)
+            log_timing("Intensity.calc_intensity(cache_hit)", time.perf_counter() - start_time, verbose=False)
             return
 
         # Validate inputs

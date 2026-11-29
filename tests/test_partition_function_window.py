@@ -9,7 +9,6 @@ import importlib
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import numpy as np
 import pytest
 
 from tests.test_partition_function_extender import Q, T, _molecule

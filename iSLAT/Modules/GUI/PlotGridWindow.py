@@ -13,12 +13,8 @@ from iSLAT.Modules.GUI.TrackpadNavigation import (
 from iSLAT.Modules.Plotting.FitLinesPlotGrid import FitLinesPlotGrid
 
 if TYPE_CHECKING:
-    from lmfit.model import ModelResult
-    from matplotlib.axes import Axes
-    from matplotlib.figure import Figure
 
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+    pass
 
 # Size settings - each subplot will be approximately this size
 SUBPLOT_WIDTH_INCHES = 1.8

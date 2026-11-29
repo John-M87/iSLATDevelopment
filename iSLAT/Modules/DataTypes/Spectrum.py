@@ -19,7 +19,7 @@ This class Spectrum creates a spectrum from intensity instances
 import itertools
 import threading
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 

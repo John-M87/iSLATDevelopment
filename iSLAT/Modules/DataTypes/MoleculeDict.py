@@ -20,7 +20,7 @@ import numpy as np
 import iSLAT.Constants as default_parms
 
 # Performance logging
-from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing, perf_log
+from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection
 
 from ._mixins import ObservableMixin
 from .Molecule import Molecule

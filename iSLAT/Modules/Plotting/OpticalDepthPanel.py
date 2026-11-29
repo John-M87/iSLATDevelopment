@@ -26,8 +26,7 @@ import numpy as np
 from matplotlib.axes import Axes
 
 from .ArtistTags import iter_tagged
-from .BasePlot import BasePlot
-from .SpectralPanel import GapMode, SpectralPanel
+from .SpectralPanel import SpectralPanel
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule
