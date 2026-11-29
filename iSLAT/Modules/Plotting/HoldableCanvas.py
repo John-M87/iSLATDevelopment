@@ -16,7 +16,8 @@ HoldableCanvas - the TkAgg canvas used for iSLAT's plots.
 * It redraws only the axes that changed when it can
   (:meth:`~HoldableFigureCanvasTkAgg._draw_changed_axes_only`): a pan or a
   data update in one panel repaints that panel's area, without drawing the
-  other panels or laying the figure out again.
+  other panels or laying the figure out again.  An axes whose decorations
+  are unchanged has only its data area redrawn (:mod:`.DataAreaRedraw`).
 * On a macOS Retina screen it renders at the screen's pixel density and
   shows the result in a :class:`~.RetinaDisplay.RetinaLayer` over the Tk
   widget, which Tk alone would show at half resolution.
@@ -27,6 +28,7 @@ import contextlib
 import math
 import time
 import tkinter as tk
+import weakref
 from types import SimpleNamespace
 from typing import Any
 
@@ -36,6 +38,14 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.transforms import Bbox
 
 from .CachedLayout import CachedLayoutMixin
+from .DataAreaRedraw import (
+    data_area,
+    figure_extras_key,
+    inner_box,
+    outside_key,
+    placement_key,
+    redraw_data_area,
+)
 from .RetinaDisplay import RetinaLayer, retina_available
 
 #: ``Tk_PhotoImageBlock`` offsets of red, green, blue and alpha in RGBA8888 data.
@@ -66,6 +76,10 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
         self._frame_drawn = False
         self._cells_key: Any = None
         self._cells: dict[Any, Bbox] | None = None
+        # outside_key of each axes as shown in the last frame.
+        self._outside_keys: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+        self._figure_extras_key: tuple | None = None
+        self._laid_out_engine: Any = None
         self.retina_layer: RetinaLayer | None = None
         super().__init__(*args, **kwargs)
         widget = self.get_tk_widget()
@@ -240,9 +254,59 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
     # Redrawing only the axes that changed
     # ------------------------------------------------------------------
     def draw(self) -> None:
+        self._laid_out_engine = None
         if not self._draw_changed_axes_only():
-            super().draw()
+            engine = self._laid_out_engine
+            if engine is not None:
+                # The partial attempt already laid out this frame: do not check the layout again.
+                engine.execute = lambda fig: None
+            try:
+                super().draw()
+            finally:
+                if engine is not None:
+                    del engine.execute
             self._frame_drawn = True
+            self._outside_keys = weakref.WeakKeyDictionary()
+            self._remember_outside_keys(self.figure.axes)
+
+    def _remember_outside_keys(self, axes: list[Any]) -> None:
+        renderer = self.get_renderer()
+        figure = self.figure
+        # Reading the keys updates ticks, which marks artists stale: the frame is still current.
+        was_stale = figure.stale, [ax.stale for ax in figure.axes]
+        try:
+            self._figure_extras_key = figure_extras_key(figure, renderer)
+        except Exception:
+            self._figure_extras_key = None
+        for ax in axes:
+            try:
+                key = outside_key(ax, renderer)
+            except Exception:
+                key = None
+            if key is None:
+                self._outside_keys.pop(ax, None)
+            else:
+                self._outside_keys[ax] = key
+        for ax, stale in zip(figure.axes, was_stale[1]):
+            if not stale:
+                ax.stale = False
+        if not was_stale[0]:
+            figure.stale = False
+
+    def _may_be_data_area_only(self, ax: Any) -> bool:
+        """Cheap first check for :meth:`_data_area_only`."""
+        last = self._outside_keys.get(ax)
+        return last is not None and placement_key(ax) == last[0]
+
+    def _data_area_only(self, ax: Any, cells: dict[Any, Bbox], renderer: Any) -> bool:
+        """Whether only *ax*'s data area needs drawing: its decorations are as in the last frame."""
+        cell = cells.get(ax)
+        if cell is None or sum(1 for c in cells.values() if c is cell) != 1 or not self._may_be_data_area_only(ax):
+            return False
+        area, inner = data_area(ax, cell), inner_box(ax)
+        if not (area.x0 <= inner.x0 and area.y0 <= inner.y0 and inner.x1 <= area.x1 and inner.y1 <= area.y1):
+            return False  # the cell cuts into the axes
+        return outside_key(ax, renderer) == self._outside_keys.get(ax)
 
     def _draw_changed_axes_only(self) -> bool:
         """Repaint only the areas of the axes that changed; ``False`` when a full draw is needed.
@@ -256,6 +320,10 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
         figure background and the axes drawn into it.  Anything an axes draws
         outside its cell is undone, so the buffer stays exactly the full
         figure.  Listeners get the usual ``draw_event``.
+
+        A stale axes whose decorations are as in the last frame has only its
+        data area redrawn; then all axes may be stale, and unchanged figure
+        texts are allowed when no cell is redrawn.
         """
         figure = self.figure
         renderer = getattr(self, "renderer", None)
@@ -269,11 +337,15 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
             return True
         axes = list(figure.axes)
         stale = [ax for ax in axes if ax.stale]
-        if not stale or len(stale) == len(axes):
+        if not stale:
             return False
-        if any(child is not figure.patch and child not in axes and child.get_visible()
-               for child in figure.get_children()):
-            return False  # suptitle, figure legend, figure text...
+        candidates = [ax for ax in stale if self._may_be_data_area_only(ax)]
+        if not candidates and len(stale) == len(axes):
+            return False
+        extras = [child for child in figure.get_children()
+                  if child is not figure.patch and child not in axes and child.get_visible()]
+        if extras and (self._figure_extras_key is None or len(candidates) != len(stale)):
+            return False  # suptitle, figure legend, figure text... a cell redraw would clear
         engine = figure.get_layout_engine()
         if engine is not None and not isinstance(engine, CachedLayoutMixin):
             return False
@@ -286,14 +358,22 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
                 get_draw_artists(renderer)  # applies fixed aspects, as Figure.draw does
                 if engine is not None:
                     engine.execute(figure)
+                    self._laid_out_engine = engine
                 if [ax.get_position().bounds for ax in axes] != positions:
                     return False  # the layout moved something
                 cells = self._axes_cells(axes, renderer)
-                dirty = list(dict.fromkeys(cells[ax] for ax in stale if ax in cells))
-                if len(dirty) == len(set(cells.values())):
+                area_only = [ax for ax in candidates if self._data_area_only(ax, cells, renderer)]
+                dirty = list(dict.fromkeys(cells[ax] for ax in stale if ax in cells and ax not in area_only))
+                if not area_only and len(dirty) == len(set(cells.values())):
                     return False  # every cell changed: no gain
+                if extras and (dirty or figure_extras_key(figure, renderer) != self._figure_extras_key
+                               or any(extra.get_window_extent(renderer).overlaps(data_area(ax))
+                                      for extra in extras for ax in area_only)):
+                    return False  # a cell redraw would clear them, or they changed
                 for cell in dirty:
                     self._redraw_cell(cell, [ax for ax in axes if cells.get(ax) is cell], renderer)
+                areas = [redraw_data_area(self, ax, cells[ax], renderer) for ax in area_only]
+                self._remember_outside_keys([ax for ax in axes if cells.get(ax) in dirty])
                 # Reading the positions re-applies aspects, which marks every axes
                 # stale; the ones not redrawn did not move, so their pixels are current.
                 for ax in axes:
@@ -302,8 +382,8 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
         except Exception:
             return False  # anything unexpected: the full draw repaints everything
         DrawEvent("draw_event", self, renderer)._process()
-        for cell in dirty:
-            self.blit(cell)
+        for box in dirty + areas:
+            self.blit(box)
         return True
 
     def _redraw_cell(self, cell: Bbox, cell_axes: list[Any], renderer: Any) -> None:

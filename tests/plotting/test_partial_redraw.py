@@ -108,7 +108,8 @@ def test_zoom_bottom_right_log_panel(tk_root, monkeypatch):
 def test_all_axes_changed_is_a_full_draw(tk_root, monkeypatch):
     canvas, top, left, right = _three_panel(tk_root)
     for ax in (top, left, right):
-        ax.set_xlim(*ax.get_xlim())
+        lo, hi = ax.get_xlim()
+        ax.set_xlim(lo + 0.1, hi + 0.1)
     assert not _partial_draw(canvas, monkeypatch)
 
 
