@@ -79,6 +79,11 @@ include = ["iSLAT*"]
     "DATAFILES/**/*",
 ]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Parallel by default (needs pytest-xdist); pass -n0 or set PYTEST_ADDOPTS=-n0 to run serially.
+addopts = "-n auto --dist loadfile -rfEs"
+
 [tool.ruff]
 line-length = 120
 target-version = "py311"

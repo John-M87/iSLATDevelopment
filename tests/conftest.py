@@ -3,10 +3,48 @@
 Shared fixtures for iSLAT DataTypes unit tests.
 """
 
+import functools
+import sys
+import time
+import tkinter
+
 import numpy as np
 import pytest
 
 import iSLAT.Constants as c
+
+# On some Windows setups tkinter.Tk() intermittently raises TclError
+# ("Can't find a usable tk.tcl") even though the Tk library files exist.
+# It is much more frequent under pytest-xdist. Retrying a couple of times
+# always succeeds, so patch Tk.__init__ here; conftest.py is imported by
+# every xdist worker before any test runs.
+_orig_tk_init = tkinter.Tk.__init__
+
+
+def _retrying_tk_init(self, *args, **kwargs):
+    for attempt in range(3):
+        try:
+            return _orig_tk_init(self, *args, **kwargs)
+        except tkinter.TclError:
+            if attempt == 2:
+                raise
+            time.sleep(0.05)
+
+
+tkinter.Tk.__init__ = _retrying_tk_init
+
+# VS Code's test runner passes every test id explicitly (even for "Run All").
+# On Windows pytest then falls back to samefile_nofollow() for each id against
+# each sibling file, about 667k lstat calls for this suite (~55 s per process,
+# repeated in every xdist worker). The files do not change during collection,
+# so cache the result per path pair. Private pytest API, so patch only if present.
+if sys.platform == "win32":
+    try:
+        import _pytest.main as _pytest_main
+    except ImportError:
+        _pytest_main = None
+    if _pytest_main is not None and hasattr(_pytest_main, "samefile_nofollow"):
+        _pytest_main.samefile_nofollow = functools.lru_cache(maxsize=None)(_pytest_main.samefile_nofollow)
 
 
 @pytest.fixture
