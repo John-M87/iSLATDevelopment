@@ -3,7 +3,7 @@
 Covers the method registry and descriptions, the caches that must follow a
 method change (``Intensity`` and ``Molecule``), the propagation through
 ``MoleculeDict.global_intensity_calculation_method``, the user-setting
-mapping, and the Intensity Settings window.
+mapping, the quadrature rule fields, and the Intensity Settings window.
 """
 from types import SimpleNamespace
 
@@ -18,6 +18,13 @@ from tests.plotting.test_plot_views import _make_test_line_list, _make_test_mole
 
 METHODS = ["curve_growth", "curve_growth_no_overlap", "radex"]
 THICK = dict(t_kin=500.0, n_mol=1e22, dv=1.0)  # optically thick: the methods differ
+
+
+@pytest.fixture(autouse=True)
+def _default_quadrature_rule():
+    """The quadrature rule is class-level state: every test ends with the default rule."""
+    yield
+    Intensity.set_quadrature(Intensity.DEFAULT_QUADRATURE_POINTS, Intensity.DEFAULT_QUADRATURE_HALF_WIDTH)
 
 
 def _fresh_intensity(method):
@@ -213,6 +220,76 @@ class TestApplyIntensityMethod:
         assert isw.current_method(SimpleNamespace()) == "curve_growth"
 
 
+class TestApplyQuadrature:
+    @pytest.fixture(autouse=True)
+    def _no_disk_writes(self, monkeypatch):
+        self.saved = []
+        monkeypatch.setattr(ifh, "save_user_settings", lambda settings: self.saved.append(dict(settings)))
+
+    @pytest.mark.parametrize("points, half_width, expected", [
+        ("40", "8", (40, 8.0)),
+        (" 30 ", " 6.5 ", (30, 6.5)),
+        ("24.0", 6, (24, 6.0)),
+        (40, 8.0, (40, 8.0)),
+    ])
+    def test_parse_accepts_whole_numbers_and_positive_widths(self, points, half_width, expected):
+        assert isw.parse_quadrature(points, half_width) == expected
+
+    @pytest.mark.parametrize("points, half_width", [
+        ("abc", "6"), ("1", "6"), ("2.5", "6"), ("", "6"),
+        ("20", "abc"), ("20", "0"), ("20", "-1"), ("20", "nan"), ("20", ""),
+    ])
+    def test_parse_rejects_invalid_input(self, points, half_width):
+        with pytest.raises(ValueError):
+            isw.parse_quadrature(points, half_width)
+
+    def test_apply_sets_rule_recalculates_and_saves(self):
+        islat = _islat()
+        mol = islat.molecules_dict["H2O"]
+        mol.n_mol = 1e22
+        mol._ensure_intensity_calculated()
+        before = mol.intensity._intensity.copy()
+        calls = []
+        islat.molecules_dict.add_global_parameter_change_callback(lambda *a: calls.append(a))
+
+        assert isw.apply_quadrature(islat, "40", "8") is True
+        assert Intensity.quadrature() == (40, 8.0)
+        assert calls == [("intensity_quadrature", (20, 6.0), (40, 8.0))]
+        mol._ensure_intensity_calculated()
+        assert not np.array_equal(mol.intensity._intensity, before)
+        assert self.saved[-1]["intensity_quadrature_points"] == 40
+        assert self.saved[-1]["intensity_quadrature_half_width"] == 8.0
+
+    def test_unchanged_rule_does_not_recalculate(self):
+        islat = _islat()
+        calls = []
+        islat.molecules_dict.add_global_parameter_change_callback(lambda *a: calls.append(a))
+        assert isw.apply_quadrature(islat, 20, 6.0) is False
+        assert calls == []
+        assert self.saved  # still stored as the default
+
+    def test_invalid_rule_changes_nothing(self):
+        islat = _islat()
+        with pytest.raises(ValueError):
+            isw.apply_quadrature(islat, "many", "6")
+        assert Intensity.quadrature() == (20, 6.0)
+        assert self.saved == []
+        assert "intensity_quadrature_points" not in islat.user_settings
+
+    def test_no_notify_and_no_save_options(self):
+        islat = _islat()
+        calls = []
+        islat.molecules_dict.add_global_parameter_change_callback(lambda *a: calls.append(a))
+        assert isw.apply_quadrature(islat, 30, 6.0, save=False, notify=False) is True
+        assert calls == [] and self.saved == []
+        assert islat.user_settings["intensity_quadrature_points"] == 30
+
+    def test_current_and_default_rule(self):
+        assert isw.default_quadrature() == (20, 6.0)
+        Intensity.set_quadrature(32, 7.0)
+        assert isw.current_quadrature() == (32, 7.0)
+
+
 # ======================================================================
 # Window
 # ======================================================================
@@ -263,3 +340,80 @@ class TestWindow:
         next(w for w in _walk(window._win) if w.winfo_class() == "TButton" and w.cget("text") == "Cancel").invoke()
         assert islat.molecules_dict.global_intensity_calculation_method == "curve_growth"
         assert id(islat) not in isw.IntensitySettingsWindow._instances
+
+
+    def test_shows_current_rule_and_defaults_button_resets_the_fields(self, tk_root):
+        Intensity.set_quadrature(32, 7.5)
+        window = isw.IntensitySettingsWindow.open(tk_root, _islat())
+        try:
+            assert window._points_var.get() == "32"
+            assert window._half_width_var.get() == "7.5"
+            _button(window, "Defaults").invoke()
+            assert (window._points_var.get(), window._half_width_var.get()) == ("20", "6")
+            assert Intensity.quadrature() == (32, 7.5)  # only Apply changes the rule
+        finally:
+            window._on_close()
+
+    def test_apply_sets_rule_and_saves_once(self, tk_root, monkeypatch):
+        saved = []
+        monkeypatch.setattr(ifh, "save_user_settings", lambda settings: saved.append(dict(settings)))
+        islat = _islat()
+        messages = []
+        islat.GUI = SimpleNamespace(data_field=SimpleNamespace(insert_text=messages.append))
+        calls = []
+        islat.molecules_dict.add_global_parameter_change_callback(lambda *a: calls.append(a[0]))
+
+        window = isw.IntensitySettingsWindow.open(tk_root, islat)
+        window._points_var.set("40")
+        window._half_width_var.set("8")
+        _button(window, "Apply").invoke()
+
+        assert Intensity.quadrature() == (40, 8.0)
+        assert calls == ["intensity_quadrature"]
+        assert len(saved) == 1
+        assert saved[0]["intensity_quadrature_points"] == 40
+        assert saved[0][ifh.INTENSITY_METHOD_SETTING_KEY] == "curve_growth"
+        assert "40 points" in messages[-1]
+        assert id(islat) not in isw.IntensitySettingsWindow._instances
+
+    def test_method_and_rule_change_redraw_once(self, tk_root, monkeypatch):
+        monkeypatch.setattr(ifh, "save_user_settings", lambda settings: None)
+        islat = _islat()
+        calls = []
+        islat.molecules_dict.add_global_parameter_change_callback(lambda *a: calls.append(a[0]))
+        window = isw.IntensitySettingsWindow.open(tk_root, islat)
+        window._method_buttons["radex"].invoke()
+        window._points_var.set("40")
+        _button(window, "Apply").invoke()
+        assert calls == ["intensity_calculation_method"]
+        assert Intensity.quadrature() == (40, 6.0)
+        assert islat.molecules_dict.global_intensity_calculation_method == "radex"
+
+    def test_invalid_rule_keeps_window_open_and_changes_nothing(self, tk_root, monkeypatch):
+        monkeypatch.setattr(ifh, "save_user_settings", lambda settings: pytest.fail("saved invalid input"))
+        islat = _islat()
+        messages = []
+        islat.GUI = SimpleNamespace(data_field=SimpleNamespace(insert_text=messages.append))
+        window = isw.IntensitySettingsWindow.open(tk_root, islat)
+        try:
+            window._method_buttons["radex"].invoke()
+            window._points_var.set("1")
+            _button(window, "Apply").invoke()
+            assert "points" in messages[-1].lower()
+            assert Intensity.quadrature() == (20, 6.0)
+            assert islat.molecules_dict.global_intensity_calculation_method == "curve_growth"
+            assert id(islat) in isw.IntensitySettingsWindow._instances
+        finally:
+            window._on_close()
+
+    def test_cancel_keeps_the_rule(self, tk_root, monkeypatch):
+        monkeypatch.setattr(ifh, "save_user_settings", lambda settings: pytest.fail("saved on cancel"))
+        islat = _islat()
+        window = isw.IntensitySettingsWindow.open(tk_root, islat)
+        window._points_var.set("40")
+        _button(window, "Cancel").invoke()
+        assert Intensity.quadrature() == (20, 6.0)
+
+
+def _button(window, text):
+    return next(w for w in _walk(window._win) if w.winfo_class() == "TButton" and w.cget("text") == text)

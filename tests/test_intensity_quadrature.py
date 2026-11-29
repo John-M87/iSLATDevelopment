@@ -157,6 +157,12 @@ class TestResultsFollowTheRule:
         mol.force_recalculate()
         assert not np.array_equal(mol.intensity._intensity, before)
 
+    def test_population_diagram_redraw_key_follows_the_rule(self):
+        mol = _make_test_molecule()
+        before = mol.line_flux_inputs()
+        Intensity.set_quadrature(40, 6.0)
+        assert mol.line_flux_inputs() != before
+
     def test_more_nodes_integrate_thick_isolated_lines_more_accurately(self):
         freq = np.array([1.0e13])
         errors = {}
