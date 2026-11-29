@@ -54,6 +54,7 @@ dev = [
     "pytest",
     "pytest-cov",
     "pytest-xdist",
+    "ruff",
     "ipython",
     "ipywidgets",
     "ipykernel",
@@ -77,3 +78,32 @@ include = ["iSLAT*"]
 "iSLAT" = [
     "DATAFILES/**/*",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["iSLAT/DATAFILES", "*.ipynb"]
+
+[tool.ruff.lint]
+# Explicit rule list
+select = [
+    "F",    # pyflakes: unused imports/variables, undefined names
+    "E",    # pycodestyle errors
+    "B",    # flake8-bugbear: likely bugs
+    "UP",   # pyupgrade: modern syntax for py311+
+    "I",    # isort: import ordering
+    "SIM",  # flake8-simplify
+]
+ignore = [
+    "E501",  # line length is left to the formatter
+    "E741",  # ambiguous names
+    "E731",  # lambda assignment
+    "B905",  # zip() without strict=
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401", "F403", "F405"]  # re-exports and star imports
+"tests/**" = ["F811"]
+
+[tool.ruff.format]
+quote-style = "preserve"
