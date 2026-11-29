@@ -1,5 +1,7 @@
 # Changelog
 
+## v5.03.06 - November 30, 2026
+
 ## v5.03.05 - November 7, 2026
 
 ### New Features
