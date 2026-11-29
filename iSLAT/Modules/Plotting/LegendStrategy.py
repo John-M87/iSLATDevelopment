@@ -47,21 +47,13 @@ from matplotlib.transforms import Bbox
 # ======================================================================
 # Faster loc="best"
 # ======================================================================
-#: Path codes that matplotlib's path / rectangle test treats as a plain polyline.
 _POLYLINE_CODES = (Path.MOVETO, Path.LINETO, Path.CLOSEPOLY)
 
 
 def _part_near(path: Path, x_min: float, x_max: float) -> Path | None:
-    """The part of *path* (display coordinates) that can touch the strip ``x_min <= x <= x_max``.
+    """The part of *path* that can touch the strip ``x_min <= x <= x_max`` (``None`` if nothing).
 
-    matplotlib's ``Path.intersects_bbox`` joins consecutive finite vertices
-    whatever their codes (it skips non-finite ones), and
-    ``Bbox.count_contains`` counts vertices.  Dropping the non-finite
-    vertices and every segment between finite vertices that lies wholly left
-    or wholly right of the strip changes neither for a box inside the strip:
-    the vertices left either side of a dropped stretch sit on the same side
-    outside it.  Paths with curves are returned unchanged.  ``None`` when
-    nothing is left.
+    Exact for matplotlib's best-legend scoring, which joins consecutive finite vertices regardless of codes.
     """
     codes = path.codes
     if codes is not None and not np.isin(codes, _POLYLINE_CODES).all():
@@ -73,7 +65,7 @@ def _part_near(path: Path, x_min: float, x_max: float) -> Path | None:
     left = x < x_min
     right = x > x_max
     finite = None
-    if not np.isfinite(vertices.sum()):  # one cheap pass; the per-vertex check only when needed
+    if not np.isfinite(vertices.sum()):
         finite = np.isfinite(x) & np.isfinite(vertices[:, 1])
         left &= finite
         right &= finite
@@ -89,16 +81,9 @@ def _part_near(path: Path, x_min: float, x_max: float) -> Path | None:
 
 
 class QuickBestLegend(Legend):
-    """A legend whose ``loc="best"`` search looks only at data near the legend and remembers its answer.
+    """Legend whose ``loc="best"`` search scores only on-screen data and caches its result.
 
-    It picks the same position as matplotlib's search, which scores every
-    candidate position against every vertex of every line in the axes; in
-    a zoomed-in spectrum most of those are off-screen.  This search
-    scores only the parts of the lines that reach the strip the candidates
-    lie in (:func:`_part_near`).  The result is kept and reused while the
-    candidates and the data they are scored against are unchanged, so the
-    repeated searches of one draw (layout, then drawing) and draws that
-    change nothing under the legend do not search again.
+    Picks the same position as matplotlib's search.
     """
 
     def _find_best_position(self, width, height, renderer):
@@ -123,7 +108,7 @@ class QuickBestLegend(Legend):
         if cached is not None and cached[0] == key:
             return cached[1]
 
-        # The scoring of matplotlib's Legend._find_best_position.
+        # Same scoring as matplotlib's Legend._find_best_position.
         candidates = []
         for code, (left, bottom) in enumerate(positions, start=1):
             box = Bbox.from_bounds(left, bottom, width, height)
@@ -140,7 +125,7 @@ class QuickBestLegend(Legend):
 
 
 def use_quick_best_placement(legend: Legend | None) -> Legend | None:
-    """Make *legend* (a plain matplotlib legend, or ``None``) use :class:`QuickBestLegend`'s ``loc="best"`` search."""
+    """Switch a plain matplotlib legend to :class:`QuickBestLegend`; ``None`` passes through."""
     if legend is not None and type(legend) is Legend:
         legend.__class__ = QuickBestLegend
     return legend

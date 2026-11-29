@@ -8,6 +8,8 @@
   and runs iSLAT with the chosen file.  Cancelling the dialog exits without
   building iSLAT.  BackgroundImports re-raises an import error on the main
   thread.
+* After the imports, the same thread fills matplotlib's font caches, so the
+  first draw searches no fonts.
 * The chosen file is loaded like a file picked in iSLAT's own dialog: it
   wins over the configured default and counts as chosen by the user (a new
   primary spectrum clears the sample).
@@ -50,6 +52,9 @@ def launch(monkeypatch):
     state = {"default": None, "picked": "C:/data/spectrum.csv", "apps": []}
 
     class RecordingImports:
+        def __init__(self, warm_up=None):
+            state["warm_up"] = warm_up
+
         def start(self):
             events.append("imports started")
             return self
@@ -87,6 +92,7 @@ def test_dialog_opens_while_importing_then_runs_with_the_chosen_file(launch):
     assert state["events"] == ["dpi", "imports started", "dialog", "imports waited for", "iSLAT built", "run"]
     assert state["dialog_title"] == startup.SPECTRUM_DIALOG_TITLE
     assert state["apps"][0].run_kwargs == {"spectrum_file": state["picked"], "show_banner": False}
+    assert state["warm_up"] is startup.warm_text_rendering
 
 
 def test_no_dialog_with_a_default_spectrum(launch):
@@ -133,6 +139,79 @@ def test_an_import_error_is_raised_by_wait(module_dir):
     imports = BackgroundImports(["islat_startup_probe_bad"]).start()
     with pytest.raises(ValueError, match="broken module"):
         imports.wait()
+
+
+def test_warm_up_runs_on_the_import_thread_after_the_imports(module_dir):
+    from iSLAT.startup import BackgroundImports
+    (module_dir / "islat_startup_probe_ok.py").write_text("")
+    seen = []
+
+    def warm_up():
+        seen.append(("islat_startup_probe_ok" in sys.modules, threading.current_thread()))
+
+    BackgroundImports(["islat_startup_probe_ok"], warm_up=warm_up).start().wait()
+    assert len(seen) == 1
+    imported, thread = seen[0]
+    assert imported
+    assert thread is not threading.main_thread()
+
+
+def test_warm_up_is_skipped_after_an_import_error(module_dir):
+    from iSLAT.startup import BackgroundImports
+    (module_dir / "islat_startup_probe_bad.py").write_text("raise ValueError('broken module')\n")
+    seen = []
+    imports = BackgroundImports(["islat_startup_probe_bad"], warm_up=lambda: seen.append(1)).start()
+    with pytest.raises(ValueError):
+        imports.wait()
+    assert seen == []
+
+
+def test_a_failing_warm_up_is_ignored(module_dir):
+    from iSLAT.startup import BackgroundImports
+    (module_dir / "islat_startup_probe_ok.py").write_text("")
+
+    def warm_up():
+        raise RuntimeError("no fonts")
+
+    BackgroundImports(["islat_startup_probe_ok"], warm_up=warm_up).start().wait()
+
+
+# ----------------------------------------------------------------------
+# warm_text_rendering
+# ----------------------------------------------------------------------
+_FIRST_DRAW_FONT_SEARCHES = (
+    "import sys, threading\n"
+    "import matplotlib\n"
+    "matplotlib.use('Agg')\n"
+    "import iSLAT.Modules.Plotting\n"
+    "from matplotlib import font_manager\n"
+    "from matplotlib.backends.backend_agg import FigureCanvasAgg\n"
+    "from matplotlib.figure import Figure\n"
+    "from iSLAT.startup import warm_text_rendering\n"
+    "if sys.argv[1] == 'warm':\n"
+    "    t = threading.Thread(target=warm_text_rendering); t.start(); t.join()\n"
+    "searches = font_manager.FontManager._findfont_cached.cache_info().misses\n"
+    "fig = Figure()\n"
+    "ax = fig.add_subplot()\n"
+    "ax.plot([0, 1], [0, 1], label='H$_2$O hot v0')\n"
+    "ax.set_title('Population diagram')\n"
+    "ax.set_xlabel('$E_{u}$ (K)')\n"
+    "ax.legend()\n"
+    "FigureCanvasAgg(fig).draw()\n"
+    "print(font_manager.FontManager._findfont_cached.cache_info().misses - searches)\n"
+)
+
+
+def _font_searches_in_first_draw(mode):
+    result = subprocess.run([sys.executable, "-c", _FIRST_DRAW_FONT_SEARCHES, mode],
+                            cwd=REPO, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    return int(result.stdout.strip().splitlines()[-1])
+
+
+def test_warm_up_leaves_no_font_searches_for_the_first_draw():
+    assert _font_searches_in_first_draw("cold") > 10
+    assert _font_searches_in_first_draw("warm") == 0
 
 
 # ----------------------------------------------------------------------

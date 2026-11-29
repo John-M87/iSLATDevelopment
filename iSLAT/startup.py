@@ -2,12 +2,13 @@
 
 Both ``iSLAT-launch.py`` and the ``islat`` console script start here.
 """
+import contextlib
 import json
 import os
 import platform
 import sys
 import threading
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 #: Modules imported on the background thread: everything the startup needs
 #: after the dialog (the iSLAT class, the plotting package, the GUI).
@@ -44,11 +45,32 @@ def enable_windows_dpi_awareness() -> None:
     except Exception:
         pass
 
-class BackgroundImports:
-    """Import *modules* on a daemon thread; :meth:`wait` joins it and re-raises an import error."""
+def warm_text_rendering() -> None:
+    """Fill matplotlib's font lookup and mathtext caches (~0.2 s of the first draw otherwise)."""
+    import matplotlib
+    from matplotlib.backends.backend_agg import RendererAgg
+    from matplotlib.font_manager import FontProperties
 
-    def __init__(self, modules: Iterable[str] = HEAVY_MODULES):
+    rc = matplotlib.rcParams
+    renderer = RendererAgg(16, 16, rc["figure.dpi"])
+    sizes = {FontProperties(size=rc[key]).get_size_in_points()
+             for key in ("font.size", "axes.titlesize", "axes.labelsize", "legend.fontsize",
+                         "xtick.labelsize", "ytick.labelsize")}
+    for size in sorted(sizes):
+        prop = FontProperties(size=size)
+        renderer.get_text_width_height_descent("x", prop, ismath=False)
+        renderer.get_text_width_height_descent("$x_2$", prop, ismath=True)
+
+
+class BackgroundImports:
+    """Import *modules* on a daemon thread; :meth:`wait` joins it and re-raises an import error.
+
+    *warm_up* runs on the same thread after successful imports; its errors are ignored.
+    """
+
+    def __init__(self, modules: Iterable[str] = HEAVY_MODULES, warm_up: Callable[[], None] | None = None):
         self.modules = tuple(modules)
+        self.warm_up = warm_up
         self.error: BaseException | None = None
         self._thread = threading.Thread(target=self._run, name="iSLAT-imports", daemon=True)
 
@@ -63,6 +85,10 @@ class BackgroundImports:
                 importlib.import_module(name)
         except BaseException as exc:  # re-raised on the main thread by wait()
             self.error = exc
+            return
+        if self.warm_up is not None:
+            with contextlib.suppress(Exception):
+                self.warm_up()
 
     def wait(self) -> None:
         self._thread.join()
@@ -109,7 +135,7 @@ def main() -> None:
     from iSLAT.Modules.FileHandling import example_data_folder_path
     from iSLAT.Modules.FileHandling.file_dialogs import file_selector
 
-    imports = BackgroundImports().start()
+    imports = BackgroundImports(warm_up=warm_text_rendering).start()
 
     spectrum_file = None
     if configured_default_spectrum() is None:

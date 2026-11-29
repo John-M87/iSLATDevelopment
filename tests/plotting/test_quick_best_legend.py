@@ -1,14 +1,4 @@
-"""Tests for the faster ``loc="best"`` legend placement in :mod:`iSLAT.Modules.Plotting.LegendStrategy`.
-
-matplotlib's "best" search scores up to ten candidate positions against
-every vertex of every line in the axes, including the parts outside the
-view, and runs again for every layout pass and every draw.
-:class:`QuickBestLegend` scores only the parts of the lines that can reach
-the candidates (:func:`_part_near`) and reuses its answer while the
-candidates and that data are unchanged.  These tests check that it picks
-the same position as matplotlib, and that the search is skipped or repeated
-when it should be.
-"""
+"""QuickBestLegend picks the same ``loc="best"`` position as matplotlib and only searches again when the view or data changes."""
 
 import matplotlib
 
@@ -33,12 +23,12 @@ from iSLAT.Modules.Plotting.LegendStrategy import (
 # Helpers
 # ======================================================================
 def _spectrum_figure(seed=0):
-    """A zoomable figure like the main plot's top panel: long lines with gaps, a fill, error bars, a scatter."""
+    """A figure like the main plot's top panel."""
     rng = np.random.default_rng(seed)
     fig, ax = plt.subplots(figsize=(12, 4), dpi=100)
     wave = np.linspace(5.0, 28.0, 12000)
     flux = 1.0 + 0.3 * np.sin(wave * 3.0) + rng.normal(0, 0.05, wave.size)
-    flux[3000:3100] = np.nan  # a gap, as in the observed spectra
+    flux[3000:3100] = np.nan
     ax.plot(wave, flux, label="Data")
     for k in range(4):
         model = 0.5 + 0.2 * k + 0.25 * np.cos(wave * (1.0 + k))
@@ -64,7 +54,7 @@ def _search_both_ways(fig, leg):
 
 @pytest.fixture()
 def count_searches(monkeypatch):
-    """Count how often a candidate is scored (one ``Path.intersects_bbox`` round per candidate and line)."""
+    """Count ``Path.intersects_bbox`` calls (made only while scoring candidates)."""
     calls = []
     original = Path.intersects_bbox
 
