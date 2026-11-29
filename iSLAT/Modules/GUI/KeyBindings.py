@@ -117,6 +117,8 @@ DEFAULT_KEYMAP: dict[str, tuple[str, ...]] = {
     "retreat_plot_start_half": ("Shift+,",),
     "advance_plot_start": (".",),
     "advance_plot_start_half": ("Shift+.",),
+    "scroll_plot_start_back": ("Ctrl+,", "Ctrl+Shift+,"),
+    "scroll_plot_start_forward": ("Ctrl+.", "Ctrl+Shift+."),
     "load_line_list": ("Ctrl+O",),
     "set_output_file": ("Ctrl+Shift+O",),
     "toggle_match_pixel_sampling": ("P",),
@@ -201,6 +203,8 @@ ACTION_DESCRIPTIONS: dict[str, str] = {
     "retreat_plot_start_half": "Retreat the plot start\nby half the current range value",
     "advance_plot_start": "Advance the plot start\nby the current range value",
     "advance_plot_start_half": "Advance the plot start\nby half the current range value",
+    "scroll_plot_start_back": "Scroll the plot start back\ncontinuously while the keys are held",
+    "scroll_plot_start_forward": "Scroll the plot start forward\ncontinuously while the keys are held",
     "load_line_list": "Choose the input line list file.",
     "set_output_file": "Choose the output line measurements\nfile that saved lines are written to.",
     "toggle_match_pixel_sampling": (

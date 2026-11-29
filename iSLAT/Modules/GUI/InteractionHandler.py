@@ -7,7 +7,8 @@ import numpy as np
 from matplotlib.widgets import SpanSelector
 
 from .KeyBindings import TEXT_INPUT_CLASSES, Action, ActionRegistry, CommandPalette, chord_from_event
-from .TrackpadNavigation import is_right_click
+from .PlotStartScroller import PlotStartScroller
+from .TrackpadNavigation import is_right_click, trackpad_navigator
 
 #: How far (pixels) another animated artist's clip box must stay from a
 #: selector's axes for the selector to treat its background as clean
@@ -556,6 +557,7 @@ class InteractionHandler:
         # Use bind_all for global keybindings that work regardless of focus
         # Use KeyPress event with keysym check for more reliable handling
         root.bind_all('<KeyPress>', self._on_tk_keypress)
+        root.bind_all('<KeyRelease>', self._on_tk_keyrelease)
     
     # Action ID -> handler method name.  Methods are resolved at call time so
     # instance-level overrides (e.g. test doubles) are honored.
@@ -592,6 +594,8 @@ class InteractionHandler:
         "retreat_plot_start_half": "_retreat_plot_start_half",
         "advance_plot_start": "_advance_plot_start",
         "advance_plot_start_half": "_advance_plot_start_half",
+        "scroll_plot_start_back": "_scroll_plot_start_back",
+        "scroll_plot_start_forward": "_scroll_plot_start_forward",
         "load_line_list": "_load_line_list",
         "set_output_file": "_set_output_file",
         "toggle_match_pixel_sampling": "_toggle_match_pixel_sampling",
@@ -647,8 +651,11 @@ class InteractionHandler:
             self._action_registry = registry
         return registry
 
+    def _plot_range(self) -> float:
+        return float(self.islat.GUI.control_panel.plot_range_var.get())
+
     def _half_plot_range(self) -> float:
-        return float(self.islat.GUI.control_panel.plot_range_var.get()) / 2
+        return self._plot_range() / 2
 
     def _retreat_plot_start_half(self):
         """Retreat the plot start by half the current plot range (Shift+<)."""
@@ -657,6 +664,60 @@ class InteractionHandler:
     def _advance_plot_start_half(self):
         """Advance the plot start by half the current plot range (Shift+>)."""
         self._advance_plot_start(extra_amount=self._half_plot_range())
+
+    _SCROLL_DIRECTIONS: dict[str, int] = {
+        "scroll_plot_start_back": -1,
+        "scroll_plot_start_forward": 1,
+    }
+    _SCROLL_NUDGE = 0.1  # palette step, as a fraction of the range
+
+    def _get_plot_scroller(self) -> PlotStartScroller:
+        scroller = getattr(self, "_plot_scroller", None)
+        if scroller is None:
+            scroller = PlotStartScroller(
+                self._tk_root,
+                get_start=lambda: self.islat.GUI.control_panel.plot_start_var.get(),
+                get_range=lambda: self.islat.GUI.control_panel.plot_range_var.get(),
+                set_start=self._set_plot_start,
+            )
+            self._plot_scroller = scroller
+        return scroller
+
+    def _set_plot_start(self, start: float):
+        # A trackpad gesture: legends pinned while moving, one Back/Forward step.
+        nav = self._active_navigator()
+        if nav is not None:
+            nav.begin_gesture()
+        current = float(self.islat.GUI.control_panel.plot_start_var.get())
+        self._advance_plot_start(extra_amount=start - current)
+
+    def _active_navigator(self):
+        view = getattr(getattr(self, "plot_manager", None), "active_view", None)
+        try:
+            figure = view.get_figure()
+        except Exception:
+            figure = getattr(getattr(self, "plot_manager", None), "fig", None)
+        canvas = getattr(figure, "canvas", None)
+        return trackpad_navigator(canvas) if canvas is not None else None
+
+    def _scroll_plot_start_back(self):
+        self._retreat_plot_start(extra_amount=self._plot_range() * self._SCROLL_NUDGE)
+
+    def _scroll_plot_start_forward(self):
+        self._advance_plot_start(extra_amount=self._plot_range() * self._SCROLL_NUDGE)
+
+    def _on_tk_keyrelease(self, event):
+        scroller = getattr(self, "_plot_scroller", None)
+        if scroller is None:
+            return None
+        keysym = (getattr(event, "keysym", "") or "").lower()
+        if keysym.startswith(("control_", "meta_", "super_", "command")):
+            scroller.modifier_released()
+            return None
+        chord = chord_from_event(event)
+        if chord:
+            scroller.release(chord.rsplit("+", 1)[-1])
+        return None
 
     def _on_tk_keypress(self, event):
         """Dispatch a global tkinter key press to the bound action.
@@ -679,6 +740,14 @@ class InteractionHandler:
                 return None
         if action is not None and action.id in self._MAIN_WINDOW_ONLY and not self._in_main_window(event):
             return None
+
+        key = chord.rsplit("+", 1)[-1] if chord else None
+        if action is not None and action.id in self._SCROLL_DIRECTIONS:
+            self._get_plot_scroller().press(self._SCROLL_DIRECTIONS[action.id], key)
+            return 'break'
+        scroller = getattr(self, "_plot_scroller", None)
+        if scroller is not None and key is not None and scroller.swallow(key):
+            return 'break'
 
         if registry.dispatch(chord):
             return 'break'

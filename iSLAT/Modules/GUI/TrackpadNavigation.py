@@ -46,6 +46,7 @@ __all__ = [
     "scroll_canvas_by_pixels",
     "touchpad_scroll_supported",
     "touchpad_distinct_from_wheel",
+    "trackpad_navigator",
 ]
 
 #: Zoom factor per pixel of Ctrl + two-finger scroll (``<TouchpadScroll>``).
@@ -465,6 +466,10 @@ class TrackpadNavigator:
         return float(event.x), float(height - event.y)
 
     # -- gesture bookkeeping ------------------------------------------
+    def begin_gesture(self) -> None:
+        """Start or extend a gesture for navigation made elsewhere (held-key scrolling)."""
+        self._begin_gesture()
+
     def _begin_gesture(self) -> None:
         """Record the view before a gesture starts, and (re)arm the end-of-gesture timer."""
         if self._gesture_job is None:
@@ -558,6 +563,14 @@ class TrackpadNavigator:
             except tk.TclError:
                 pass
             self._gesture_job = None
+
+
+def trackpad_navigator(canvas: Any) -> TrackpadNavigator | None:
+    """The navigator attached to *canvas*, if any."""
+    try:
+        return getattr(canvas.get_tk_widget(), _NAV_ATTR, None)
+    except Exception:
+        return None
 
 
 def attach_trackpad_navigation(canvas: Any, *, pan: bool = True, zoom: bool = True) -> TrackpadNavigator | None:
