@@ -5,14 +5,14 @@ Shows the observed spectrum, overlaid molecule model(s), and optionally individu
 
 Can be used standalone (notebook / script) or embedded in a GUI layout.
 """
-from typing import Optional, Tuple, List, Dict, Any, Union, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
+
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure
 
-from .SpectrumPanel import SpectrumPanel
 from .ModelOverlays import resolve_matched_sampling
+from .SpectrumPanel import SpectrumPanel
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule
@@ -57,14 +57,14 @@ class LineInspectionPlot(SpectrumPanel):
         flux_data: np.ndarray,
         xmin: float,
         xmax: float,
-        error_data: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
         molecule: Optional["Molecule"] = None,
         molecules: Optional["MoleculeDict"] = None,
-        line_data: Optional[List[Tuple["MoleculeLine", float, Optional[float]]]] = None,
+        line_data: list[tuple["MoleculeLine", float, float | None]] | None = None,
         line_threshold: float = 0.0,
-        figsize: Optional[Tuple[float, float]] = None,
-        ax: Optional[Axes] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        figsize: tuple[float, float] | None = None,
+        ax: Axes | None = None,
+        wave_data_obs: np.ndarray | None = None,
         render_all_visible: bool = True,
         **kwargs,
     ):
@@ -153,8 +153,8 @@ class LineInspectionPlot(SpectrumPanel):
         ax: Axes,
         molecule: "Molecule",
         interpolate_to_input: bool = False,
-        target_wavelengths: Optional[np.ndarray] = None,
-    ) -> Optional[float]:
+        target_wavelengths: np.ndarray | None = None,
+    ) -> float | None:
         """Plot one molecule model in the inspection range.
 
         Returns the max flux value in the range, or *None* if nothing was plotted.
@@ -192,7 +192,7 @@ class LineInspectionPlot(SpectrumPanel):
     def _plot_line_markers(
         self,
         ax: Axes,
-        line_data: List[Tuple["MoleculeLine", float, Optional[float]]],
+        line_data: list[tuple["MoleculeLine", float, float | None]],
         max_y: float,
     ) -> float:
         """Draw vertical dashed lines for individual molecular transitions."""
@@ -226,6 +226,7 @@ class LineInspectionPlot(SpectrumPanel):
                 fontsize="x-small",
                 color=color,
                 rotation=45,
+                clip_on=True,  # like the lines: zoomed out of view they must not resize the layout
             )
         return max_y
 
@@ -234,8 +235,8 @@ class LineInspectionPlot(SpectrumPanel):
     # ------------------------------------------------------------------
     def render_active_lines(
         self,
-        line_data: List[Tuple["MoleculeLine", float, Any]],
-        active_lines: List[Any],
+        line_data: list[tuple["MoleculeLine", float, Any]],
+        active_lines: list[Any],
         *,
         max_y: float = 0.1,
         threshold: float = 0.0,
@@ -292,6 +293,7 @@ class LineInspectionPlot(SpectrumPanel):
                 f"{line.e_up:.0f},{line.a_stein:.3f}",
                 fontsize="x-small", color=color, rotation=45,
                 picker=True,
+                clip_on=True,  # like the lines: zoomed out of view they must not resize the layout
             )
             info = LineInspectionPlot.get_line_info(line, intensity, tau_val)
             info["lineheight"] = lineheight
@@ -301,23 +303,6 @@ class LineInspectionPlot(SpectrumPanel):
 
             active_lines.append([vline, text, None, info])
 
-    def clear_active_lines(self, active_lines: List[Any]) -> None:
-        """Remove vline and text artists from *active_lines* and clear the list.
-
-        Parameters
-        ----------
-        active_lines : list
-            Mutable list of ``[vline, text, scatter, info]`` entries.
-        """
-        for entry in active_lines:
-            for artist in entry[:2]:  # vline and text only
-                if artist is not None and getattr(artist, 'axes', None) is not None:
-                    try:
-                        artist.remove()
-                    except (ValueError, AttributeError):
-                        pass
-        active_lines.clear()
-
     # ------------------------------------------------------------------
     # Line information helpers
     # ------------------------------------------------------------------
@@ -325,12 +310,12 @@ class LineInspectionPlot(SpectrumPanel):
     def get_line_info(
         line: "MoleculeLine",
         intensity: float,
-        tau: Optional[float] = None,
-        data_flux_in_range: Optional[float] = None,
-        model_flux_in_range: Optional[float] = None,
-        opacity_in_range: Optional[float] = None,
-        molecule: Optional[Any] = None,
-    ) -> Dict[str, Any]:
+        tau: float | None = None,
+        data_flux_in_range: float | None = None,
+        model_flux_in_range: float | None = None,
+        opacity_in_range: float | None = None,
+        molecule: Any | None = None,
+    ) -> dict[str, Any]:
         """Build a structured information dict for a single molecular line.
 
         Delegates to :meth:`~iSLAT.Modules.DataTypes.Intensity.Intensity.get_line_info` so that the data object owns the canonical implementation.
@@ -376,13 +361,13 @@ class LineInspectionPlot(SpectrumPanel):
         )
 
     @staticmethod
-    def format_line_info(info: Dict[str, Any]) -> str:
+    def format_line_info(info: dict[str, Any]) -> str:
         """Return the pre-built formatted text from a :meth:`get_line_info` dict."""
         return info.get("formatted_text", "")
 
     @staticmethod
     def get_line_info_dataframe(
-        line_data: List[Tuple["MoleculeLine", float, Optional[float]]],
+        line_data: list[tuple["MoleculeLine", float, float | None]],
     ) -> "pd.DataFrame":
         """Build a :class:`~pandas.DataFrame` with one row per molecular line.
 

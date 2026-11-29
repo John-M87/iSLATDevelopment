@@ -1,16 +1,14 @@
-# -*- coding: utf-8 -*-
 """
 Unit tests for iSLAT.Modules.DataProcessing.FittingEngine.
 
 Tests Gaussian fitting, parameter extraction, and result formatting.
 """
 
-import pytest
 import numpy as np
+import pytest
 
 import iSLAT.Constants as c
 from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
-
 
 # ============================================================================
 # Helpers

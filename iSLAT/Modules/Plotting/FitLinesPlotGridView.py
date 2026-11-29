@@ -18,35 +18,44 @@ Typical usage::
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .PlotView import FigurePanel, PlotView
+import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
+from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
+from iSLAT.Modules.GUI.TrackpadNavigation import (
+    attach_trackpad_navigation,
+    bind_touchpad_scroll,
+    is_right_click,
+    touchpad_scroll_supported,
+)
+
 from .ArtistTags import MOLECULE_TAG, SUMMED_TAG, iter_tagged, set_tagged_visible
 from .BasePlot import BasePlot
+from .FitLinesPlotGrid import FitLinesPlotGrid
 from .ModelOverlays import MoleculeTrace, plot_molecule_trace
 from .OwnedCanvasMixin import popup_menu
 from .PlotDebug import debug_config
+from .PlotView import FigurePanel, PlotView
 from .SavedLineLabels import labels_visible
 from .Theming import apply_figure_theme
 from .ToggleMixin import ToggleMixin
-from .FitLinesPlotGrid import FitLinesPlotGrid
-
-import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
-from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
 
 if TYPE_CHECKING:
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     from matplotlib.figure import Figure
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 try:
-    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     import tkinter as tk
     from tkinter import ttk
+
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 except ImportError:
     FigureCanvasTkAgg = None  # type: ignore[assignment,misc]
     tk = None  # type: ignore[assignment]
@@ -57,9 +66,9 @@ SUBPLOT_WIDTH_INCHES = 1.8
 SUBPLOT_HEIGHT_INCHES = 1.8
 
 
-def _fit_axes_map(plot_grid: FitLinesPlotGrid) -> Dict[Any, Tuple[int, dict]]:
+def _fit_axes_map(plot_grid: FitLinesPlotGrid) -> dict[Any, tuple[int, dict]]:
     """``Axes -> (fit index, fit entry)`` for the panels of *plot_grid* that show a fit."""
-    ax_map: Dict[Any, Tuple[int, dict]] = {}
+    ax_map: dict[Any, tuple[int, dict]] = {}
     if plot_grid.axs is None:
         return ax_map
     for idx, entry in plot_grid.fit_csv_dict.items():
@@ -120,19 +129,19 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
 
         # Primary figure reference; it and PlotView's _canvas point at the
         # first tab or the placeholder.
-        self._fig: Optional["Figure"] = None
+        self._fig: Figure | None = None
 
         # Placeholder figure (shown when _plot_grids is empty)
-        self._placeholder_fig: Optional["Figure"] = None
-        self._placeholder_canvas: Optional["FigureCanvasTkAgg"] = None
+        self._placeholder_fig: Figure | None = None
+        self._placeholder_canvas: FigureCanvasTkAgg | None = None
 
         # Notebook and per-tab canvases for multi-grid display
-        self._notebook: Optional[Any] = None            # ttk.Notebook
-        self._tab_canvases: List["FigureCanvasTkAgg"] = []
-        self._container_frame: Optional[Any] = None    # ttk.Frame packed into parent
+        self._notebook: Any | None = None            # ttk.Notebook
+        self._tab_canvases: list[FigureCanvasTkAgg] = []
+        self._container_frame: Any | None = None    # ttk.Frame packed into parent
 
         # The list of FitLinesPlotGrid objects to display
-        self._plot_grids: List[FitLinesPlotGrid] = []
+        self._plot_grids: list[FitLinesPlotGrid] = []
 
         self._show_model_lines: bool = False
 
@@ -142,7 +151,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
     # ==================================================================
     # Public API
     # ==================================================================
-    def set_plot_grids(self, plot_grids: List[FitLinesPlotGrid]) -> None:
+    def set_plot_grids(self, plot_grids: list[FitLinesPlotGrid]) -> None:
         """Set the list of :class:`FitLinesPlotGrid` objects to display.
 
         Calling this method marks the view as needing a refresh.
@@ -162,7 +171,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
     # ==================================================================
     # Internal helpers
     # ==================================================================
-    def _build_line_list_preview(self) -> Optional[FitLinesPlotGrid]:
+    def _build_line_list_preview(self) -> FitLinesPlotGrid | None:
         """Build a :class:`FitLinesPlotGrid` from the loaded line list with no fit data.
 
         Returns a grid whose panels show the observed spectrum around every
@@ -269,7 +278,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         )
         ax.axis("off")
 
-    def _apply_theme_to_fig(self, fig: "Figure") -> None:
+    def _apply_theme_to_fig(self, fig: Figure) -> None:
         """Apply the controller's current theme to *fig*."""
         apply_figure_theme(fig, self._pm.theme)
 
@@ -451,6 +460,8 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         widget = fig_canvas.get_tk_widget()
         widget.config(width=px_w, height=px_h)
         widget.pack(fill="none", expand=False)
+        # Pinch / Ctrl+scroll zoom only: two-finger scrolling scrolls the grid.
+        attach_trackpad_navigation(fig_canvas, pan=False)
         self._tab_canvases.append(fig_canvas)
 
         # Attach right-click context menu to this canvas.
@@ -482,9 +493,13 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
 
         def bind_mousewheel(event):
             scroll_canvas.bind_all("<MouseWheel>", on_mousewheel)
+            # Tk 9 sends the trackpad as <TouchpadScroll>, not <MouseWheel>.
+            bind_touchpad_scroll(scroll_canvas, scroll_canvas, bind_all=True)
 
         def unbind_mousewheel(event):
             scroll_canvas.unbind_all("<MouseWheel>")
+            if touchpad_scroll_supported(scroll_canvas):
+                scroll_canvas.unbind_all("<TouchpadScroll>")
 
         scroll_canvas.bind("<Enter>", bind_mousewheel)
         scroll_canvas.bind("<Leave>", unbind_mousewheel)
@@ -492,7 +507,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
     def _fit_grid_to_width(
         self,
         plot_grid: FitLinesPlotGrid,
-        fig_canvas: "FigureCanvasTkAgg",
+        fig_canvas: FigureCanvasTkAgg,
         avail_px: int,
     ) -> None:
         """Resize *plot_grid*'s figure to fill *avail_px* pixels horizontally.
@@ -654,8 +669,8 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
 
     def _apply_grid_shape(
         self,
-        cols: Optional[int] = None,
-        rows: Optional[int] = None,
+        cols: int | None = None,
+        rows: int | None = None,
     ) -> None:
         """Apply a new ``cols`` / ``rows`` shape to all grids and rebuild.
 
@@ -760,7 +775,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         """
         return None
 
-    def panel_at(self, event: Any) -> Optional[FigurePanel]:
+    def panel_at(self, event: Any) -> FigurePanel | None:
         """The line-fit panel under *event*, in whichever grid (tab) it is."""
         ax = getattr(event, "inaxes", None)
         if ax is None:
@@ -778,7 +793,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
 
     def _connect_panel_context_menu(
         self,
-        fig_canvas: "FigureCanvasTkAgg",
+        fig_canvas: FigureCanvasTkAgg,
         plot_grid: FitLinesPlotGrid,
     ) -> None:
         """Attach a right-click context-menu handler to *fig_canvas*.
@@ -789,8 +804,8 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         * **Open in Line Inspection** - switches to the standalone Line
           Inspection view and calls ``on_selection(xmin, xmax)`` so the
           panel's wavelength range is shown immediately.
-        * **Open in Three Panel (centered)** - switches to the Three Panel
-          view and centers the spectrum overview on the panel's line.
+        * **Open in Three Panel** - selects the panel's line there
+          (:meth:`iSLATPlot.show_line_in_spectrum`).
         """
         if tk is None or fig_canvas is None or plot_grid.axs is None:
             return
@@ -801,7 +816,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         pm = self._pm
 
         def _on_button_press(event):
-            if event.button != 3 or event.inaxes is None:
+            if not is_right_click(event) or event.inaxes is None:
                 return
             hit = ax_map.get(event.inaxes)
             if hit is None:
@@ -824,39 +839,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
                     )
 
             def _open_three_panel():
-                # center ax1 on the line; keep the current span if possible.
-                half_span = (xmax - xmin) / 2.0
-                try:
-                    cur_lo, cur_hi = pm.ax1.get_xlim()
-                    cur_half = (cur_hi - cur_lo) / 2.0
-                    if cur_half > 0:
-                        half_span = cur_half
-                except Exception:
-                    pass
-                new_lo = lam - half_span
-                new_hi = lam + half_span
-                pm.islat.display_range = (new_lo, new_hi)
-                pm.switch_view("Three Panel")
-                try:
-                    pm.ax1.set_xlim(new_lo, new_hi)
-                    pm.match_display_range(match_y=True)
-                except Exception as exc:
-                    debug_config.warning(
-                        "fit_lines_grid_view",
-                        f"_open_three_panel: range update failed: {exc}",
-                    )
-
-                # Create a span matching the grid panel's wavelength range so the line inspection panels populate immediately.
-                try:
-                    ih = getattr(pm, "interaction_handler", None)
-                    if ih is not None:
-                        ih.show_span(xmin, xmax)
-                    pm.onselect(xmin, xmax)
-                except Exception as exc:
-                    debug_config.warning(
-                        "fit_lines_grid_view",
-                        f"_open_three_panel: span creation failed: {exc}",
-                    )
+                pm.show_line_in_spectrum(LineRef.from_row({**entry, "lam": lam}))
 
             try:
                 canvas_widget = fig_canvas.get_tk_widget()
@@ -921,8 +904,8 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         self,
         wave_data: Any = None,
         flux_data: Any = None,
-        molecules_dict: "MoleculeDict" = None,
-        error_data: Optional[Any] = None,
+        molecules_dict: MoleculeDict = None,
+        error_data: Any | None = None,
         **kwargs: Any,
     ) -> None:
         """Refresh molecule model line overlays when the model changes.
@@ -936,10 +919,10 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         self,
         molecule_name: str,
         is_visible: bool,
-        molecules_dict: "MoleculeDict",
+        molecules_dict: MoleculeDict,
         wave_data: Any,
-        active_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        active_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
         force_rerender: bool = False,
     ) -> None:
         """Re-render model line overlays when a molecule's visibility changes.
@@ -959,8 +942,8 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
     # ==================================================================
     def on_active_molecule_changed(
         self,
-        new_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        new_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """No-op."""
         pass
@@ -969,7 +952,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         self,
         molecule_name: str,
         parameter_name: str,
-        current_selection: Optional[Tuple[float, float]] = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """Refresh molecule model line overlays when a parameter changes."""
         self._refresh_model_line_overlays()
@@ -1131,10 +1114,10 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
             except Exception:
                 pass
 
-    def get_canvas(self) -> "FigureCanvasTkAgg":
+    def get_canvas(self) -> FigureCanvasTkAgg:
         """Return the primary :class:`FigureCanvasTkAgg` for this view."""
         return self._canvas
 
-    def get_figure(self) -> "Figure":
+    def get_figure(self) -> Figure:
         """Return the primary :class:`~matplotlib.figure.Figure` for this view."""
         return self._fig

@@ -14,19 +14,15 @@ and spectrum+residual rows, respectively.
 from __future__ import annotations
 
 from typing import (
-    Dict,
-    List,
-    Optional,
-    Tuple,
-    Any,
     TYPE_CHECKING,
+    Any,
 )
 
 import numpy as np
 from matplotlib.gridspec import GridSpec
 
+from .SpectralPanel import GapMode, SpectralPanel
 from .StackedSpectralPanel import StackedSpectralPanel, _extract_cell_kwargs
-from .SpectralPanel import SpectralPanel, GapMode
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
@@ -54,13 +50,13 @@ class CompositeStackedPanel(StackedSpectralPanel):
     """
     def __init__(
         self,
-        row_plan: List[Tuple[StackedSpectralPanel, int]],
-        sources: Tuple[StackedSpectralPanel, StackedSpectralPanel],
+        row_plan: list[tuple[StackedSpectralPanel, int]],
+        sources: tuple[StackedSpectralPanel, StackedSpectralPanel],
         *,
         hspace: float = 0.25,
         row_height: float = 2.0,
-        figsize: Optional[Tuple[float, float]] = None,
-        labels: Optional[Tuple[str, str]] = None,
+        figsize: tuple[float, float] | None = None,
+        labels: tuple[str, str] | None = None,
         **kwargs,
     ) -> None:
         # We need a dummy wave/flux to satisfy the parent __init__;
@@ -90,7 +86,7 @@ class CompositeStackedPanel(StackedSpectralPanel):
         self._step = 1.0  # dummy
 
         # Pre-compute kwargs for each source once.
-        self._source_kwargs: Dict[int, Dict[str, Any]] = {
+        self._source_kwargs: dict[int, dict[str, Any]] = {
             id(sources[0]): _extract_cell_kwargs(sources[0]),
             id(sources[1]): _extract_cell_kwargs(sources[1]),
         }
@@ -109,9 +105,9 @@ class CompositeStackedPanel(StackedSpectralPanel):
         plot_b: StackedSpectralPanel,
         *,
         hspace: float = 0.25,
-        row_height: Optional[float] = None,
-        figsize: Optional[Tuple[float, float]] = None,
-        labels: Optional[Tuple[str, str]] = None,
+        row_height: float | None = None,
+        figsize: tuple[float, float] | None = None,
+        labels: tuple[str, str] | None = None,
     ) -> CompositeStackedPanel:
         """Build a composite from two stacked-spectral plots.
 
@@ -129,7 +125,7 @@ class CompositeStackedPanel(StackedSpectralPanel):
         mid_b = (plot_b._panel_edges + plot_b._panel_ends) / 2.0
 
         # Greedy closest-midpoint matching (one-to-one).
-        matched: List[Tuple[int, int]] = []
+        matched: list[tuple[int, int]] = []
         used_b: set[int] = set()
 
         for a_idx in range(len(mid_a)):
@@ -150,7 +146,7 @@ class CompositeStackedPanel(StackedSpectralPanel):
         )
 
         # Build the row plan.
-        row_plan: List[Tuple[StackedSpectralPanel, int]] = []
+        row_plan: list[tuple[StackedSpectralPanel, int]] = []
         for a_idx, b_idx in sorted(matched, key=lambda p: p[0]):
             row_plan.append((plot_a, a_idx))
             row_plan.append((plot_b, b_idx))
@@ -209,9 +205,9 @@ class CompositeStackedPanel(StackedSpectralPanel):
         idx: int,
         xmin: float,
         xmax: float,
-        gs_slot: "SubplotSpec",
+        gs_slot: SubplotSpec,
         **kwargs,
-    ) -> List[SpectralPanel]:
+    ) -> list[SpectralPanel]:
         """Delegate cell creation to the source plot that owns this row."""
         owner, cell_idx = self.row_plan[idx]
         edge = owner._panel_edges[cell_idx]
@@ -226,7 +222,7 @@ class CompositeStackedPanel(StackedSpectralPanel):
     def _post_render_cell(
         self,
         idx: int,
-        cell_panels: List[SpectralPanel],
+        cell_panels: list[SpectralPanel],
         is_last: bool,
     ) -> None:
         """Delegate post-render decoration to the source plot."""
@@ -299,7 +295,7 @@ class CompositeStackedPanel(StackedSpectralPanel):
         # Build cell_labels dict from the labels tuple and row_plan.
         if self.labels is not None:
             label_a, label_b = self.labels
-            cell_labels: Dict[int, str] = {}
+            cell_labels: dict[int, str] = {}
             for row_idx, (owner, _) in enumerate(self.row_plan):
                 cell_labels[row_idx] = (
                     label_a if owner is src_a else label_b

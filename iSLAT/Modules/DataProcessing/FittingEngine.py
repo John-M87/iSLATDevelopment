@@ -2,12 +2,16 @@
 FittingEngine - LMFIT operations and model fitting functionality
 """
 
+import sys
+
 import numpy as np
+
+import iSLAT.Constants as c
+
 # lmfit (and the scipy.stats it pulls in, ~1 s) is imported in the fit
 # methods, so creating a FittingEngine at GUI startup does not load it.
 from iSLAT.Modules.DataProcessing.Slabfit import SlabFit
-import iSLAT.Constants as c
-import sys
+
 
 class FittingEngine:
     """
@@ -626,7 +630,7 @@ class FittingEngine:
                 'Centr_err': np.round(center_err, decimals=5) if fit_det else np.nan,
                 'Doppler': np.round(doppler, decimals=1) if fit_det else np.nan,
                 'Red-chisq': np.float64(f'{fit_result.redchi:.{3}e}' if fit_result.redchi is not None else np.nan),
-                'Fit_success': bool(True)
+                'Fit_success': True
             })
             
             # Update iSLAT flux values if fit is good and detected
@@ -647,7 +651,7 @@ class FittingEngine:
                 'Centr_err': np.nan,
                 'Doppler': np.nan,
                 'Red-chisq': np.nan,
-                'Fit_success': bool(False)
+                'Fit_success': False
             })
         
         return result_entry

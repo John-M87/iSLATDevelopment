@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """End-to-end tests for the optical depth (tau) pipeline.
 
 Validates the full tau data flow:
@@ -7,7 +6,6 @@ Validates the full tau data flow:
    → BasePlot.get_molecule_tau_data() (plotting helper)
 """
 
-import pytest
 import numpy as np
 
 import iSLAT.Constants as c

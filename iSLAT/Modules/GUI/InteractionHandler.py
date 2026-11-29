@@ -1,8 +1,14 @@
-import numpy as np
 import time
+import tkinter as tk
+from collections.abc import Callable
+from typing import Any
+
+import numpy as np
 from matplotlib.widgets import SpanSelector
-from typing import Optional, Tuple, Callable, Dict, Any
-from .KeyBindings import ActionRegistry, TEXT_INPUT_CLASSES, chord_from_event
+
+from .KeyBindings import TEXT_INPUT_CLASSES, Action, ActionRegistry, CommandPalette, chord_from_event
+from .PlotStartScroller import PlotStartScroller
+from .TrackpadNavigation import is_right_click, trackpad_navigator
 
 #: How far (pixels) another animated artist's clip box must stay from a
 #: selector's axes for the selector to treat its background as clean
@@ -43,7 +49,7 @@ class SingleDrawSpanSelector(SpanSelector):
     ``update`` blits only from there.  :meth:`_store_background` and
     :meth:`_stored_background` use whichever the installed version reads.
     """
-    _background_view: Optional[Tuple[float, ...]] = None
+    _background_view: tuple[float, ...] | None = None
 
     def _store_background(self, background: Any) -> None:
         """Save *background* where the stock ``update`` will restore it from."""
@@ -60,7 +66,7 @@ class SingleDrawSpanSelector(SpanSelector):
             return load()  # matplotlib >= 3.11
         return getattr(self, "background", None)
 
-    def _axes_view(self) -> Tuple[float, ...]:
+    def _axes_view(self) -> tuple[float, ...]:
         """The axes data limits and on-screen box, which a blitted background must match."""
         return tuple(self.ax.viewLim.bounds) + tuple(self.ax.bbox.bounds)
 
@@ -143,16 +149,16 @@ class InteractionHandler:
         self.canvas = plot_manager.canvas
         
         # Interaction state
-        self.span_selector: Optional[SpanSelector] = None
-        self.selected_range: Optional[Tuple[float, float]] = None
+        self.span_selector: SpanSelector | None = None
+        self.selected_range: tuple[float, float] | None = None
         self.mouse_pressed = False
         self.last_click_time = 0
         self.double_click_threshold = 0.5  # seconds
         
         # Callbacks
-        self.selection_callbacks: Dict[str, Callable] = {}
-        self.click_callbacks: Dict[str, Callable] = {}
-        self.zoom_callbacks: Dict[str, Callable] = {}
+        self.selection_callbacks: dict[str, Callable] = {}
+        self.click_callbacks: dict[str, Callable] = {}
+        self.zoom_callbacks: dict[str, Callable] = {}
         
         # Initialize interactions
         self._setup_interactions()
@@ -250,7 +256,7 @@ class InteractionHandler:
                 self._on_double_click(event)
             elif not is_double_click:  # Single click
                 self._on_single_click(event)
-        elif event.button == 3:  # Right click
+        elif is_right_click(event):
             self._on_right_click(event)
     
     def _on_mouse_release(self, event):
@@ -362,7 +368,7 @@ class InteractionHandler:
             data_field = self.plot_manager.islat.GUI.data_field
             
             # Format and display line information
-            info_text = f"Selected Line Information:\n"
+            info_text = "Selected Line Information:\n"
             info_text += f"Wavelength: {line_info['wavelength']:.6f} μm\n"
             info_text += f"Intensity: {line_info['intensity']:.3e} Jy\n"
             info_text += f"Upper Energy: {line_info['e_up']:.1f} K\n"
@@ -381,11 +387,9 @@ class InteractionHandler:
     
     def _on_key_press(self, event):
         """Handle key press events"""
-        if event.key == 'h':
-            # Toggle grid
-            self._toggle_grid()
-        # Note: 'f', 'l', 's', etc. are handled by tkinter keybindings
-        # (_on_tk_keypress) — don't duplicate here to avoid double-triggering.
+        # Every shortcut (including H for the grid) is handled by the tkinter
+        # keybindings (_on_tk_keypress); don't duplicate one here, or it would
+        # run twice while the canvas has focus.
     
     def _on_key_release(self, event):
         """Handle key release events"""
@@ -502,12 +506,26 @@ class InteractionHandler:
                 self.canvas.draw_idle()
     
     def _toggle_grid(self):
-        """Toggle grid on/off"""
-        self._grid_visible = not getattr(self, "_grid_visible", False)
-        for ax in (self.ax1, self.ax2, self.ax3):
-            if ax is not None:
-                ax.grid(self._grid_visible)
-        self.canvas.draw_idle()
+        """Toggle grid lines on every view (H)."""
+        toggle = getattr(self.plot_manager, "toggle_grid", None)
+        if toggle is not None:
+            toggle()
+
+    def _toggle_active_molecule_bold(self):
+        """Bold / unbold the active molecule's model (B), as its right-click menu does."""
+        control_panel = self._gui_part("control_panel")
+        molecule = getattr(self.islat, "active_molecule", None)
+        if control_panel is not None and molecule is not None:
+            control_panel._toggle_molecule_bold_action(getattr(molecule, "name", str(molecule)))
+
+    def _clear_selection(self):
+        """Clear the selected range and hide its span on the main plot (Escape)."""
+        self.clear_current_selection()
+        if self.span_selector is not None:
+            try:
+                self.span_selector.clear()
+            except Exception:
+                pass
     
     def _setup_tkinter_keybindings(self):
         """Set up tkinter-level keybindings that work globally"""
@@ -539,10 +557,11 @@ class InteractionHandler:
         # Use bind_all for global keybindings that work regardless of focus
         # Use KeyPress event with keysym check for more reliable handling
         root.bind_all('<KeyPress>', self._on_tk_keypress)
+        root.bind_all('<KeyRelease>', self._on_tk_keyrelease)
     
     # Action ID -> handler method name.  Methods are resolved at call time so
     # instance-level overrides (e.g. test doubles) are honored.
-    _ACTION_METHODS: Dict[str, str] = {
+    _ACTION_METHODS: dict[str, str] = {
         "toggle_full_spectrum": "_toggle_full_spectrum",
         "open_full_spectrum_window": "_open_full_spectrum_window",
         "output_full_spectrum": "_output_full_spectrum",
@@ -553,13 +572,20 @@ class InteractionHandler:
         "toggle_saved_lines": "_toggle_saved_lines",
         "toggle_atomic_lines": "_toggle_atomic_lines",
         "toggle_legend": "_toggle_legend",
+        "toggle_grid": "_toggle_grid",
         "toggle_active_molecule_visibility": "_toggle_active_molecule_visibility",
         "toggle_all_molecule_visibility": "_toggle_all_molecule_visibility",
+        "toggle_active_molecule_bold": "_toggle_active_molecule_bold",
+        "clear_selection": "_clear_selection",
         "open_center_view_dialog": "_open_center_view_dialog",
         "save_parameters": "_save_parameters",
         "save_parameters_to_file": "_save_parameters_to_file",
         "load_parameters": "_load_parameters",
         "load_parameters_from_file": "_load_parameters_from_file",
+        "revert_parameters": "_revert_parameters",
+        "previous_parameter_set": "_previous_parameter_set",
+        "next_parameter_set": "_next_parameter_set",
+        "new_parameter_set": "_new_parameter_set",
         "select_previous_molecule": "_select_previous_molecule",
         "select_next_molecule": "_select_next_molecule",
         "cycle_spectrum_previous": "_cycle_spectrum_previous",
@@ -568,7 +594,45 @@ class InteractionHandler:
         "retreat_plot_start_half": "_retreat_plot_start_half",
         "advance_plot_start": "_advance_plot_start",
         "advance_plot_start_half": "_advance_plot_start_half",
+        "scroll_plot_start_back": "_scroll_plot_start_back",
+        "scroll_plot_start_forward": "_scroll_plot_start_forward",
+        "load_line_list": "_load_line_list",
+        "set_output_file": "_set_output_file",
+        "toggle_match_pixel_sampling": "_toggle_match_pixel_sampling",
+        "add_molecule": "_add_molecule",
+        "filter_active_line_list": "_filter_active_line_list",
+        "save_line": "_save_line",
+        "fit_line": "_fit_line",
+        "single_slab_fit": "_single_slab_fit",
+        "halve_plot_range": "_halve_plot_range",
+        "double_plot_range": "_double_plot_range",
+        "increase_panel_count": "_increase_panel_count",
+        "decrease_panel_count": "_decrease_panel_count",
+        "load_spectrum": "_load_spectrum",
+        "open_sample_manager": "_open_sample_manager",
+        "copy_view_to_clipboard": "_copy_view_to_clipboard",
+        "export_models": "_export_models",
+        "toggle_observed_data": "_toggle_observed_data",
+        "toggle_y_autoscale": "_toggle_y_autoscale",
+        "open_y_limits_dialog": "_open_y_limits_dialog",
+        "next_line_list_line": "_next_line_list_line",
+        "previous_line_list_line": "_previous_line_list_line",
+        "open_command_palette": "_open_command_palette",
     }
+
+    # Actions whose keys only work in the main window.  Escape closes most of
+    # iSLAT's other windows, so it must not also clear the selection there.
+    _MAIN_WINDOW_ONLY = frozenset({"clear_selection"})
+
+    def _in_main_window(self, event) -> bool:
+        """Whether *event* came from a widget in the main iSLAT window."""
+        root = getattr(self, "_tk_root", None)
+        if root is None:
+            return True
+        try:
+            return event.widget.winfo_toplevel() is root
+        except (AttributeError, tk.TclError):
+            return False
 
     def _build_action_registry(self) -> ActionRegistry:
         """Bind every action in :data:`DEFAULT_KEYMAP` to its handler method."""
@@ -587,8 +651,11 @@ class InteractionHandler:
             self._action_registry = registry
         return registry
 
+    def _plot_range(self) -> float:
+        return float(self.islat.GUI.control_panel.plot_range_var.get())
+
     def _half_plot_range(self) -> float:
-        return float(self.islat.GUI.control_panel.plot_range_var.get()) / 2
+        return self._plot_range() / 2
 
     def _retreat_plot_start_half(self):
         """Retreat the plot start by half the current plot range (Shift+<)."""
@@ -598,23 +665,257 @@ class InteractionHandler:
         """Advance the plot start by half the current plot range (Shift+>)."""
         self._advance_plot_start(extra_amount=self._half_plot_range())
 
+    _SCROLL_DIRECTIONS: dict[str, int] = {
+        "scroll_plot_start_back": -1,
+        "scroll_plot_start_forward": 1,
+    }
+    _SCROLL_NUDGE = 0.1  # palette step, as a fraction of the range
+
+    def _get_plot_scroller(self) -> PlotStartScroller:
+        scroller = getattr(self, "_plot_scroller", None)
+        if scroller is None:
+            scroller = PlotStartScroller(
+                self._tk_root,
+                get_start=lambda: self.islat.GUI.control_panel.plot_start_var.get(),
+                get_range=lambda: self.islat.GUI.control_panel.plot_range_var.get(),
+                set_start=self._set_plot_start,
+            )
+            self._plot_scroller = scroller
+        return scroller
+
+    def _set_plot_start(self, start: float):
+        # A trackpad gesture: legends pinned while moving, one Back/Forward step.
+        nav = self._active_navigator()
+        if nav is not None:
+            nav.begin_gesture()
+        current = float(self.islat.GUI.control_panel.plot_start_var.get())
+        self._advance_plot_start(extra_amount=start - current)
+
+    def _active_navigator(self):
+        view = getattr(getattr(self, "plot_manager", None), "active_view", None)
+        try:
+            figure = view.get_figure()
+        except Exception:
+            figure = getattr(getattr(self, "plot_manager", None), "fig", None)
+        canvas = getattr(figure, "canvas", None)
+        return trackpad_navigator(canvas) if canvas is not None else None
+
+    def _scroll_plot_start_back(self):
+        self._retreat_plot_start(extra_amount=self._plot_range() * self._SCROLL_NUDGE)
+
+    def _scroll_plot_start_forward(self):
+        self._advance_plot_start(extra_amount=self._plot_range() * self._SCROLL_NUDGE)
+
+    def _on_tk_keyrelease(self, event):
+        scroller = getattr(self, "_plot_scroller", None)
+        if scroller is None:
+            return None
+        keysym = (getattr(event, "keysym", "") or "").lower()
+        if keysym.startswith(("control_", "meta_", "super_", "command")):
+            scroller.modifier_released()
+            return None
+        chord = chord_from_event(event)
+        if chord:
+            scroller.release(chord.rsplit("+", 1)[-1])
+        return None
+
     def _on_tk_keypress(self, event):
         """Dispatch a global tkinter key press to the bound action.
 
         Returns ``'break'`` when an action handled the key, otherwise ``None``
         so the event propagates normally.
         """
-        # event.widget may be a string path if the widget was destroyed or during dialogs
+        # event.widget may be a string path if the widget was destroyed or during
+        # dialogs, or a destroyed widget (a dialog that closes on this key).
         try:
             widget_class = event.widget.winfo_class()
-        except AttributeError:
+        except (AttributeError, tk.TclError):
             return None
+        chord = chord_from_event(event)
+        registry = self._get_action_registry()
+        action = registry.action_for_chord(chord)
         if widget_class in TEXT_INPUT_CLASSES:
-            return None  # Don't consume event, let typing work
+            # Let typing work; only the command palette opens from a text field.
+            if action is None or action.id != "open_command_palette":
+                return None
+        if action is not None and action.id in self._MAIN_WINDOW_ONLY and not self._in_main_window(event):
+            return None
 
-        if self._get_action_registry().dispatch(chord_from_event(event)):
+        key = chord.rsplit("+", 1)[-1] if chord else None
+        if action is not None and action.id in self._SCROLL_DIRECTIONS:
+            self._get_plot_scroller().press(self._SCROLL_DIRECTIONS[action.id], key)
+            return 'break'
+        scroller = getattr(self, "_plot_scroller", None)
+        if scroller is not None and key is not None and scroller.swallow(key):
+            return 'break'
+
+        if registry.dispatch(chord):
             return 'break'
         return None
+
+    def _gui_part(self, name: str):
+        """The GUI component *name* (e.g. ``"control_panel"``), or ``None`` before the GUI exists."""
+        return getattr(getattr(self.islat, "GUI", None), name, None)
+
+    def _load_line_list(self):
+        """Choose the input line list file (Ctrl/Cmd+O), as the file pane's button does."""
+        pane = self._gui_part("file_interaction_pane")
+        if pane is not None:
+            pane._load_input_line_list()
+
+    def _set_output_file(self):
+        """Choose the output line measurements file (Ctrl/Cmd+Shift+O)."""
+        pane = self._gui_part("file_interaction_pane")
+        if pane is not None:
+            pane._load_output_line_measurements()
+
+    def _toggle_match_pixel_sampling(self):
+        """Toggle matched pixel sampling (P), as the control panel's button does."""
+        control_panel = self._gui_part("control_panel")
+        if control_panel is not None:
+            control_panel._toggle_match_spectral_sampling()
+
+    def _add_molecule(self):
+        """Add a molecule from HITRAN (Ctrl/Cmd+N), as the top bar's button does."""
+        top_bar = self._gui_part("top_bar")
+        if top_bar is not None:
+            top_bar.add_molecule()
+
+    def _filter_active_line_list(self):
+        """Open the line list filter for the active molecule (Shift+F)."""
+        control_panel = self._gui_part("control_panel")
+        molecule = getattr(self.islat, "active_molecule", None)
+        if control_panel is not None and molecule is not None:
+            control_panel._filter_line_list_action(getattr(molecule, "name", str(molecule)))
+
+    def _save_line(self):
+        """Save the selected line (Shift+S), as Spectral Functions > Save Line does."""
+        top_bar = self._gui_part("top_bar")
+        if top_bar is not None:
+            top_bar.save_line()
+
+    def _fit_line(self):
+        """Fit the selected line (G), as Spectral Functions > Fit Line does."""
+        top_bar = self._gui_part("top_bar")
+        if top_bar is not None:
+            top_bar.fit_selected_line()
+
+    def _single_slab_fit(self):
+        """Run a single slab fit (Shift+G), as Spectral Functions > Single Slab Fit does."""
+        top_bar = self._gui_part("top_bar")
+        if top_bar is not None:
+            top_bar.single_slab_fit()
+
+    def _halve_plot_range(self):
+        """Halve the plot range, keeping it centred (Z)."""
+        control_panel = self._gui_part("control_panel")
+        if control_panel is not None:
+            control_panel.scale_plot_range(0.5)
+
+    def _double_plot_range(self):
+        """Double the plot range, keeping it centred (Shift+Z)."""
+        control_panel = self._gui_part("control_panel")
+        if control_panel is not None:
+            control_panel.scale_plot_range(2)
+
+    def _step_panel_count(self, step: int) -> None:
+        """Change the active view's panel count by *step*; views without panels ignore it."""
+        view = getattr(getattr(self, "plot_manager", None), "active_view", None)
+        step_panels = getattr(view, "step_panel_count", None)
+        if step_panels is not None:
+            step_panels(step)
+
+    def _increase_panel_count(self):
+        """One more panel in the active view (+)."""
+        self._step_panel_count(1)
+
+    def _decrease_panel_count(self):
+        """One panel fewer in the active view (-)."""
+        self._step_panel_count(-1)
+
+    def _load_spectrum(self):
+        """Choose spectrum file(s) to load (Ctrl/Cmd+D), as a plain click on Load Spectrum does."""
+        pane = self._gui_part("file_interaction_pane")
+        if pane is not None:
+            pane.load_spectra()
+
+    def _open_sample_manager(self):
+        """Open the sample manager (Ctrl/Cmd+Shift+D), as Spectral Functions > Manage Sample does."""
+        top_bar = self._gui_part("top_bar")
+        if top_bar is not None:
+            top_bar.manage_sample()
+
+    def _copy_view_to_clipboard(self):
+        """Copy the main plot's current view to the clipboard as a PNG (Ctrl/Cmd+Shift+C).
+
+        Same image as the plot's right-click > Copy Figure to Clipboard.
+        """
+        view = getattr(getattr(self, "plot_manager", None), "active_view", None)
+        if view is not None and hasattr(view, "copy_figure_to_clipboard"):
+            view.copy_figure_to_clipboard()
+
+    def _export_models(self):
+        """Open the Export Models dialog (Ctrl/Cmd+E), as Manage Molecules > Export Models does."""
+        top_bar = self._gui_part("top_bar")
+        if top_bar is not None:
+            top_bar.export_models()
+
+    def _toggle_observed_data(self):
+        """Show or hide the observed spectrum (O)."""
+        self.plot_manager.toggle_observed_data()
+
+    def _toggle_y_autoscale(self):
+        """Toggle Y auto-scaling (Y)."""
+        self.plot_manager.toggle_y_autoscale()
+
+    def _open_y_limits_dialog(self):
+        """Open the Set Y Limits dialog (Shift+Y)."""
+        top_bar = self._gui_part("top_bar")
+        if top_bar is not None:
+            top_bar.open_y_limits_dialog()
+
+    def _next_line_list_line(self):
+        """Select the next line of the input line list (N)."""
+        self._step_line_list(1)
+
+    def _previous_line_list_line(self):
+        """Select the previous line of the input line list (Shift+N)."""
+        self._step_line_list(-1)
+
+    def _step_line_list(self, step: int):
+        """Select the input line list's nearest line in the direction of *step* (+1 / -1).
+
+        Steps from the line last stepped to while its selection is unchanged,
+        otherwise from the centre of the selection or of the plot.
+        """
+        import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+        from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
+
+        lines = ifh.read_line_saves(file_name=getattr(self.islat, "input_line_list", None))
+        refs = [r for r in (LineRef.from_row(row) for _, row in lines.iterrows()) if r is not None]
+        last = getattr(self, "_stepped_line", None)
+        selection = getattr(self, "selected_range", None)
+        if last is not None and selection == last[1]:
+            here = last[0]
+        else:
+            here = sum(selection or self._get_active_plot_range()) / 2
+        ahead = [r for r in refs if (r.lam - here) * step > 0]
+        if not ahead:
+            return
+        ref = min(ahead, key=lambda r: abs(r.lam - here))
+        self.plot_manager.show_line_in_spectrum(ref)
+        self._stepped_line = (ref.lam, getattr(self, "selected_range", None))
+
+    def _open_command_palette(self):
+        """Open the command palette (Ctrl/Cmd+K), or bring it back to the front."""
+        palette = getattr(self, "_command_palette", None)
+        if palette is not None and palette.winfo_exists():
+            palette.lift()
+            palette.entry.focus_set()
+            return
+        parent = self.canvas.get_tk_widget().winfo_toplevel()
+        self._command_palette = CommandPalette(parent, self._get_action_registry(),
+                                               extra_actions=self._parameter_set_actions())
 
     def _cycle_spectrum_previous(self):
         """Switch to the previous spectrum in the sample list."""
@@ -714,7 +1015,7 @@ class InteractionHandler:
         if hasattr(self.plot_manager, 'toggle_residuals'):
             self.plot_manager.toggle_residuals()
 
-    def _get_active_plot_range(self) -> Tuple[float, float]:
+    def _get_active_plot_range(self) -> tuple[float, float]:
         """Return the current active (xmin, xmax) of the active plot view.
 
         Views that bind the Plot Start / Plot Range controls (full spectrum,
@@ -784,7 +1085,7 @@ class InteractionHandler:
     # ------------------------------------------------------------------
     # Center-view helpers (data-point based windows)
     # ------------------------------------------------------------------
-    def _sorted_wave_data(self) -> Optional[np.ndarray]:
+    def _sorted_wave_data(self) -> np.ndarray | None:
         """Return the displayed wavelength grid sorted ascending, or ``None``."""
         wave = getattr(self.islat, 'wave_data', None)
         if wave is None or len(wave) == 0:
@@ -804,7 +1105,7 @@ class InteractionHandler:
 
     def _range_from_center_points(
         self, center: float, n_points: int,
-    ) -> Optional[Tuple[float, float]]:
+    ) -> tuple[float, float] | None:
         """Return the wavelength window spanning *n_points* data points around *center*.
 
         The point nearest *center* sits in the middle of the window; the
@@ -943,7 +1244,7 @@ class InteractionHandler:
                     continue
                 entry.bind("<FocusIn>", lambda _e, m=mode: mode_var.set(m), add="+")
 
-        def _resolve_window() -> Optional[Tuple[float, float]]:
+        def _resolve_window() -> tuple[float, float] | None:
             """Translate the dialog state into (start, end), or set an error."""
             mode = mode_var.get()
             if mode == "exact":
@@ -986,7 +1287,7 @@ class InteractionHandler:
                 return None
             return (center - plot_range / 2.0, center + plot_range / 2.0)
 
-        def _center_of(window: Tuple[float, float]) -> float:
+        def _center_of(window: tuple[float, float]) -> float:
             """The entered center, or the middle of an exact range."""
             if mode_var.get() == "exact":
                 return (window[0] + window[1]) / 2.0
@@ -1072,7 +1373,7 @@ class InteractionHandler:
     # ------------------------------------------------------------------
     # Wavelength markers (Shift+M)
     # ------------------------------------------------------------------
-    def _current_selection(self) -> Optional[Tuple[float, float]]:
+    def _current_selection(self) -> tuple[float, float] | None:
         """Return the controller's current span selection as ``(lo, hi)``, or ``None``."""
         state = getattr(self.plot_manager, 'toggle_state', None)
         sel = state.get("current_selection") if isinstance(state, dict) else None
@@ -1084,7 +1385,7 @@ class InteractionHandler:
             return None
         return (lo, hi) if lo <= hi else (hi, lo)
 
-    def _default_marker_window(self) -> Tuple[str, float, float]:
+    def _default_marker_window(self) -> tuple[str, float, float]:
         """Initial dialog values: the span selection as a range, else the view center as a single mark."""
         sel = self._current_selection()
         if sel is not None and sel[1] > sel[0]:
@@ -1094,12 +1395,12 @@ class InteractionHandler:
         return ("single", center, center)
 
     @staticmethod
-    def _describe_wavelength_marker(marker: Dict[str, Any]) -> str:
+    def _describe_wavelength_marker(marker: dict[str, Any]) -> str:
         from .WavelengthMarkerDialog import describe_wavelength_marker
         return describe_wavelength_marker(marker)
 
     @staticmethod
-    def _ask_marker_color(parent: Any, title: str, initial: str) -> Optional[str]:
+    def _ask_marker_color(parent: Any, title: str, initial: str) -> str | None:
         from .WavelengthMarkerDialog import ask_marker_color
         return ask_marker_color(parent, title, initial)
 
@@ -1144,12 +1445,12 @@ class InteractionHandler:
 
     _open_wavelength_marker_dialog = open_wavelength_marker_dialog
 
-    def _advance_plot_start(self, extra_amount: Optional[float] = None):
+    def _advance_plot_start(self, extra_amount: float | None = None):
         """Advance the plot start by the current plot range value."""
         if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'control_panel'):
             self.islat.GUI.control_panel.advance_plot_start(extra_amount=extra_amount)
 
-    def _retreat_plot_start(self, extra_amount: Optional[float] = None):
+    def _retreat_plot_start(self, extra_amount: float | None = None):
         """Retreat the plot start by the current plot range value."""
         if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'control_panel'):
             self.islat.GUI.control_panel.retreat_plot_start(extra_amount=extra_amount)
@@ -1247,6 +1548,45 @@ class InteractionHandler:
             if hasattr(self.islat.GUI.top_bar, 'load_parameters'):
                 self.islat.GUI.top_bar.load_parameters()
     
+    def _parameter_set_menu(self):
+        return getattr(self._gui_part("top_bar"), "parameter_set_menu", None)
+
+    def _previous_parameter_set(self):
+        """Show the previous parameter set (Ctrl/Cmd+[)."""
+        menu = self._parameter_set_menu()
+        if menu is not None:
+            menu.cycle(-1)
+
+    def _next_parameter_set(self):
+        """Show the next parameter set (Ctrl/Cmd+])."""
+        menu = self._parameter_set_menu()
+        if menu is not None:
+            menu.cycle(1)
+
+    def _new_parameter_set(self):
+        """Make a parameter set from the current parameters (command palette)."""
+        menu = self._parameter_set_menu()
+        if menu is not None:
+            menu.new_set()
+
+    def _parameter_set_actions(self) -> list:
+        """One command-palette entry per parameter set that is not shown."""
+        menu = self._parameter_set_menu()
+        if menu is None:
+            return []
+        store = menu.store
+        return [Action(f"switch_parameter_set:{name}", (lambda n=name: menu.switch(n)),
+                       title=f"Switch to set: {name}",
+                       description=f"Show the parameter set {name}"
+                                   + (" (unsaved changes)." if store.is_modified(name=name) else "."))
+                for name in store.names if name != store.active]
+
+    def _revert_parameters(self):
+        """Discard unsaved parameter changes (command palette), as the Manage Molecules menu does."""
+        top_bar = self._gui_part("top_bar")
+        if top_bar is not None:
+            top_bar.revert_parameters()
+
     def _load_parameters_from_file(self):
         """Load parameters from a user-selected file in the SAVES folder"""
         if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'top_bar'):
@@ -1327,7 +1667,7 @@ class InteractionHandler:
         if self.span_selector:
             self.span_selector.set_active(False)
     
-    def get_current_selection(self) -> Optional[Tuple[float, float]]:
+    def get_current_selection(self) -> tuple[float, float] | None:
         """Get the current wavelength selection"""
         return self.selected_range
     
@@ -1351,7 +1691,7 @@ class InteractionHandler:
         if hasattr(self.plot_manager, 'clear_selection'):
             self.plot_manager.clear_selection()
     
-    def get_interaction_info(self) -> Dict[str, Any]:
+    def get_interaction_info(self) -> dict[str, Any]:
         """Get information about current interaction state"""
         return {
             'selected_range': self.selected_range,

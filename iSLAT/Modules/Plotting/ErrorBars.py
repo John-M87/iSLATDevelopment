@@ -18,7 +18,7 @@ those columns come out slightly lighter.
 """
 from __future__ import annotations
 
-from typing import Any, List, Optional
+from typing import Any
 
 import numpy as np
 from matplotlib.collections import LineCollection
@@ -43,7 +43,7 @@ class ErrorBarCollection(LineCollection):
     def __init__(self, x: Any, low: Any, high: Any, **kwargs: Any) -> None:
         kwargs.setdefault("snap", True)
         super().__init__([], **kwargs)
-        self._bar_path: Optional[Path] = None
+        self._bar_path: Path | None = None
         self.set_bars(x, low, high)
 
     def set_bars(self, x: Any, low: Any, high: Any) -> None:
@@ -73,7 +73,7 @@ class ErrorBarCollection(LineCollection):
         self._paths = [path]
         self.stale = True
 
-    def get_segments(self) -> List[np.ndarray]:
+    def get_segments(self) -> list[np.ndarray]:
         """One ``(2, 2)`` array ``[[x, low], [x, high]]`` per bar."""
         if self._bar_path is None or self._paths != [self._bar_path]:
             # Set by set_segments / set_paths since: the usual one path per segment.
@@ -110,11 +110,11 @@ def fast_errorbar(
     fmt: str = "-",
     color: Any = None,
     ecolor: Any = None,
-    linewidth: Optional[float] = 1.0,
-    markersize: Optional[float] = None,
+    linewidth: float | None = 1.0,
+    markersize: float | None = None,
     elinewidth: float = 0.5,
     zorder: float = 2,
-    label: Optional[str] = None,
+    label: str | None = None,
 ) -> ErrorbarContainer:
     """Draw *y* with symmetric vertical error bars *yerr*, like ``ax.errorbar``.
 

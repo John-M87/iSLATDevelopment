@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Saving one panel of a composite view (right-click > Save <panel>...).
 
 Views made of several panels say which panel a right-click is on
@@ -13,6 +12,7 @@ panel next to *Save Figure...*:
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
@@ -28,7 +28,6 @@ from iSLAT.Modules.Plotting.FigureExport import isolated_axes
 from iSLAT.Modules.Plotting.FullSpectrumView import DEFAULT_PANEL_EXPORT_HEIGHT, set_export_settings
 from iSLAT.Modules.Plotting.PlotView import FigurePanel
 from iSLAT.Modules.Plotting.ResidualSpectrumPlot import ResidualSpectrumPlot
-
 from tests.plotting.test_line_inspection_population_diagram import _build_three_panel_view, _make_molecule
 from tests.plotting.test_optical_depth_view import _make_view as _make_optical_depth_view
 from tests.plotting.test_panel_ranges import _render

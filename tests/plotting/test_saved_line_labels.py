@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*-
 """Saved-line labels: chosen CSV column, prefix / suffix, everywhere saved lines are drawn."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
@@ -164,8 +164,7 @@ class TestRefresh:
 class TestApplyAndStartup:
     def test_apply_sets_saves_and_refreshes(self, monkeypatch):
         import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
-        from iSLAT.Modules.GUI.Widgets.SavedLineLabelDialog import (
-            DEFAULT_CHOICE, apply_saved_line_label_settings)
+        from iSLAT.Modules.GUI.Widgets.SavedLineLabelDialog import DEFAULT_CHOICE, apply_saved_line_label_settings
         saved = []
         monkeypatch.setattr(ifh, "save_user_settings", lambda us: saved.append(dict(us)))
         plot = MagicMock()

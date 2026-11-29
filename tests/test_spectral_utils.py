@@ -1,15 +1,13 @@
-# -*- coding: utf-8 -*-
 """
 Unit tests for iSLAT.Modules.DataProcessing.spectral_utils.
 
 Tests the flux-conserving spectral resampling functions: make_bins and spectres.
 """
 
-import pytest
 import numpy as np
+import pytest
 
 from iSLAT.Modules.DataProcessing.spectral_utils import make_bins, spectres
-
 
 # ============================================================================
 # make_bins

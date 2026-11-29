@@ -5,26 +5,21 @@ Provides common infrastructure for figure/axes management, theming, molecule ren
 All plot classes inherit from this so they can work both inside the GUI and as standalone matplotlib figures in scripts or Jupyter notebooks.
 """
 from abc import ABC, abstractmethod
-from typing import Optional, Dict, Any, Tuple, List, Union, TYPE_CHECKING
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Optional
 
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure as MplFigure
-from matplotlib.lines import Line2D
 
-import iSLAT.Constants as c
-
-from iSLAT.Modules.Plotting.LegendStrategy import (
-    LegendStrategy,
-    MoleculeColorLegend,
-    StandardLegend,
-)
 from iSLAT.Modules.Plotting.ArtistTags import remove_tagged
 from iSLAT.Modules.Plotting.FigureExport import save_figure_file
+from iSLAT.Modules.Plotting.LegendStrategy import (
+    LegendStrategy,
+    StandardLegend,
+)
 from iSLAT.Modules.Plotting.ModelOverlays import (
     molecule_color,
     molecule_display_name,
@@ -41,7 +36,6 @@ except ImportError:
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
 def _detect_system_theme() -> str:
     """Return ``'DarkTheme'`` or ``'LightTheme'`` based on the OS appearance.
@@ -80,7 +74,7 @@ def _detect_system_theme() -> str:
 # ---------------------------------------------------------------------------
 # Default theme (used when no GUI theme is supplied)
 # ---------------------------------------------------------------------------
-DEFAULT_THEME: Dict[str, Any] = {
+DEFAULT_THEME: dict[str, Any] = {
     "foreground": "black",
     "background": "white",
     "graph_fill_color": "white",
@@ -120,21 +114,21 @@ class BasePlot(ABC):
     """
     def __init__(
         self,
-        figsize: Optional[Tuple[float, float]] = None,
-        theme: Optional[Dict[str, Any]] = None,
-        fig: Optional[MplFigure] = None,
-        legend_strategy: Optional[LegendStrategy] = None,
+        figsize: tuple[float, float] | None = None,
+        theme: dict[str, Any] | None = None,
+        fig: MplFigure | None = None,
+        legend_strategy: LegendStrategy | None = None,
         **kwargs,
     ):
         self._figsize = figsize
-        self.theme: Dict[str, Any] = theme if theme is not None else DEFAULT_THEME.copy()
-        self.fig: Optional[MplFigure] = fig
+        self.theme: dict[str, Any] = theme if theme is not None else DEFAULT_THEME.copy()
+        self.fig: MplFigure | None = fig
         self._owns_figure = fig is None  # True when we create the figure ourselves
         self.legend_strategy: LegendStrategy = (
             legend_strategy if legend_strategy is not None else StandardLegend()
         )
         # Mutable list of active line artist entries: [vline, text, scatter, info_dict]
-        self._active_lines: List[Any] = []
+        self._active_lines: list[Any] = []
 
     # ------------------------------------------------------------------
     # Theme helpers
@@ -143,7 +137,7 @@ class BasePlot(ABC):
         """Return a value from the theme dict, or *default*."""
         return self.theme.get(key, default)
 
-    def apply_theme_to_figure(self, fig: Optional[MplFigure] = None) -> None:
+    def apply_theme_to_figure(self, fig: MplFigure | None = None) -> None:
         """Apply theme background / foreground colors to a figure and all its axes.
 
         This sets the figure face color, axes face color, tick colors, label colors, title colors, and spine colors from the theme dictionary.
@@ -158,7 +152,7 @@ class BasePlot(ABC):
         apply_figure_theme(target, self.theme, self.legend_strategy)
 
     @staticmethod
-    def load_theme(name: str = "auto") -> Dict[str, Any]:
+    def load_theme(name: str = "auto") -> dict[str, Any]:
         """Load a theme dictionary from the bundled JSON theme files.
 
         Parameters
@@ -182,7 +176,7 @@ class BasePlot(ABC):
             from iSLAT.Modules.FileHandling import theme_file_path
             theme_json = Path(str(theme_file_path)) / f"{name}.json"
             if theme_json.exists():
-                with open(theme_json, "r") as fh:
+                with open(theme_json) as fh:
                     return json.load(fh)
         except Exception:
             pass
@@ -238,12 +232,12 @@ class BasePlot(ABC):
     @staticmethod
     def build_molecule_legend(
         ax: Axes,
-        mol_labels: List[str],
-        mol_colors: List[str],
+        mol_labels: list[str],
+        mol_colors: list[str],
         *,
-        ncols: Optional[int] = None,
+        ncols: int | None = None,
         fontsize: int = 10,
-        bbox_to_anchor: Tuple[float, float] = (0.5, 0.99),
+        bbox_to_anchor: tuple[float, float] = (0.5, 0.99),
         use_figure_transform: bool = True,
     ) -> None:
         """Create (or replace) a text-only, per-molecule-colored legend.
@@ -311,9 +305,9 @@ class BasePlot(ABC):
     @staticmethod
     def _extend_sampling_grids(
         molecule: "Molecule",
-        interp_wave: Optional[np.ndarray],
-        wave_data: Optional[np.ndarray],
-    ) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+        interp_wave: np.ndarray | None,
+        wave_data: np.ndarray | None,
+    ) -> tuple[np.ndarray | None, np.ndarray | None]:
         """Pad the matched-sampling grids so they span the molecule's wavelength range.
 
         *interp_wave* is the (rest-frame) grid the model is resampled onto and
@@ -345,11 +339,11 @@ class BasePlot(ABC):
     @staticmethod
     def get_molecule_spectrum_data(
         molecule: "Molecule",
-        wave_data: Optional[np.ndarray] = None,
+        wave_data: np.ndarray | None = None,
         interpolate_to_input: bool = False,
-        target_wavelengths: Optional[np.ndarray] = None,
+        target_wavelengths: np.ndarray | None = None,
         extend_to_range: bool = False,
-    ) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+    ) -> tuple[np.ndarray | None, np.ndarray | None]:
         """
         Retrieve ``(wavelength, flux)`` from a *Molecule* object.
 
@@ -398,12 +392,12 @@ class BasePlot(ABC):
     @staticmethod
     def get_molecule_tau_data(
         molecule: "Molecule",
-        wave_data: Optional[np.ndarray] = None,
+        wave_data: np.ndarray | None = None,
         interpolate_to_input: bool = False,
-        target_wavelengths: Optional[np.ndarray] = None,
+        target_wavelengths: np.ndarray | None = None,
         extend_to_range: bool = False,
         normalization: str = "area",
-    ) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+    ) -> tuple[np.ndarray | None, np.ndarray | None]:
         """Retrieve ``(wavelength, tau)`` from a *Molecule* object.
 
         Mirrors :meth:`get_molecule_spectrum_data` but returns the convolved optical-depth profile instead of flux.
@@ -449,7 +443,7 @@ class BasePlot(ABC):
         molecule: "Molecule",
         *,
         full_range: bool = False,
-    ) -> Optional[pd.DataFrame]:
+    ) -> pd.DataFrame | None:
         """Return the Intensity table (DataFrame) from *molecule*.
 
         Triggers calculation if needed.
@@ -514,7 +508,7 @@ class BasePlot(ABC):
             Has no effect - all figures are now created without pyplot registration.
         """
         if self.fig is None:
-            kw: Dict[str, Any] = {"layout": "constrained"}
+            kw: dict[str, Any] = {"layout": "constrained"}
             if self._figsize is not None:
                 kw["figsize"] = self._figsize
             self.fig = MplFigure(**kw)
@@ -528,8 +522,8 @@ class BasePlot(ABC):
         self,
         ax: Axes,
         molecules: "MoleculeDict",
-        wave_data: Optional[np.ndarray] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        wave_data: np.ndarray | None = None,
+        wave_data_obs: np.ndarray | None = None,
         linewidth: float = 1,
         alpha: float = 0.8,
         update_legend: bool = True,
@@ -603,11 +597,11 @@ class BasePlot(ABC):
     def _plot_line_annotations(
         ax: Axes,
         line_data: pd.DataFrame,
-        xr: Tuple[float, float],
+        xr: tuple[float, float],
         ymin: float,
         ymax: float,
         offset_label: float = 0.0, #0.003,
-        tag: Optional[str] = None,
+        tag: str | None = None,
         show_labels: bool = True,
     ) -> None:
         """
@@ -658,8 +652,8 @@ class BasePlot(ABC):
     def _plot_atomic_lines(
         ax: Axes,
         atomic_df: pd.DataFrame,
-        xr: Optional[Tuple[float, float]] = None,
-        tag: Optional[str] = None,
+        xr: tuple[float, float] | None = None,
+        tag: str | None = None,
     ) -> None:
         """Draw atomic line markers on *ax*.
 
@@ -770,7 +764,7 @@ class BasePlot(ABC):
     # Active-lines API
     # ------------------------------------------------------------------
     @property
-    def active_lines(self) -> List[Any]:
+    def active_lines(self) -> list[Any]:
         """List of active line artist entries managed by this panel.
 
         Each entry is ``[vline_artist, text_artist, scatter_artist, info_dict]``.
@@ -780,8 +774,8 @@ class BasePlot(ABC):
 
     def render_active_lines(
         self,
-        line_data: List[Any],
-        active_lines: List[Any],
+        line_data: list[Any],
+        active_lines: list[Any],
         **kwargs,
     ) -> Any:
         """Render active line markers or scatter points onto this panel.
@@ -811,17 +805,18 @@ class BasePlot(ABC):
         """
         return None
 
-    def clear_active_lines(self, active_lines: List[Any]) -> None:
-        """Remove all active-line artists and clear *active_lines*.
+    def clear_active_lines(self, active_lines: list[Any]) -> None:
+        """Remove the artists of *active_lines* (``[vline, text, scatter, info]`` entries) and clear it.
 
-        The default implementation simply clears the list without removing matplotlib artists.
-        Subclasses override this to also call ``artist.remove()`` on each stored artist before clearing.
-
-        Parameters
-        ----------
-        active_lines : list
-            The mutable active-lines list to clear (same object that was passed to :meth:`render_active_lines`).
+        Entries may share one scatter artist; each artist is removed once.
         """
+        artists = {id(a): a for entry in active_lines for a in entry[:3] if a is not None}
+        for artist in artists.values():
+            if getattr(artist, "axes", None) is not None:
+                try:
+                    artist.remove()
+                except (ValueError, AttributeError):
+                    pass
         active_lines.clear()
 
     # ------------------------------------------------------------------
@@ -915,8 +910,8 @@ class BasePlot(ABC):
 
     def save(
         self,
-        path: Union[str, Path],
-        dpi: Optional[int] = None,
+        path: str | Path,
+        dpi: int | None = None,
         bbox_inches: str = "tight",
         **kwargs,
     ) -> Path:
@@ -947,14 +942,14 @@ class BasePlot(ABC):
                     pass
         self.fig = None
 
-    def get_figure(self) -> Optional[MplFigure]:
+    def get_figure(self) -> MplFigure | None:
         """Return the underlying matplotlib *Figure*."""
         return self.fig
 
     # ------------------------------------------------------------------
     # Notebook / IPython rich-display integration
     # ------------------------------------------------------------------
-    def _repr_png_(self) -> Optional[bytes]:
+    def _repr_png_(self) -> bytes | None:
         """Return a PNG rendering of the figure for IPython/Jupyter.
 
         When an iSLAT plot object is the last expression in a notebook
@@ -974,7 +969,7 @@ class BasePlot(ABC):
         except Exception:
             return None
 
-    def _repr_html_(self) -> Optional[str]:
+    def _repr_html_(self) -> str | None:
         """Return an HTML ``<img>`` tag embedding the figure as base-64.
 
         Provides a second rich-display path for IPython/Jupyter frontends that prefer HTML over raw PNG.
@@ -989,7 +984,7 @@ class BasePlot(ABC):
         except Exception:
             return None
 
-    def _repr_mimebundle_(self, **kwargs) -> Optional[dict]:
+    def _repr_mimebundle_(self, **kwargs) -> dict | None:
         """IPython rich-display mimebundle for notebook rendering."""
         png = self._repr_png_()
         if png is None:

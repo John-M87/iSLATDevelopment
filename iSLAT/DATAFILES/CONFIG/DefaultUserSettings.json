@@ -18,6 +18,7 @@
     "zorder_model": 1,
     "zorder_summed": 3,
     "start_on_top": true,
+    "retina_plots": true,
     "clear_old_fits": true,
     "intensity_opacity_overlap_setting": true,
     "default_spectra_file_to_load": null,

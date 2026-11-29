@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Instrumental LSF profile plugin system for iSLAT.
 
@@ -14,11 +13,11 @@ Quick usage::
 """
 
 from .profiles import (
-    InstrumentalProfile,
-    ConstantProfile,
-    MiriMrsProfile,
-    PROFILE_REGISTRY,
     PROFILE_DISPLAY_NAMES,
+    PROFILE_REGISTRY,
+    ConstantProfile,
+    InstrumentalProfile,
+    MiriMrsProfile,
 )
 
 __all__ = [

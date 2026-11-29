@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """iSLAT starts with the spectrum file dialog while the rest of iSLAT is imported in the background.
 
 * iSLAT.startup (and what it uses before the dialog: the FileHandling paths
@@ -45,8 +44,8 @@ def test_startup_and_the_dialog_need_no_heavy_modules():
 @pytest.fixture
 def launch(monkeypatch):
     """startup.main with the imports, dialog, settings and iSLAT replaced by recorders."""
-    import iSLAT.startup as startup
     import iSLAT.iSLATClass as islat_module
+    import iSLAT.startup as startup
     events = []
     state = {"default": None, "picked": "C:/data/spectrum.csv", "apps": []}
 
@@ -242,8 +241,9 @@ def test_gui_file_selector_uses_the_light_dialog(monkeypatch):
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows DPI awareness")
 def test_dpi_awareness_is_set_once(monkeypatch):
     import ctypes
-    import iSLAT.startup as startup
     from types import SimpleNamespace
+
+    import iSLAT.startup as startup
     calls = []
     fake = SimpleNamespace(shcore=SimpleNamespace(SetProcessDpiAwareness=lambda value: calls.append(value)),
                            user32=SimpleNamespace(SetProcessDPIAware=lambda: calls.append("system")))
@@ -256,5 +256,6 @@ def test_dpi_awareness_is_set_once(monkeypatch):
 
 def test_display_config_uses_the_startup_dpi_awareness():
     import inspect
+
     from iSLAT.Modules.GUI import DisplayConfig
     assert "enable_windows_dpi_awareness()" in inspect.getsource(DisplayConfig._detect_windows_scale_factor)

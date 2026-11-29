@@ -17,14 +17,10 @@ Third-party readers can be registered at runtime via
 from __future__ import annotations
 
 import csv
-import os
-import warnings
 from collections import namedtuple
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple, Union, runtime_checkable
-
-import numpy as np
+from typing import Any, Protocol, runtime_checkable
 
 from iSLAT import Constants as c
 
@@ -56,10 +52,10 @@ class ReadResult:
         Values are plain Python lists aligned with *lines_data*.
     """
 
-    lines_data: List[Dict[str, Any]]
-    partition: Optional[Any] = None  # namedtuple(t, q)
-    metadata: Dict[str, Any] = field(default_factory=dict)
-    extra_columns: Dict[str, list] = field(default_factory=dict)
+    lines_data: list[dict[str, Any]]
+    partition: Any | None = None  # namedtuple(t, q)
+    metadata: dict[str, Any] = field(default_factory=dict)
+    extra_columns: dict[str, list] = field(default_factory=dict)
 
 # ---------------------------------------------------------------------------
 # LineListReader Protocol
@@ -75,7 +71,7 @@ CORE_FIELD_NAMES = (
 class LineListReader(Protocol):
     """Protocol that every line-list reader must satisfy."""
 
-    def read(self, filepath: Union[str, Path]) -> ReadResult:
+    def read(self, filepath: str | Path) -> ReadResult:
         """Read a line-list file and return a :class:`ReadResult`."""
         ...
 
@@ -89,7 +85,7 @@ _SAVED_LINES_MARKER_COLUMNS = frozenset({
     "FWHM_fit", "Centr_fit", "Red-chisq",
 })
 
-def detect_format(filepath: Union[str, Path]) -> str:
+def detect_format(filepath: str | Path) -> str:
     """Inspect *filepath* and return a format tag.
 
     Returns
@@ -111,7 +107,7 @@ def detect_format(filepath: Union[str, Path]) -> str:
     if suffix == ".csv":
         # Peek at the header line to distinguish plain CSV vs saved-lines CSV
         try:
-            with open(filepath, "r", newline="") as fh:
+            with open(filepath, newline="") as fh:
                 header = fh.readline().strip()
         except OSError:
             return "csv"  # best guess
@@ -124,7 +120,7 @@ def detect_format(filepath: Union[str, Path]) -> str:
 
     # Fallback: try to sniff content
     try:
-        with open(filepath, "r") as fh:
+        with open(filepath) as fh:
             first = fh.readline().strip()
         # .par files start with a comment "# HITRAN ..." or a bare integer
         if first.startswith("#") or first.isdigit():
@@ -145,7 +141,7 @@ class HitranParReader:
     :class:`ReadResult`.
     """
 
-    def read(self, filepath: Union[str, Path]) -> ReadResult:
+    def read(self, filepath: str | Path) -> ReadResult:
         """Read a ``.par`` file.
 
         Parameters
@@ -172,7 +168,14 @@ class HitranParReader:
                     molar_mass = value
                     break
 
-        metadata: Dict[str, Any] = {"source_format": "hitran"}
+        from .molecular_data_reader import read_par_header
+        header = read_par_header(filepath)
+        metadata: dict[str, Any] = {
+            "source_format": "hitran",
+            "hitran_id": header["hitran_id"],
+            "hitran_iso": header["hitran_iso"],
+            "header_names": header["names"],
+        }
         if molar_mass is not None:
             metadata["molar_mass"] = molar_mass
 
@@ -188,7 +191,7 @@ class HitranParReader:
 # ---------------------------------------------------------------------------
 
 # Mapping from CSV column names → core field names
-_CSV_COLUMN_MAP: Dict[str, str] = {
+_CSV_COLUMN_MAP: dict[str, str] = {
     "species":  "_species",   # not a core field — stored in metadata
     "lev_up":   "lev_up",
     "lev_low":  "lev_low",
@@ -217,11 +220,11 @@ class CsvLineListReader:
     Missing ``nr`` is set to the row index.
     """
 
-    def read(self, filepath: Union[str, Path]) -> ReadResult:
+    def read(self, filepath: str | Path) -> ReadResult:
         filepath = Path(filepath)
 
         # Read with csv module for robustness (no pandas dependency)
-        with open(filepath, "r", newline="") as fh:
+        with open(filepath, newline="") as fh:
             reader = csv.DictReader(fh)
             if reader.fieldnames is None:
                 return ReadResult([], None, {"source_format": "csv"}, {})
@@ -233,9 +236,9 @@ class CsvLineListReader:
         header_fields = list(reader.fieldnames)  # type: ignore[arg-type]
 
         # Determine which header columns map to core fields and which are extras
-        core_map: Dict[str, str] = {}       # csv_col → core_field
-        extra_cols: List[str] = []
-        species_col: Optional[str] = None
+        core_map: dict[str, str] = {}       # csv_col → core_field
+        extra_cols: list[str] = []
+        species_col: str | None = None
 
         for col in header_fields:
             mapped = _CSV_COLUMN_MAP.get(col)
@@ -246,12 +249,12 @@ class CsvLineListReader:
             else:
                 extra_cols.append(col)
 
-        lines_data: List[Dict[str, Any]] = []
-        extra_columns: Dict[str, list] = {col: [] for col in extra_cols}
+        lines_data: list[dict[str, Any]] = []
+        extra_columns: dict[str, list] = {col: [] for col in extra_cols}
         species_set: set = set()
 
         for i, row in enumerate(raw_rows):
-            line_dict: Dict[str, Any] = {}
+            line_dict: dict[str, Any] = {}
 
             # Map core fields
             for csv_col, core_name in core_map.items():
@@ -299,7 +302,7 @@ class CsvLineListReader:
                 if sp:
                     species_set.add(sp)
 
-        metadata: Dict[str, Any] = {"source_format": "csv"}
+        metadata: dict[str, Any] = {"source_format": "csv"}
         if species_set:
             metadata["species"] = sorted(species_set)
 
@@ -315,7 +318,7 @@ class CsvLineListReader:
 # ---------------------------------------------------------------------------
 
 # Mapping for saved-line CSV columns that correspond to core fields
-_SAVED_COLUMN_MAP: Dict[str, str] = {
+_SAVED_COLUMN_MAP: dict[str, str] = {
     "species":  "_species",
     "lev_up":   "lev_up",
     "lev_low":  "lev_low",
@@ -342,10 +345,10 @@ class SavedLinesReader:
     returned in :attr:`ReadResult.extra_columns`.
     """
 
-    def read(self, filepath: Union[str, Path]) -> ReadResult:
+    def read(self, filepath: str | Path) -> ReadResult:
         filepath = Path(filepath)
 
-        with open(filepath, "r", newline="") as fh:
+        with open(filepath, newline="") as fh:
             reader = csv.DictReader(fh)
             if reader.fieldnames is None:
                 return ReadResult([], None, {"source_format": "saved"}, {})
@@ -356,9 +359,9 @@ class SavedLinesReader:
 
         header_fields = list(reader.fieldnames)  # type: ignore[arg-type]
 
-        core_map: Dict[str, str] = {}
-        extra_cols: List[str] = []
-        species_col: Optional[str] = None
+        core_map: dict[str, str] = {}
+        extra_cols: list[str] = []
+        species_col: str | None = None
 
         for col in header_fields:
             mapped = _SAVED_COLUMN_MAP.get(col)
@@ -373,12 +376,12 @@ class SavedLinesReader:
             else:
                 extra_cols.append(col)
 
-        lines_data: List[Dict[str, Any]] = []
-        extra_columns: Dict[str, list] = {col: [] for col in extra_cols}
+        lines_data: list[dict[str, Any]] = []
+        extra_columns: dict[str, list] = {col: [] for col in extra_cols}
         species_set: set = set()
 
         for i, row in enumerate(raw_rows):
-            line_dict: Dict[str, Any] = {}
+            line_dict: dict[str, Any] = {}
 
             for csv_col, core_name in core_map.items():
                 raw_val = row.get(csv_col, "")
@@ -420,7 +423,7 @@ class SavedLinesReader:
                 if sp:
                     species_set.add(sp)
 
-        metadata: Dict[str, Any] = {"source_format": "saved"}
+        metadata: dict[str, Any] = {"source_format": "saved"}
         if species_set:
             metadata["species"] = sorted(species_set)
 
@@ -458,7 +461,7 @@ def _safe_int(value: str, default: int = 0) -> int:
 # Default reader registry — importable by MoleculeLineList
 # ---------------------------------------------------------------------------
 
-DEFAULT_READERS: Dict[str, LineListReader] = {
+DEFAULT_READERS: dict[str, LineListReader] = {
     "hitran": HitranParReader(),
     "csv":    CsvLineListReader(),
     "saved":  SavedLinesReader(),

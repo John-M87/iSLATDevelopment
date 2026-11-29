@@ -19,7 +19,10 @@ Usage example::
         )
 """
 from __future__ import annotations
-from typing import Any, Callable, Dict, List, Optional
+
+from collections.abc import Callable
+from typing import Any
+
 
 #  CacheStatsMixin
 class CacheStatsMixin:
@@ -48,13 +51,13 @@ class CacheStatsMixin:
         Call this from the concrete ``__init__`` instead of manually
         writing the dict literal.
         """
-        self._cache_stats: Dict[str, int] = {  # type: ignore[attr-defined]
+        self._cache_stats: dict[str, int] = {  # type: ignore[attr-defined]
             "hits": 0,
             "misses": 0,
             "invalidations": 0,
         }
 
-    def get_cache_stats(self) -> Dict[str, int]:
+    def get_cache_stats(self) -> dict[str, int]:
         """Return a *copy* of the cache performance counters."""
         return dict(self._cache_stats)  # type: ignore[attr-defined]
 
@@ -89,12 +92,12 @@ class WavelengthRangeMixin:
     __slots__ = ()
 
     @property
-    def wavelength_range(self) -> Optional[tuple]:
+    def wavelength_range(self) -> tuple | None:
         """Active wavelength range ``(lam_min, lam_max)`` in microns, or *None*."""
         return self._wavelength_range  # type: ignore[attr-defined]
 
     @wavelength_range.setter
-    def wavelength_range(self, value: Optional[tuple]) -> None:
+    def wavelength_range(self, value: tuple | None) -> None:
         old = self._wavelength_range  # type: ignore[attr-defined]
         if value != old:
             self._wavelength_range = value  # type: ignore[attr-defined]
@@ -102,7 +105,7 @@ class WavelengthRangeMixin:
 
     # Override point -------------------------------------------------
     def _on_wavelength_range_changed(
-        self, old: Optional[tuple], new: Optional[tuple]
+        self, old: tuple | None, new: tuple | None
     ) -> None:
         """React to a wavelength-range change.  Override in subclasses."""
 
@@ -125,7 +128,7 @@ class ObservableMixin:
 
     def _init_callbacks(self) -> None:
         """Initialise the callback list.  Call from concrete ``__init__``."""
-        self._callbacks: List[Callable] = []  # type: ignore[attr-defined]
+        self._callbacks: list[Callable] = []  # type: ignore[attr-defined]
 
     def add_callback(self, callback: Callable) -> None:
         """Register a callback.  Duplicates are silently ignored."""

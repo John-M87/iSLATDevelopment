@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Regression: a model window holding exactly one line.
 
 ``Intensity`` used ``squeeze()`` to drop the single-condition axis, which also
@@ -86,6 +85,7 @@ def test_one_line_window_line_table():
 
 def test_slab_fit_pipeline_with_one_line(tmp_path):
     from unittest.mock import MagicMock
+
     from iSLAT.Modules.DataProcessing.Slabfit import SlabModel
     slab = SlabModel(output_folder=str(tmp_path), source=_line_list([10.0]),
                      input_file=str(tmp_path / 'nonexistent.csv'),

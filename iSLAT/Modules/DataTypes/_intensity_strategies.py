@@ -32,7 +32,7 @@ class IntensityStrategy(Protocol):
 
     def calculate(
         self,
-        intensity_obj: "Intensity",
+        intensity_obj: Intensity,
         center_tau: np.ndarray,
         dv_vals: np.ndarray,
         bb_vals: np.ndarray,
@@ -80,7 +80,7 @@ class RadexStrategy:
 
     def calculate(
         self,
-        intensity_obj: "Intensity",
+        intensity_obj: Intensity,
         center_tau: np.ndarray,
         dv_vals: np.ndarray,
         bb_vals: np.ndarray,
@@ -110,7 +110,7 @@ class CurveOfGrowthStrategy:
 
     def calculate(
         self,
-        intensity_obj: "Intensity",
+        intensity_obj: Intensity,
         center_tau: np.ndarray,
         dv_vals: np.ndarray,
         bb_vals: np.ndarray,
@@ -133,7 +133,7 @@ class CurveOfGrowthNoOverlapStrategy:
 
     def calculate(
         self,
-        intensity_obj: "Intensity",
+        intensity_obj: Intensity,
         center_tau: np.ndarray,
         dv_vals: np.ndarray,
         bb_vals: np.ndarray,

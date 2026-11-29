@@ -11,8 +11,9 @@ with the same :func:`parse_panel_ranges`.
 """
 import re
 import tkinter as tk
+from collections.abc import Callable, Sequence
 from tkinter import ttk
-from typing import Any, Callable, List, Optional, Sequence, Tuple
+from typing import Any
 
 import numpy as np
 
@@ -24,9 +25,9 @@ _DATA_KEYWORDS = rf"(?:{DATA_START_KEYWORD}|{DATA_END_KEYWORD})"
 
 def parse_panel_ranges(
     text: str,
-    data_start: Optional[float] = None,
-    data_end: Optional[float] = None,
-) -> List[Tuple[float, float]]:
+    data_start: float | None = None,
+    data_end: float | None = None,
+) -> list[tuple[float, float]]:
     """Parse one ``start end`` wavelength pair per line (blank and ``#`` lines are skipped).
 
     The two numbers may be separated by spaces, a comma, ``-``, an en dash
@@ -35,7 +36,7 @@ def parse_panel_ranges(
     last observed data point).  Raises ``ValueError`` naming the offending line.
     """
     keyword_values = {DATA_START_KEYWORD: data_start, DATA_END_KEYWORD: data_end}
-    ranges: List[Tuple[float, float]] = []
+    ranges: list[tuple[float, float]] = []
     for lineno, raw in enumerate(text.splitlines(), start=1):
         line = raw.split("#", 1)[0].strip()
         if not line:
@@ -91,7 +92,7 @@ PICK_LABEL = "Select on Plot"
 STOP_PICK_LABEL = "Stop Selecting"
 
 
-def raise_dialog(dialog: Optional[tk.Toplevel]) -> bool:
+def raise_dialog(dialog: tk.Toplevel | None) -> bool:
     """Bring *dialog* to the front if it is still open; return whether it was."""
     try:
         if dialog is not None and dialog.winfo_exists():
@@ -141,10 +142,10 @@ class PanelRangesDialog(tk.Toplevel):
         parent: Any,
         *,
         title: str,
-        get_ranges: Callable[[], Sequence[Tuple[float, float]]],
-        set_ranges: Callable[[Optional[List[Tuple[float, float]]]], None],
-        data_bounds: Callable[[], Tuple[Optional[float], Optional[float]]],
-        pick_on_plot: Optional[Callable[[Callable[[float, float], None]], Callable[[], None]]] = None,
+        get_ranges: Callable[[], Sequence[tuple[float, float]]],
+        set_ranges: Callable[[list[tuple[float, float]] | None], None],
+        data_bounds: Callable[[], tuple[float | None, float | None]],
+        pick_on_plot: Callable[[Callable[[float, float], None]], Callable[[], None]] | None = None,
     ) -> None:
         super().__init__(parent)
         self.title(title)
@@ -161,7 +162,7 @@ class PanelRangesDialog(tk.Toplevel):
         self._set_ranges = set_ranges
         self._data_bounds = data_bounds
         self._pick_on_plot = pick_on_plot
-        self._stop_picking: Optional[Callable[[], None]] = None
+        self._stop_picking: Callable[[], None] | None = None
         self._text_before_picking = ""
         self._picked = 0
 
@@ -180,7 +181,7 @@ class PanelRangesDialog(tk.Toplevel):
         buttons.pack(fill="x")
         ttk.Button(buttons, text="Apply", command=self.apply).pack(side="left")
         ttk.Button(buttons, text="Even Split", command=self.even_split).pack(side="left", padx=(4, 0))
-        self.pick_button: Optional[ttk.Button] = None
+        self.pick_button: ttk.Button | None = None
         if pick_on_plot is not None:
             self.pick_button = ttk.Button(buttons, text=PICK_LABEL, command=self.toggle_picking)
             self.pick_button.pack(side="left", padx=(4, 0))

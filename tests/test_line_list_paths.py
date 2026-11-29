@@ -1,7 +1,5 @@
-# -*- coding: utf-8 -*-
 """Line-list paths in molecule lists: keep sub-folders, repair old saves."""
 
-import os
 from pathlib import Path
 from unittest.mock import MagicMock
 

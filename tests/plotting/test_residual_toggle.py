@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the residual-toggle feature.
 
 Validates the end-to-end flow that lets users switch between
@@ -18,22 +17,19 @@ a live Tk GUI or real HITRAN data.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
+from unittest.mock import MagicMock
+
 import numpy as np
-import pandas as pd
-import pytest
-from unittest.mock import MagicMock, PropertyMock, patch
-from types import SimpleNamespace
-from matplotlib.figure import Figure
 from matplotlib.axes import Axes
+from matplotlib.figure import Figure
 
 from iSLAT.Modules.Plotting.FullSpectrumPlot import FullSpectrumPlot
-from iSLAT.Modules.Plotting.ResidualSpectrumPlot import ResidualSpectrumPlot
 from iSLAT.Modules.Plotting.FullSpectrumView import FullSpectrumView
-
+from iSLAT.Modules.Plotting.ResidualSpectrumPlot import ResidualSpectrumPlot
 from tests.plotting import make_wave_flux
-
 
 # ======================================================================
 # Fixtures / helpers

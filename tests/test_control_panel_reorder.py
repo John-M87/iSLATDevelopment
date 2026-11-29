@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for the control panel drag-and-drop reorder logic.
 
 Only the pure helpers are exercised, so no Tk display is needed.

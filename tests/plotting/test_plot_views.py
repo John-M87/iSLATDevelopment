@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for PlotView hierarchy, MainPlotGrid, PopulationDiagramPlot,
 LineInspectionPlot, CompositeStackedPanel, and other previously-untested
 plotting view / composite classes.
@@ -7,31 +6,27 @@ All matplotlib work uses the 'Agg' backend for headless safety.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
+
+from unittest.mock import MagicMock
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import pytest
-from unittest.mock import MagicMock
-from matplotlib.figure import Figure as MplFigure
-from matplotlib.axes import Axes
 
 import iSLAT.Constants as c
 from iSLAT.Modules.Plotting import (
-    BasePlot,
-    FullSpectrumPlot,
-    ResidualSpectrumPlot,
     CompositeStackedPanel,
+    FullSpectrumPlot,
+    GapMode,
     LineInspectionPlot,
     MainPlotGrid,
-    PopulationDiagramPlot,
     PlotView,
-    GapMode,
+    PopulationDiagramPlot,
+    ResidualSpectrumPlot,
 )
-
-from tests.plotting import make_wave_flux, make_atomic_lines, make_line_list
-
+from tests.plotting import make_atomic_lines, make_line_list, make_wave_flux
 
 # ======================================================================
 # Helpers for building test molecules / intensities

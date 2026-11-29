@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Unit tests for iSLAT.Modules.GUI.Widgets.FilteredPopulationDiagramWindow.
 
@@ -9,12 +8,12 @@ matplotlib canvas is constructed.
 
 from types import SimpleNamespace
 
-import pytest
 import numpy as np
+import pytest
 
 from iSLAT.Modules.GUI.Widgets.FilteredPopulationDiagramWindow import (
-    _FrozenPopulationSource,
     _STYLE_FIELDS,
+    _FrozenPopulationSource,
     apply_pdp_style,
     capture_pdp_style,
     find_main_population_plot,
@@ -201,8 +200,8 @@ class TestStyleTransfer:
     def test_fake_matches_real_color_by_signature(self):
         """Guards this stub against drift in PopulationDiagramPlot.color_by."""
         import inspect
-        from iSLAT.Modules.Plotting.PopulationDiagramPlot import (
-            PopulationDiagramPlot)
+
+        from iSLAT.Modules.Plotting.PopulationDiagramPlot import PopulationDiagramPlot
         real = set(inspect.signature(PopulationDiagramPlot.color_by).parameters)
         fake = set(inspect.signature(_FakePDP.color_by).parameters)
         assert real == fake

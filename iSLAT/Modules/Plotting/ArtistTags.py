@@ -13,7 +13,8 @@ molecule tag is the exception: its value is the molecule name, and
 """
 from __future__ import annotations
 
-from typing import Any, Iterator, List, Optional, Sequence, Union
+from collections.abc import Iterator, Sequence
+from typing import Any, Union
 
 #: Observed spectrum: the data line, error bars and caps.
 OBSERVED_TAG = "_islat_observed"
@@ -56,7 +57,7 @@ def iter_tagged(
     copied first, so callers may remove the yielded artists while iterating.
     """
     tags = _as_tags(tag)
-    pools: List[Any] = []
+    pools: list[Any] = []
     if lines:
         pools.extend(ax.lines)
     if collections:
@@ -96,7 +97,7 @@ def remove_tagged(ax: Any, tag: Tags, **where: bool) -> int:
 # ----------------------------------------------------------------------
 # Molecule model lines
 # ----------------------------------------------------------------------
-def iter_molecule_lines(ax: Any, name: Optional[str] = None) -> Iterator[Any]:
+def iter_molecule_lines(ax: Any, name: str | None = None) -> Iterator[Any]:
     """Yield the molecule model lines on *ax*: all of them, or only *name*'s."""
     for line in list(ax.lines):
         mol_name = getattr(line, MOLECULE_TAG, None)
@@ -115,7 +116,7 @@ def set_molecule_visible(ax: Any, name: str, visible: bool) -> bool:
     return found
 
 
-def remove_molecule_lines(ax: Any, name: Optional[str] = None) -> None:
+def remove_molecule_lines(ax: Any, name: str | None = None) -> None:
     """Remove *name*'s model lines from *ax* (every molecule's when *name* is ``None``)."""
     for line in iter_molecule_lines(ax, name):
         line.remove()

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 """
 This class Spectrum creates a spectrum from intensity instances
@@ -19,15 +18,14 @@ This class Spectrum creates a spectrum from intensity instances
 import itertools
 import threading
 from collections import OrderedDict
+from typing import Any
 
 import numpy as np
-from typing import Optional, List, Dict, Any, Union
 
 import iSLAT.Constants as c
 
-from ._pandas_import import get_pandas as _get_pandas
 from ._mixins import CacheStatsMixin, WavelengthRangeMixin
-
+from ._pandas_import import get_pandas as _get_pandas
 
 # ---------------------------------------------------------------------------
 # Convolution helpers (module level, shared by all Spectrum instances)
@@ -177,8 +175,8 @@ class Spectrum(CacheStatsMixin, WavelengthRangeMixin):
     
     def __init__(self, lam_min: float = None, lam_max: float = None, 
                  dlambda: float = None, R: float = None, distance: float = None,
-                 wavelength_range: Optional[tuple] = None,
-                 R_func: Optional[Any] = None,
+                 wavelength_range: tuple | None = None,
+                 R_func: Any | None = None,
                  keplerian_fwhm: float = 0.0):
         """Initialize a spectrum class and prepare it to add intensity components
 
@@ -469,7 +467,7 @@ class Spectrum(CacheStatsMixin, WavelengthRangeMixin):
         _KERNEL_CACHE.resize(max_bytes)
 
     @staticmethod
-    def convolution_cache_info() -> Dict[str, int]:
+    def convolution_cache_info() -> dict[str, int]:
         """Entries and bytes held by the shared kernel cache."""
         return {
             "kernels": len(_KERNEL_CACHE),
@@ -921,7 +919,7 @@ class Spectrum(CacheStatsMixin, WavelengthRangeMixin):
             return self.tau_peak_profile
         return self.tau_profile
 
-    def _convol_tau_per_component(self, normalization: str = "area") -> List[Dict[str, Any]]:
+    def _convol_tau_per_component(self, normalization: str = "area") -> list[dict[str, Any]]:
         """Convolve tau for each component separately.
 
         Parameters
@@ -935,7 +933,7 @@ class Spectrum(CacheStatsMixin, WavelengthRangeMixin):
             Each dict has keys ``'name'``, ``'lamgrid'``, ``'tau_profile'``.
         """
         self._check_tau_normalization(normalization)
-        results: List[Dict[str, Any]] = []
+        results: list[dict[str, Any]] = []
         if len(self._tau_arrays) == 0:
             return results
 
@@ -975,7 +973,7 @@ class Spectrum(CacheStatsMixin, WavelengthRangeMixin):
         return self._lamgrid
 
     @property
-    def components(self) -> List[Dict[str, Any]]:
+    def components(self) -> list[dict[str, Any]]:
         """list of dict: Intensity components added to the spectrum"""
         return self._components
 

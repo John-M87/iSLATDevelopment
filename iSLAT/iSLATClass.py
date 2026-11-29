@@ -1,28 +1,43 @@
 # Import necessary modules
-import numpy as np
 import os
-import time
 import sys
+import time
+from typing import TYPE_CHECKING
 
-# Performance logging - import early for startup timing
-from .Modules.Debug.PerformanceLogger import (
-    perf_log, log_timing, PerformanceSection, 
-    mark_startup_begin, get_performance_summary, reset_performance_data
-)
-
-from .Modules.FileHandling.iSLATFileHandling import load_user_settings, save_user_settings, read_default_molecule_parameters, read_initial_molecule_parameters, read_full_molecule_parameters, read_HITRAN_data, read_from_user_csv, read_default_csv, read_spectral_data
-from .Modules.FileHandling.iSLATFileHandling import load_sample_config, save_sample_config, load_control_panel_fields_config
-from .Modules.FileHandling.iSLATFileHandling import molsave_file_name, save_folder_path, hitran_data_folder_path, hitran_data_folder_name, example_data_folder_path
-from .Modules.FileHandling.line_list_paths import to_portable_line_list_path
+import numpy as np
 
 from . import Constants as c
 from .Modules.DataTypes.Molecule import Molecule
 from .Modules.DataTypes.MoleculeDict import MoleculeDict
-from .Modules.Debug.DebugConfig import debug_config
+from .Modules.DataTypes.ParameterSet import ApplyResult, ParameterSet, ParameterSetStore
 
-from iSLAT import __version__ as iSLAT_version
+# Performance logging - import early for startup timing
+from .Modules.Debug.PerformanceLogger import (
+    PerformanceSection,
+    get_performance_summary,
+    log_timing,
+    mark_startup_begin,
+    reset_performance_data,
+)
+from .Modules.FileHandling.iSLATFileHandling import (
+    example_data_folder_path,
+    hitran_data_folder_path,
+    load_control_panel_fields_config,
+    load_sample_config,
+    load_user_settings,
+    molsave_file_name,
+    read_default_csv,
+    read_default_molecule_parameters,
+    read_from_user_csv,
+    read_full_molecule_parameters,
+    read_initial_molecule_parameters,
+    read_spectral_data,
+    save_folder_path,
+    save_sample_config,
+    save_user_settings,
+)
+from .Modules.FileHandling.line_list_paths import to_portable_line_list_path
 
-from typing import Optional, Union, Literal, TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from os import PathLike
 
@@ -67,16 +82,19 @@ class iSLAT:
         # === DATA CONTAINERS ===
         self.hitran_data = {}
         #self._hitran_file_cache = {}  # Cache for HITRAN file data to avoid re-reading
-        self._input_line_list: Optional[Union[str, PathLike]] = self._load_default_line_list()
+        self._input_line_list: str | PathLike | None = self._load_default_line_list()
         self._line_list_change_callbacks: list = []
         self.output_line_measurements = None
         
+        # Parameter sets opened or saved this session (see open_parameter_set)
+        self.parameter_sets = ParameterSetStore()
+
         # === SAMPLE SPECTRA ===
         self.sample_spectra: list[str] = []       # file paths of all spectra in the sample
         self.sample_spectra_index: int = 0        # index into sample_spectra for currently displayed spectrum
         self.sample_spectra_params: dict[str, str] = {}  # spectrum path -> parameter file path (optional override)
         self.sample_spectra_overrides: dict[str, dict[str, float]] = {}  # spectrum path -> {global field key -> value}
-        self._global_fields_config: Optional[dict] = None  # cached global_fields from ControlPanelFields.json
+        self._global_fields_config: dict | None = None  # cached global_fields from ControlPanelFields.json
         self._suppress_sample_save: bool = False  # guard against saving while restoring
         
         # === PERFORMANCE FLAGS ===
@@ -84,7 +102,7 @@ class iSLAT:
         
         log_timing("iSLAT.__init__", time.perf_counter() - init_start)
 
-    def _load_default_line_list(self) -> Optional[str]:
+    def _load_default_line_list(self) -> str | None:
         """
         Load the default line list from user settings if configured.
         
@@ -106,12 +124,12 @@ class iSLAT:
     # --- input_line_list property -----------------------------------------
 
     @property
-    def input_line_list(self) -> Optional[str]:
+    def input_line_list(self) -> str | None:
         """Path to the currently loaded input line list file."""
         return self._input_line_list
 
     @input_line_list.setter
-    def input_line_list(self, value: Optional[str]) -> None:
+    def input_line_list(self, value: str | None) -> None:
         old = self._input_line_list
         self._input_line_list = value
         if old != value:
@@ -145,6 +163,74 @@ class iSLAT:
             first_mol_name = next(iter(self.molecules_dict))
             self.molecules_dict.active_molecule = self.molecules_dict[first_mol_name]
             print(f"Default molecule '{active_molecule_name}' not found, using '{first_mol_name}'")
+
+    def apply_parameter_set(self, parameter_set: ParameterSet) -> ApplyResult:
+        """Make the loaded molecules match *parameter_set* in place (see ParameterSet.apply_to)."""
+        if not hasattr(self, "molecules_dict"):
+            self.molecules_dict = MoleculeDict()
+        method = self.user_settings.get("intensity_calculation_method", "curve_growth")
+        if self.molecules_dict.global_intensity_calculation_method != method:
+            self.molecules_dict.global_intensity_calculation_method = method
+
+        result = parameter_set.apply_to(self.molecules_dict, self.initial_molecule_parameters)
+        if self.molecules_dict.active_molecule is None:
+            self._set_initial_active_molecule()
+        self._molecules_loaded = True
+
+        for name, error in result.failed.items():
+            print(f"Error loading molecule '{name}': {error}")
+        print(f"Applied parameters {parameter_set.name or ''}: {result.summary()}")
+        return result
+
+    def open_parameter_set(self, parameter_set: ParameterSet, path: str | None = None) -> str:
+        """Show *parameter_set* (read from *path*) as the active set; returns its name.
+
+        The active set's current parameters stay in memory, so switching never
+        loses edits; a set already opened from *path* is switched back to.
+        """
+        if not hasattr(self, "molecules_dict"):
+            self.molecules_dict = MoleculeDict()
+        return self.parameter_sets.open(parameter_set, self.molecules_dict, self.apply_parameter_set, path=path)
+
+    def spectrum_parameter_file(self) -> str:
+        """The save file of the loaded spectrum's parameters (it may not exist yet)."""
+        spectrum_name = getattr(self, 'loaded_spectrum_name', 'unknown')
+        base = os.path.splitext(spectrum_name)[0] if spectrum_name != "unknown" else "default"
+        save_file = os.path.join(save_folder_path, f"{base}-{molsave_file_name}")
+        old_style = os.path.join(save_folder_path, f"{base}.csv-{molsave_file_name}")
+        return old_style if not os.path.exists(save_file) and os.path.exists(old_style) else save_file
+
+    def save_parameters_to(self, path: str) -> str | None:
+        """Write the molecules' parameters to *path*; that file's set becomes the active, saved set."""
+        from .Modules.FileHandling.iSLATFileHandling import write_molecules_to_csv
+        saved_file = write_molecules_to_csv(self.molecules_dict, file_path=os.path.dirname(path) or ".",
+                                            file_name=os.path.basename(path))
+        if saved_file:
+            self.parameter_sets.mark_saved(self.molecules_dict, saved_file)
+        return saved_file
+
+    def revert_parameters(self) -> bool:
+        """Restore the active parameter set to its last saved version; returns whether it did."""
+        return self.parameter_sets.revert(self.molecules_dict, self.apply_parameter_set)
+
+    def switch_parameter_set(self, name: str) -> None:
+        """Show parameter set *name* (the current set's edits stay in memory) and refresh the GUI."""
+        self.parameter_sets.switch(name, self.molecules_dict, self.apply_parameter_set)
+        self._refresh_gui_after_parameter_change()
+
+    def cycle_parameter_set(self, step: int) -> str | None:
+        """Show the next (*step* > 0) or previous parameter set and refresh the GUI."""
+        name = self.parameter_sets.cycle(step, self.molecules_dict, self.apply_parameter_set)
+        if name is not None:
+            self._refresh_gui_after_parameter_change()
+        return name
+
+    def close_parameter_set(self, name: str) -> None:
+        """Forget parameter set *name*; closing the shown set shows a neighbouring one."""
+        was_active = name == self.parameter_sets.active
+        self.parameter_sets.close(name, self.molecules_dict, self.apply_parameter_set)
+        if was_active and self.parameter_sets.active is not None:
+            self._refresh_gui_after_parameter_change()
 
     def init_molecules(self, mole_save_data=None, use_parallel=False):
         """
@@ -217,6 +303,9 @@ class iSLAT:
                     print(f"  - {error}")
 
             self._set_initial_active_molecule()
+            store = getattr(self, "parameter_sets", None)
+            if store is not None:
+                store.ensure_active(self.molecules_dict)  # e.g. the startup molecules: "Untitled"
             
             section.end()
             section.get_breakdown(print_output=True)
@@ -413,23 +502,21 @@ class iSLAT:
         if not hasattr(self, "molecules_dict"):
             self.molecules_dict = MoleculeDict()
 
-        if reset:
-            print("Resetting molecules_dict to empty.")
-            self.molecules_dict.clear()
-
         try:
             # Lazy load default molecule data
             if self.default_molecule_csv_data is None:
                 print("Loading default molecule CSV data...")
                 self.default_molecule_csv_data = read_default_csv()
-                
+
             if not self.default_molecule_csv_data:
                 print("Error: Could not load default molecule CSV data.")
                 return
-            
-            # Use parallel loading setting
-            use_parallel_loading = use_parallel or self.use_parallel_processing
-            self.init_molecules(self.default_molecule_csv_data, use_parallel=use_parallel_loading)
+
+            if reset:
+                self.open_parameter_set(ParameterSet(self.default_molecule_csv_data, name="Defaults"))
+            else:
+                use_parallel_loading = use_parallel or self.use_parallel_processing
+                self.init_molecules(self.default_molecule_csv_data, use_parallel=use_parallel_loading)
             # Update GUI components
             if hasattr(self, 'GUI'):
                 if hasattr(self.GUI, 'plot'):
@@ -438,7 +525,7 @@ class iSLAT:
                     self.GUI.control_panel.refresh_from_molecules_dict()
                 if hasattr(self.GUI, 'data_field'):
                     self.GUI.data_field.insert_text(
-                        f'Successfully loaded parameters from defaults',
+                        'Successfully loaded parameters from defaults',
                         clear_after=True
                     )
             print(f"Successfully loaded {len(self.molecules_dict)} default molecules.")
@@ -521,14 +608,7 @@ class iSLAT:
             self._initialize_molecules_for_spectrum()
             return
         
-        # Build the expected save file path
-        spectrum_name = getattr(self, 'loaded_spectrum_name', 'unknown')
-        spectrum_base_name = os.path.splitext(spectrum_name)[0] if spectrum_name != "unknown" else "default"
-        save_file = os.path.join(save_folder_path, f"{spectrum_base_name}-{molsave_file_name}")
-        
-        # Try alternative naming convention
-        if not os.path.exists(save_file):
-            save_file = os.path.join(save_folder_path, f"{spectrum_base_name}.csv-{molsave_file_name}")
+        save_file = self.spectrum_parameter_file()
         
         if not os.path.exists(save_file):
             print(f"No save file found at: {save_file}")
@@ -545,20 +625,14 @@ class iSLAT:
         
         try:
             print(f"Loading saved parameters from: {save_file}")
-            
-            # Clear existing molecules
-            self.molecules_dict.clear()
-            
-            # Get molecule save data for this spectrum
             mole_save_data = self.get_mole_save_data()
-            
-            # Initialize molecules from loaded data
+            if not mole_save_data:
+                raise ValueError("the save file holds no molecules")
+
             start_time = time.time()
-            self.init_molecules(mole_save_data)
+            self.open_parameter_set(ParameterSet(mole_save_data, name=os.path.basename(save_file)), path=save_file)
             elapsed_time = time.time() - start_time
-            
-            self._molecules_loaded = True
-            
+
             print(f"Successfully loaded {len(mole_save_data)} molecules from: {save_file}")
             print(f"Parameter loading completed in {elapsed_time:.3f}s")
             
@@ -604,9 +678,7 @@ class iSLAT:
                 print(f"[SampleManager] No molecule data in {param_file}")
                 return False
 
-            self.molecules_dict.clear()
-            self.init_molecules(mole_save_data)
-            self._molecules_loaded = True
+            self.open_parameter_set(ParameterSet(mole_save_data, name=os.path.basename(param_file)), path=param_file)
 
             msg = f"Loaded parameters from: {os.path.basename(param_file)}"
             print(f"[SampleManager] {msg}")
@@ -1131,7 +1203,7 @@ class iSLAT:
         """Secondary molecules rendered in the line inspection plot."""
         return self.molecules_dict.comparison_molecules
 
-    def duplicate_molecule(self, mol_name: str) -> Optional[str]:
+    def duplicate_molecule(self, mol_name: str) -> str | None:
         """Duplicate *mol_name* and make the copy the active molecule.
 
         The data work (name generation, loading, parameter transfer) is
@@ -1219,7 +1291,7 @@ class iSLAT:
                 self.GUI.start(display_spectrum_async=True)
                         
             else:
-                raise AttributeError(f"GUI object does not have a callable 'start' method")
+                raise AttributeError("GUI object does not have a callable 'start' method")
                 
         except Exception as e:
             section.end()
@@ -1230,7 +1302,7 @@ class iSLAT:
             self.GUI = None
             raise
 
-    def run(self, spectrum_file: Optional[str] = None, show_banner: bool = True):
+    def run(self, spectrum_file: str | None = None, show_banner: bool = True):
         """
         Run the iSLAT application.
 
@@ -1335,7 +1407,7 @@ class iSLAT:
             return
         self.molecules_dict.active_molecule = molecule
     
-    def subtract_models_from_data(self, visible_only: bool = True) -> Optional[str]:
+    def subtract_models_from_data(self, visible_only: bool = True) -> str | None:
         """
         Subtract active/visible model spectra from the data spectrum.
         
@@ -1355,9 +1427,10 @@ class iSLAT:
         Optional[str]
             Path to the saved subtracted spectrum file, or None if operation failed.
         """
-        import pandas as pd
         from pathlib import Path
-        
+
+        import pandas as pd
+
         # Import spectres via the lazy loader used throughout Molecule.py
         from .Modules.DataTypes.Molecule import _get_spectral_utils
         _, _spectres = _get_spectral_utils()

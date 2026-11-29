@@ -1,8 +1,10 @@
+import os
 import tkinter as tk
 from tkinter import ttk
-import os
-from .ResizableFrame import ResizableFrame
+
+from ..KeyBindings import with_shortcut
 from ..Tooltips import CreateToolTip
+
 
 class trim_label(tk.Label):
     def __init__(self, parent, max_len: int = 25, **kwargs):
@@ -170,25 +172,28 @@ class FileInteractionPane(ttk.Frame):
             # Ctrl/Command click - load spectrum with saved parameters
             self.islat_class.load_spectrum(load_parameters=True, force_dialog=True)
         else:
-            # Normal click - allow multiple file selection for sample loading
-            from iSLAT.Modules.GUI import GUI as GUIModule
-            from iSLAT.Modules.FileHandling.iSLATFileHandling import example_data_folder_path
-            file_paths = GUIModule.file_selector(
-                title='Choose Spectrum Data File(s)',
-                initialdir=example_data_folder_path,
-                allow_multiple=True
-            )
-            if not file_paths:
-                return
-            if isinstance(file_paths, str):
-                file_paths = [file_paths]
-            else:
-                file_paths = list(file_paths)
-            # Load the first file as the primary spectrum
-            self.islat_class.load_spectrum(file_path=file_paths[0], force_dialog=False)
-            # Add remaining files to the sample
-            if len(file_paths) > 1:
-                self.islat_class.add_sample_spectra(file_paths[1:])
+            self.load_spectra()
+
+    def load_spectra(self):
+        """Choose spectrum file(s): the first is loaded, the rest are added to the sample."""
+        from iSLAT.Modules.FileHandling.iSLATFileHandling import example_data_folder_path
+        from iSLAT.Modules.GUI import GUI as GUIModule
+        file_paths = GUIModule.file_selector(
+            title='Choose Spectrum Data File(s)',
+            initialdir=example_data_folder_path,
+            allow_multiple=True
+        )
+        if not file_paths:
+            return
+        if isinstance(file_paths, str):
+            file_paths = [file_paths]
+        else:
+            file_paths = list(file_paths)
+        # Load the first file as the primary spectrum
+        self.islat_class.load_spectrum(file_path=file_paths[0], force_dialog=False)
+        # Add remaining files to the sample
+        if len(file_paths) > 1:
+            self.islat_class.add_sample_spectra(file_paths[1:])
     
     def update_label(self, widget, text = None):
         widget.configure(text=text)
@@ -376,7 +381,8 @@ class FileInteractionPane(ttk.Frame):
             command=self._view_input_line_list,
             state="normal" if path else "disabled",
         )
-        menu.add_command(label="Load Line List\u2026", command=self._load_input_line_list)
+        menu.add_command(label=with_shortcut("Load Line List\u2026", "load_line_list"),
+                         command=self._load_input_line_list)
         menu.add_command(label="Saved Line Labels\u2026", command=self._open_saved_line_labels)
         menu.add_separator()
         menu.add_command(
@@ -398,6 +404,7 @@ class FileInteractionPane(ttk.Frame):
     def _read_input_line_list(self):
         """Return the loaded input line list as a DataFrame (empty if none)."""
         import pandas as pd
+
         from iSLAT.Modules.FileHandling.iSLATFileHandling import read_line_saves
         path = getattr(self.islat_class, 'input_line_list', None)
         if not path:

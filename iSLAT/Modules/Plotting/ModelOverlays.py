@@ -13,8 +13,11 @@ the fit-lines grid):
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Sequence
 from typing import (
-    TYPE_CHECKING, Any, Callable, Iterable, List, NamedTuple, Optional, Sequence, Tuple,
+    TYPE_CHECKING,
+    Any,
+    NamedTuple,
 )
 
 import numpy as np
@@ -25,12 +28,13 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.collections import PolyCollection
     from matplotlib.lines import Line2D
+
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 #: ``getter(molecule, wave_data, interpolate_to_input=..., target_wavelengths=..., extend_to_range=...)``
 #: returning ``(wavelengths, values)`` - e.g. :meth:`BasePlot.get_molecule_spectrum_data`.
-TraceGetter = Callable[..., Tuple[Optional[np.ndarray], Optional[np.ndarray]]]
+TraceGetter = Callable[..., tuple[np.ndarray | None, np.ndarray | None]]
 
 
 class MoleculeTrace(NamedTuple):
@@ -46,21 +50,21 @@ class MoleculeTrace(NamedTuple):
     name: str
 
 
-def molecule_display_name(molecule: "Molecule") -> str:
+def molecule_display_name(molecule: Molecule) -> str:
     """The user-facing label of *molecule*."""
     return getattr(molecule, "displaylabel", getattr(molecule, "name", "unknown"))
 
 
-def molecule_color(molecule: "Molecule") -> str:
+def molecule_color(molecule: Molecule) -> str:
     """The color of *molecule* (``"blue"`` when it has none)."""
     color = getattr(molecule, "color", None)
     return color if color else "blue"
 
 
 def resolve_matched_sampling(
-    molecules: Optional["MoleculeDict"],
-    ref_wave: Optional[np.ndarray],
-) -> Tuple[Any, Optional[np.ndarray]]:
+    molecules: MoleculeDict | None,
+    ref_wave: np.ndarray | None,
+) -> tuple[Any, np.ndarray | None]:
     """Return ``(interpolate_to_input, target_wavelengths)`` for drawing models.
 
     *ref_wave* are the observer-frame data wavelengths.  When matched spectral
@@ -75,13 +79,13 @@ def resolve_matched_sampling(
 
 
 def build_molecule_traces(
-    molecules: Optional["MoleculeDict"],
-    wave_data: Optional[np.ndarray],
+    molecules: MoleculeDict | None,
+    wave_data: np.ndarray | None,
     getter: TraceGetter,
-    wave_data_obs: Optional[np.ndarray] = None,
+    wave_data_obs: np.ndarray | None = None,
     *,
     skip_errors: bool = False,
-) -> Tuple[List[MoleculeTrace], List[str], List[str]]:
+) -> tuple[list[MoleculeTrace], list[str], list[str]]:
     """Compute a :class:`MoleculeTrace` for every visible molecule.
 
     Parameters
@@ -106,7 +110,7 @@ def build_molecule_traces(
         *labels* and *colors* list every visible molecule (for the legend),
         including any whose model came back empty.
     """
-    traces: List[MoleculeTrace] = []
+    traces: list[MoleculeTrace] = []
     if molecules is None:
         return traces, [], []
     visible = molecules.get_visible_molecules(return_objects=True)
@@ -138,9 +142,9 @@ def build_molecule_traces(
 
 
 def summed_model_flux(
-    molecules: Optional["MoleculeDict"],
-    wave_data_obs: Optional[np.ndarray],
-) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+    molecules: MoleculeDict | None,
+    wave_data_obs: np.ndarray | None,
+) -> tuple[np.ndarray | None, np.ndarray | None]:
     """The visible molecules' summed model ``(wave, flux)``, or ``(None, None)``.
 
     *wave_data_obs* must be the observer-frame wavelengths; the returned
@@ -162,16 +166,16 @@ def summed_model_flux(
 # Drawing
 # ----------------------------------------------------------------------
 def plot_molecule_trace(
-    ax: "Axes",
+    ax: Axes,
     trace: Sequence[Any],
-    xr: Tuple[float, float],
+    xr: tuple[float, float],
     *,
     linewidth: float,
     alpha: float,
     zorder: float,
     linestyle: str = "--",
     offset: float = 0.0,
-) -> Optional["Line2D"]:
+) -> Line2D | None:
     """Draw the part of *trace* inside ``xr`` as a model line, shifted up by *offset*.
 
     *trace* is a :class:`MoleculeTrace` or any ``(lam, flux, color, label,
@@ -195,23 +199,23 @@ def plot_molecule_trace(
 
 
 def draw_molecule_traces(
-    ax: "Axes",
+    ax: Axes,
     traces: Iterable[Sequence[Any]],
-    xr: Tuple[float, float],
+    xr: tuple[float, float],
     *,
     alpha: float,
     zorder: float,
     linewidth: float = 1.0,
-    linewidth_for: Optional[Callable[[str], float]] = None,
+    linewidth_for: Callable[[str], float] | None = None,
     linestyle: str = "--",
     offset: float = 0.0,
-) -> List["Line2D"]:
+) -> list[Line2D]:
     """Draw every trace in *traces* with :func:`plot_molecule_trace`.
 
     *linewidth_for(name)* gives a per-molecule line width (e.g. bold
     molecules); otherwise every line uses *linewidth*.  Returns the lines drawn.
     """
-    lines: List["Line2D"] = []
+    lines: list[Line2D] = []
     for trace in traces:
         lw = linewidth_for(trace[4]) if linewidth_for is not None else linewidth
         line = plot_molecule_trace(
@@ -225,17 +229,17 @@ def draw_molecule_traces(
 
 
 def draw_summed_fill(
-    ax: "Axes",
-    wave: Optional[np.ndarray],
-    flux: Optional[np.ndarray],
+    ax: Axes,
+    wave: np.ndarray | None,
+    flux: np.ndarray | None,
     *,
     color: Any = "lightgray",
     zorder: float = 1,
-    xr: Optional[Tuple[float, float]] = None,
+    xr: tuple[float, float] | None = None,
     baseline: float = 0.0,
     label: str = "Sum",
     replace: bool = False,
-) -> Optional["PolyCollection"]:
+) -> PolyCollection | None:
     """Fill the summed model between *baseline* and ``flux + baseline``.
 
     Only the part inside *xr* is drawn when it is given.  Nothing is drawn

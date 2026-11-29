@@ -6,7 +6,8 @@ of the iSLAT spectroscopy tool.
 """
 
 import enum
-from typing import Optional, Dict, Any
+from typing import Any
+
 
 class DebugLevel(enum.IntEnum):
     """Debug levels for controlling output verbosity."""
@@ -27,7 +28,7 @@ class DebugConfig:
     
     def __init__(self):
         self._global_level = DebugLevel.WARNING
-        self._component_levels: Dict[str, DebugLevel] = {}
+        self._component_levels: dict[str, DebugLevel] = {}
         
         # Default component levels
         self._component_levels.update({
@@ -145,7 +146,7 @@ class DebugConfig:
         for component in self._component_levels.keys():
             self.set_component_level(component, DebugLevel.NONE)
     
-    def get_status_summary(self) -> Dict[str, Any]:
+    def get_status_summary(self) -> dict[str, Any]:
         """Get a summary of current debug settings."""
         return {
             'global_level': self._global_level.name,

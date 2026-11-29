@@ -1,17 +1,22 @@
-from typing import (
-    Dict, List, Optional, Sequence, Tuple, Callable, Any, Union,
-    Iterator, ItemsView, ValuesView, overload,
-)
-import numpy as np
-import time
 import os
+import time
+from collections.abc import Callable, ItemsView, Iterator, Sequence, ValuesView
+from typing import (
+    Any,
+    Optional,
+    Union,
+    overload,
+)
+
+import numpy as np
+
+import iSLAT.Constants as default_parms
 
 # Performance logging
-from iSLAT.Modules.Debug.PerformanceLogger import perf_log, log_timing, PerformanceSection
+from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection
 
-from .Molecule import Molecule
-import iSLAT.Constants as default_parms
 from ._mixins import ObservableMixin
+from .Molecule import Molecule
 
 _spectral_utils_cache = None
 
@@ -47,7 +52,7 @@ def _ci_get(data: dict, key: str):
             return dv
     return None
 
-def _safe_float(data: dict, key: Union[str, List[str]], default=None,
+def _safe_float(data: dict, key: str | list[str], default=None,
                 case_insensitive: bool = True):
     """Safely convert a dictionary value to float.
 
@@ -92,7 +97,7 @@ class MoleculeDict(ObservableMixin, dict):
     
     def __init__(self, *args, **kwargs):
         # Core caches
-        self._summed_flux_cache: Dict[int, Tuple[np.ndarray, np.ndarray, int]] = {}  # Added param hash
+        self._summed_flux_cache: dict[int, tuple[np.ndarray, np.ndarray, int]] = {}  # Added param hash
         self._visible_molecules: set = set()
         
         # Global parameters
@@ -122,10 +127,10 @@ class MoleculeDict(ObservableMixin, dict):
         # Ownership of the active molecule and comparison molecules lives here
         # so that any component that holds a MoleculeDict reference can manage
         # and observe the active set without depending on iSLAT directly.
-        self._active_molecule: Optional["Molecule"] = None
-        self._comparison_molecules: List["Molecule"] = []
-        self._active_molecule_change_callbacks: List[Callable] = []
-        self._comparison_molecules_change_callbacks: List[Callable] = []
+        self._active_molecule: Molecule | None = None
+        self._comparison_molecules: list[Molecule] = []
+        self._active_molecule_change_callbacks: list[Callable] = []
+        self._comparison_molecules_change_callbacks: list[Callable] = []
         
         from .Molecule import Molecule
         Molecule.add_molecule_parameter_change_callback(self._on_molecule_parameter_changed)
@@ -195,7 +200,7 @@ class MoleculeDict(ObservableMixin, dict):
         super().__setitem__(key, value)
 
     @overload
-    def get(self, key: str) -> Optional[Molecule]: ...
+    def get(self, key: str) -> Molecule | None: ...
     @overload
     def get(self, key: str, default: Molecule) -> Molecule: ...
     @overload
@@ -215,7 +220,7 @@ class MoleculeDict(ObservableMixin, dict):
     def __contains__(self, key: object) -> bool:
         return super().__contains__(key)
     
-    def get_visible_molecules(self, return_objects: bool = False) -> Union[set, List['Molecule']]:
+    def get_visible_molecules(self, return_objects: bool = False) -> set | list['Molecule']:
         """Get visible molecule names or objects."""
         # Build visible set - use property accessor for proper string-to-bool conversion
         current_visible = {name for name, mol in self.items() if mol.is_visible}
@@ -228,7 +233,7 @@ class MoleculeDict(ObservableMixin, dict):
             return [self[name] for name in current_visible]
         return current_visible
     
-    def bulk_set_visibility(self, is_visible: bool, molecule_names: Optional[List[str]] = None) -> None:
+    def bulk_set_visibility(self, is_visible: bool, molecule_names: list[str] | None = None) -> None:
         """Update visibility for multiple molecules efficiently."""
         if molecule_names is None:
             molecule_names = list(self.keys())
@@ -273,7 +278,7 @@ class MoleculeDict(ObservableMixin, dict):
         wave_data = wave_data - (wave_data / default_parms.SPEED_OF_LIGHT_KMS * self._global_stellar_rv)
         return wave_data
 
-    def get_matched_sampling_wavelengths(self, wave_data: np.ndarray) -> Tuple[bool, np.ndarray]:
+    def get_matched_sampling_wavelengths(self, wave_data: np.ndarray) -> tuple[bool, np.ndarray]:
         """Return the interpolation flag and rest-frame target wavelengths.
 
         When ``match_spectral_sampling`` is enabled the observed *wave_data*
@@ -319,7 +324,7 @@ class MoleculeDict(ObservableMixin, dict):
         wave_data: np.ndarray,
         visible_only: bool = True,
         extend_to_global_range: bool = False,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """
         Get summed flux from visible molecules.
 
@@ -398,8 +403,8 @@ class MoleculeDict(ObservableMixin, dict):
                 target_wave = canonical_grid
 
         # ---- accumulate flux from each molecule -------------------------
-        combined_wavelengths: Optional[np.ndarray] = None
-        combined_flux: Optional[np.ndarray] = None
+        combined_wavelengths: np.ndarray | None = None
+        combined_flux: np.ndarray | None = None
 
         for mol_name in molecules:
             if mol_name not in self:
@@ -456,7 +461,7 @@ class MoleculeDict(ObservableMixin, dict):
         self,
         wave_rest: np.ndarray,
         visible_only: bool = False,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Return summed model flux resampled onto *wave_rest* via spectres.
 
         Unlike :meth:`get_summed_flux`, this method **always** uses
@@ -514,7 +519,7 @@ class MoleculeDict(ObservableMixin, dict):
 
         return wave_rest, combined_flux
 
-    def _get_flux_cache_key(self, wave_data: np.ndarray, molecules: List[str]) -> int:
+    def _get_flux_cache_key(self, wave_data: np.ndarray, molecules: list[str]) -> int:
         """Generate cache key for flux calculations."""
         try:
             # Include input wavelength array
@@ -538,7 +543,7 @@ class MoleculeDict(ObservableMixin, dict):
             # Fallback for unhashable types
             return hash((str(wave_data), str(sorted(molecules))))
     
-    def _compute_molecules_parameter_hash(self, molecules: List[str]) -> int:
+    def _compute_molecules_parameter_hash(self, molecules: list[str]) -> int:
         """Compute combined parameter hash for a set of molecules."""
         param_hashes = []
         for mol_name in molecules:
@@ -586,9 +591,9 @@ class MoleculeDict(ObservableMixin, dict):
     # ================================
     # Parallel Intensity Calculations
     # ================================
-    def calculate_intensities_parallel(self, molecule_names: Optional[List[str]] = None,
-                                       max_workers: Optional[int] = None,
-                                       show_progress: bool = False) -> Dict[str, Any]:
+    def calculate_intensities_parallel(self, molecule_names: list[str] | None = None,
+                                       max_workers: int | None = None,
+                                       show_progress: bool = False) -> dict[str, Any]:
         """
         Calculate intensities for multiple molecules in parallel using threads.
         
@@ -646,7 +651,7 @@ class MoleculeDict(ObservableMixin, dict):
         
         section.mark("submit_jobs")
         
-        def calculate_single_molecule(mol_name: str) -> Tuple[str, bool, float, Optional[str]]:
+        def calculate_single_molecule(mol_name: str) -> tuple[str, bool, float, str | None]:
             """Calculate intensity for a single molecule (runs in thread)."""
             start = time.perf_counter()
             try:
@@ -693,7 +698,7 @@ class MoleculeDict(ObservableMixin, dict):
         return results
 
     def get_summed_flux_parallel(self, wave_data: np.ndarray, visible_only: bool = True,
-                                 max_workers: Optional[int] = None) -> Tuple[np.ndarray, np.ndarray]:
+                                 max_workers: int | None = None) -> tuple[np.ndarray, np.ndarray]:
         """
         Get summed flux with parallel pre-calculation of intensities.
 
@@ -765,7 +770,7 @@ class MoleculeDict(ObservableMixin, dict):
                 target_wave = canonical_grid
 
         # ---- parallel get_flux calls ------------------------------------
-        def get_molecule_flux(mol_name: str) -> Tuple[str, Optional[np.ndarray], Optional[np.ndarray], float]:
+        def get_molecule_flux(mol_name: str) -> tuple[str, np.ndarray | None, np.ndarray | None, float]:
             """Get flux for a single molecule (runs in thread)."""
             import time as _time
             _start = _time.perf_counter()
@@ -809,8 +814,8 @@ class MoleculeDict(ObservableMixin, dict):
                     flux_results[mol_name] = (mol_wavelengths, mol_flux)
 
         # ---- accumulate -------------------------------------------------
-        combined_wavelengths: Optional[np.ndarray] = None
-        combined_flux: Optional[np.ndarray] = None
+        combined_wavelengths: np.ndarray | None = None
+        combined_flux: np.ndarray | None = None
 
         for mol_name in molecules:
             if mol_name not in flux_results:
@@ -848,9 +853,9 @@ class MoleculeDict(ObservableMixin, dict):
 
         return combined_wavelengths, combined_flux
 
-    def process_molecules(self, operation: str, molecule_names: Optional[List[str]] = None, 
-                         use_parallel: bool = None, max_workers: Optional[int] = None, 
-                         **kwargs) -> Dict[str, Any]:
+    def process_molecules(self, operation: str, molecule_names: list[str] | None = None, 
+                         use_parallel: bool = None, max_workers: int | None = None, 
+                         **kwargs) -> dict[str, Any]:
         """Unified method for processing molecules with different operations.
         
         Parameters
@@ -895,7 +900,7 @@ class MoleculeDict(ObservableMixin, dict):
         else:
             return self._process_molecules_sequential(operation, valid_molecules, **kwargs)
     
-    def _apply_bulk_parameter_overrides(self, molecule_names: List[str], overrides: Dict[str, Any]) -> None:
+    def _apply_bulk_parameter_overrides(self, molecule_names: list[str], overrides: dict[str, Any]) -> None:
         """Apply parameter overrides to multiple molecules efficiently using bulk updates."""
         if not overrides:
             return
@@ -911,7 +916,7 @@ class MoleculeDict(ObservableMixin, dict):
                     # Fallback to individual parameter setting (should not be needed)
                     self._apply_parameter_overrides_fallback(molecule, overrides)
     
-    def _apply_parameter_overrides_fallback(self, molecule: 'Molecule', overrides: Dict[str, Any]) -> None:
+    def _apply_parameter_overrides_fallback(self, molecule: 'Molecule', overrides: dict[str, Any]) -> None:
         """Fallback method for applying parameter overrides (for compatibility)."""
         for param_name, value in overrides.items():
             if hasattr(molecule, param_name):
@@ -919,7 +924,7 @@ class MoleculeDict(ObservableMixin, dict):
             elif hasattr(molecule, f'_{param_name}'):
                 setattr(molecule, f'_{param_name}', value)
     
-    def _process_molecules_sequential(self, operation: str, molecule_names: List[str], **kwargs) -> Dict[str, Any]:
+    def _process_molecules_sequential(self, operation: str, molecule_names: list[str], **kwargs) -> dict[str, Any]:
         """Process molecules sequentially."""
         results = {'success': 0, 'failed': 0, 'molecules': molecule_names, 'errors': []}
         
@@ -937,8 +942,8 @@ class MoleculeDict(ObservableMixin, dict):
         self._clear_all_caches()
         return results
     
-    def _process_molecules_parallel(self, operation: str, molecule_names: List[str], 
-                                   max_workers: Optional[int] = None, **kwargs) -> Dict[str, Any]:
+    def _process_molecules_parallel(self, operation: str, molecule_names: list[str], 
+                                   max_workers: int | None = None, **kwargs) -> dict[str, Any]:
         """Process molecules in parallel."""
         import multiprocessing as mp
         from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -1023,10 +1028,10 @@ class MoleculeDict(ObservableMixin, dict):
         return False
 
     # Convenience methods that use the unified process_molecules method
-    def bulk_recalculate(self, molecule_names: Optional[List[str]] = None,
-                        parameter_overrides: Optional[dict] = None,
+    def bulk_recalculate(self, molecule_names: list[str] | None = None,
+                        parameter_overrides: dict | None = None,
                         use_parallel: bool = None,
-                        max_workers: Optional[int] = None) -> dict:
+                        max_workers: int | None = None) -> dict:
         """Recalculate multiple molecules."""
         return self.process_molecules(
             'recalculate', 
@@ -1036,9 +1041,9 @@ class MoleculeDict(ObservableMixin, dict):
             parameter_overrides=parameter_overrides
         )
     
-    def bulk_calculate_intensities(self, molecule_names: Optional[List[str]] = None,
+    def bulk_calculate_intensities(self, molecule_names: list[str] | None = None,
                                   use_parallel: bool = None,
-                                  max_workers: Optional[int] = None) -> dict:
+                                  max_workers: int | None = None) -> dict:
         """Calculate intensities for multiple molecules."""
         return self.process_molecules(
             'intensity',
@@ -1047,9 +1052,9 @@ class MoleculeDict(ObservableMixin, dict):
             max_workers=max_workers
         )
     
-    def batch_intensity_calculation(self, parameter_combinations: List[Dict[str, float]], 
-                                   molecule_names: Optional[List[str]] = None,
-                                   method: str = "curve_growth") -> Dict[str, Any]:
+    def batch_intensity_calculation(self, parameter_combinations: list[dict[str, float]], 
+                                   molecule_names: list[str] | None = None,
+                                   method: str = "curve_growth") -> dict[str, Any]:
         """Calculate intensities for multiple parameter combinations."""
         results = self.process_molecules(
             'batch_intensity',
@@ -1063,13 +1068,13 @@ class MoleculeDict(ObservableMixin, dict):
     # ================================
     # Unified Molecule Loading
     # ================================
-    def load_molecules(self, molecules_data: List[Dict[str, Any]], 
-                       initial_molecule_parameters: Dict[str, Dict[str, Any]],
+    def load_molecules(self, molecules_data: list[dict[str, Any]], 
+                       initial_molecule_parameters: dict[str, dict[str, Any]],
                        update_global_parameters: bool = True, 
                        strategy: str = "auto",
-                       max_workers: Optional[int] = None, 
+                       max_workers: int | None = None, 
                        force_multiprocessing: bool = False,
-                       defer_calculations: bool = True) -> Dict[str, Any]:
+                       defer_calculations: bool = True) -> dict[str, Any]:
         """Unified molecule loading method with automatic strategy selection.
         
         Parameters
@@ -1155,8 +1160,8 @@ class MoleculeDict(ObservableMixin, dict):
         
         return results
     
-    def _load_molecules_sequential(self, molecules_data: List[Dict[str, Any]], 
-                                  initial_molecule_parameters: Dict[str, Any]) -> Dict[str, Any]:
+    def _load_molecules_sequential(self, molecules_data: list[dict[str, Any]], 
+                                  initial_molecule_parameters: dict[str, Any]) -> dict[str, Any]:
         """Load molecules sequentially."""
         results = {'success': 0, 'failed': 0, 'molecules': [], 'errors': []}
         
@@ -1175,9 +1180,9 @@ class MoleculeDict(ObservableMixin, dict):
         
         return results
     
-    def _load_molecules_parallel(self, molecules_data: List[Dict[str, Any]], 
-                                initial_molecule_parameters: Dict[str, Dict[str, Any]],
-                                max_workers: Optional[int] = None) -> Dict[str, Any]:
+    def _load_molecules_parallel(self, molecules_data: list[dict[str, Any]], 
+                                initial_molecule_parameters: dict[str, dict[str, Any]],
+                                max_workers: int | None = None) -> dict[str, Any]:
         """Load molecules in parallel using multiprocessing."""
         import multiprocessing as mp
         from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -1223,49 +1228,68 @@ class MoleculeDict(ObservableMixin, dict):
         
         return results
 
-    def _load_single_molecule(self, mol_data: Dict[str, Any], 
-                             initial_molecule_parameters: Dict[str, Any]) -> bool:
+    def build_molecule(self, mol_data: dict[str, Any],
+                       initial_molecule_parameters: dict[str, Any]) -> Molecule:
+        """Build (without adding) the molecule for a molsave row or keyword dict; cheap, as line data loads lazily."""
+        mol_name = mol_data.get("Molecule Name") or mol_data.get("name")
+        if not mol_name:
+            raise ValueError("molecule data has no name")
+
+        mol_initial_params = initial_molecule_parameters.get(
+            mol_name,
+            initial_molecule_parameters.get('default_initial_params', {})
+        )
+        use_user_save_data = "Molecule Name" in mol_data
+
+        return Molecule(
+            user_save_data=mol_data if use_user_save_data else None,
+            hitran_data=mol_data.get("hitran_data"),
+            line_data_source=mol_data.get("line_data_source"),
+            line_format=mol_data.get("line_format"),
+            name=mol_name,
+            filepath=mol_data.get("file") or mol_data.get("File Path"),
+            displaylabel=mol_data.get("displaylabel") or mol_data.get("label") or mol_data.get("Molecule Label", mol_name),
+            temp=_safe_float(mol_data, "Temp"),
+            radius=_safe_float(mol_data, ["Radius", "Rad"], default=0.5),
+            n_mol=_safe_float(mol_data, "N_Mol"),
+            color=mol_data.get("Color") or mol_data.get("color"),
+            is_visible=mol_data.get("Vis", True),
+            wavelength_range=self._global_wavelength_range,
+            distance=self._global_dist,
+            intensity_calculation_method=self._global_intensity_calculation_method,
+            fwhm=_safe_float(mol_data, "FWHM"),
+            rv_shift=_safe_float(mol_data, "RV Shift"),
+            broad=_safe_float(mol_data, "Broad"),
+            model_pixel_res=self._global_model_pixel_res,
+            model_line_width=self._global_model_line_width,
+            initial_molecule_parameters=mol_initial_params
+        )
+
+    def restore_saved_globals(self, distance: float, stellar_rv: float) -> bool:
+        """Set the globals as loading a save file does: no per-molecule push, no notifications.
+
+        Returns whether either changed.
+        """
+        distance, stellar_rv = float(distance), float(stellar_rv)
+        changed = (distance != self._global_dist, stellar_rv != self._global_stellar_rv)
+        self._global_dist = distance
+        self._global_stellar_rv = stellar_rv
+        if changed[1]:
+            self._clear_all_caches()
+        return any(changed)
+
+    def invalidate_summed_flux_cache(self) -> None:
+        self._clear_all_caches()
+
+    def _load_single_molecule(self, mol_data: dict[str, Any],
+                             initial_molecule_parameters: dict[str, Any]) -> bool:
         """Load a single molecule with optimized parameter extraction."""
         try:
             mol_name = mol_data.get("Molecule Name") or mol_data.get("name")
             if not mol_name or mol_name in self:
                 return mol_name in self  # Return True if already exists, False if no name
-            
-            # Get initial parameters
-            mol_initial_params = initial_molecule_parameters.get(
-                mol_name, 
-                initial_molecule_parameters.get('default_initial_params', {})
-            )
 
-            # Extract parameters efficiently
-            use_user_save_data = "Molecule Name" in mol_data
-            
-            # Create molecule using module-level _safe_float for performance
-            molecule = Molecule(
-                user_save_data=mol_data if use_user_save_data else None,
-                hitran_data=mol_data.get("hitran_data"),
-                line_data_source=mol_data.get("line_data_source"),
-                line_format=mol_data.get("line_format"),
-                name=mol_name,
-                filepath=mol_data.get("file") or mol_data.get("File Path"),
-                displaylabel=mol_data.get("displaylabel") or mol_data.get("label") or mol_data.get("Molecule Label", mol_name),
-                temp=_safe_float(mol_data, "Temp"),
-                radius=_safe_float(mol_data, ["Radius", "Rad"], default=0.5),
-                n_mol=_safe_float(mol_data, "N_Mol"),
-                color=mol_data.get("Color") or mol_data.get("color"),
-                is_visible=mol_data.get("Vis", True),
-                wavelength_range=self._global_wavelength_range,
-                distance=self._global_dist,
-                intensity_calculation_method=self._global_intensity_calculation_method,
-                fwhm=_safe_float(mol_data, "FWHM"),
-                rv_shift=_safe_float(mol_data, "RV Shift"),
-                broad=_safe_float(mol_data, "Broad"),
-                model_pixel_res=self._global_model_pixel_res,
-                model_line_width=self._global_model_line_width,
-                initial_molecule_parameters=mol_initial_params
-            )
-            
-            self[mol_name] = molecule
+            self[mol_name] = self.build_molecule(mol_data, initial_molecule_parameters)
             return True
             
         except Exception as e:
@@ -1275,8 +1299,8 @@ class MoleculeDict(ObservableMixin, dict):
 
     def _resolve_molecule_names(
         self,
-        identifiers: Optional[Sequence[Union[str, int, 'Molecule']]] = None,
-    ) -> List[str]:
+        identifiers: Sequence[Union[str, int, 'Molecule']] | None = None,
+    ) -> list[str]:
         """Resolve a flexible collection of molecule identifiers to key names.
 
         Parameters
@@ -1306,8 +1330,8 @@ class MoleculeDict(ObservableMixin, dict):
         if identifiers is None:
             return list(self.keys())
 
-        keys_list: Optional[List[str]] = None  # lazily built for index access
-        resolved: List[str] = []
+        keys_list: list[str] | None = None  # lazily built for index access
+        resolved: list[str] = []
 
         for ident in identifiers:
             if isinstance(ident, str):
@@ -1364,10 +1388,12 @@ class MoleculeDict(ObservableMixin, dict):
         mol = self.pop(old_name)
         mol.name = new_name
         self[new_name] = mol
+        from .QuantumStateSchema import QuantumStateRegistry
+        QuantumStateRegistry.rename_species(old_name, new_name)
         print(f"MoleculeDict: renamed '{old_name}' → '{new_name}'")
         return True
 
-    def duplicate(self, mol_name: str) -> Optional[str]:
+    def duplicate(self, mol_name: str) -> str | None:
         """Duplicate an existing molecule entry, preserving its physics parameters.
 
         Generates a unique name, loads a new :class:`Molecule` from the same
@@ -1432,9 +1458,9 @@ class MoleculeDict(ObservableMixin, dict):
 
     def merge_molecules(
         self,
-        mol_names: List[str],
-        new_name: Optional[str] = None,
-    ) -> Optional[str]:
+        mol_names: list[str],
+        new_name: str | None = None,
+    ) -> str | None:
         """Merge the line lists of multiple molecules into a new molecule.
 
         The new molecule's line list is the concatenation (sorted by wavelength) of every source molecule's line list.
@@ -1535,8 +1561,8 @@ class MoleculeDict(ObservableMixin, dict):
 
     def bulk_update_parameters(
         self,
-        parameter_dict: Dict[str, Any],
-        molecules: Optional[Sequence[Union[str, int, Molecule]]] = None,
+        parameter_dict: dict[str, Any],
+        molecules: Sequence[str | int | Molecule] | None = None,
     ) -> None:
         """
         Update one or more physical parameters on many molecules in a single call.
@@ -1599,11 +1625,11 @@ class MoleculeDict(ObservableMixin, dict):
         for mol_name in molecule_names:
             if mol_name in self:
                 molecule = self[mol_name]
-                old_params = {param: getattr(molecule, param, None) for param in parameter_dict.keys()}
+                old_params = {param: getattr(molecule, param, None) for param in parameter_dict}
                 molecule.bulk_update_parameters(parameter_dict, skip_notification=True)
                 
                 # Check if any parameters actually changed
-                if any(old_params[param] != parameter_dict[param] for param in parameter_dict.keys() if param in old_params):
+                if any(old_params[param] != parameter_dict[param] for param in parameter_dict if param in old_params):
                     affected_molecules.append(mol_name)
         
         # Only invalidate cache for molecules that actually changed
@@ -1614,7 +1640,7 @@ class MoleculeDict(ObservableMixin, dict):
         """Clear all caches."""
         self._summed_flux_cache.clear()
     
-    def _selective_cache_invalidation(self, molecule_names: Optional[List[str]] = None) -> None:
+    def _selective_cache_invalidation(self, molecule_names: list[str] | None = None) -> None:
         """Selectively invalidate cache entries that involve specific molecules."""
         if not molecule_names:
             self._clear_all_caches()
@@ -1648,7 +1674,7 @@ class MoleculeDict(ObservableMixin, dict):
             if parameter_name in Molecule.FLUX_AFFECTING_PARAMS or parameter_name == 'partition_function':
                 self._selective_cache_invalidation([molecule_name])
     
-    def get_cache_stats(self) -> Dict[str, Any]:
+    def get_cache_stats(self) -> dict[str, Any]:
         """Get comprehensive cache statistics."""
         stats = {
             'summed_flux_cache_size': len(self._summed_flux_cache),
@@ -1668,7 +1694,7 @@ class MoleculeDict(ObservableMixin, dict):
         
         return stats
     
-    def validate_cache_integrity(self) -> Dict[str, Any]:
+    def validate_cache_integrity(self) -> dict[str, Any]:
         """Validate cache integrity and return diagnostic information."""
         validation_results = {
             'valid_entries': 0,
@@ -1706,7 +1732,7 @@ class MoleculeDict(ObservableMixin, dict):
         
         return validation_results
     
-    def refresh_summed_flux_cache(self, wave_data: np.ndarray = None, visible_only: bool = True) -> Dict[str, Any]:
+    def refresh_summed_flux_cache(self, wave_data: np.ndarray = None, visible_only: bool = True) -> dict[str, Any]:
         """Manually refresh the summed flux cache and return statistics."""
         # Clear existing cache
         old_cache_size = len(self._summed_flux_cache)
@@ -1780,7 +1806,7 @@ class MoleculeDict(ObservableMixin, dict):
             mol_name = mol_data.get("Molecule Name") or mol_data.get("name", "Unknown")
             return False, str(e), mol_name
     
-    def _should_use_multiprocessing(self, molecules_data: List[Dict[str, Any]]) -> bool:
+    def _should_use_multiprocessing(self, molecules_data: list[dict[str, Any]]) -> bool:
         """Determine if multiprocessing would be beneficial."""
         num_molecules = len(molecules_data)
         
@@ -1837,11 +1863,11 @@ class MoleculeDict(ObservableMixin, dict):
         self._notify_global_parameter_change('distance', old_value, value)
     
     @property
-    def global_wavelength_range(self) -> Tuple[float, float]:
+    def global_wavelength_range(self) -> tuple[float, float]:
         return self._global_wavelength_range
     
     @global_wavelength_range.setter
-    def global_wavelength_range(self, value: Tuple[float, float]) -> None:
+    def global_wavelength_range(self, value: tuple[float, float]) -> None:
         old_value = self._global_wavelength_range
         if value != old_value:
             self._global_wavelength_range = value
@@ -1878,11 +1904,11 @@ class MoleculeDict(ObservableMixin, dict):
         self._notify_global_parameter_change('stellar_rv', old_value, value)
 
     @property
-    def global_model_pixel_res(self) -> Optional[float]:
+    def global_model_pixel_res(self) -> float | None:
         return self._global_model_pixel_res
     
     @global_model_pixel_res.setter
-    def global_model_pixel_res(self, value: Optional[float]) -> None:
+    def global_model_pixel_res(self, value: float | None) -> None:
         old_value = self._global_model_pixel_res
         #value = f'{value:.2e}'
         value = float(value)
@@ -1894,11 +1920,11 @@ class MoleculeDict(ObservableMixin, dict):
         self._notify_global_parameter_change('model_pixel_res', old_value, value)
 
     @property
-    def global_intensity_calculation_method(self) -> Optional[str]:
+    def global_intensity_calculation_method(self) -> str | None:
         return self._global_intensity_calculation_method
     
     @global_intensity_calculation_method.setter
-    def global_intensity_calculation_method(self, value: Optional[str]) -> None:
+    def global_intensity_calculation_method(self, value: str | None) -> None:
         old_value = self._global_intensity_calculation_method
         try:
             value = str(value)
@@ -1952,17 +1978,17 @@ class MoleculeDict(ObservableMixin, dict):
         self._notify_active_molecule_change(old_molecule, self._active_molecule)
 
     @property
-    def comparison_molecules(self) -> List["Molecule"]:
+    def comparison_molecules(self) -> list["Molecule"]:
         """Secondary molecules rendered alongside the active molecule."""
         return list(self._comparison_molecules)
 
-    def get_active_set(self) -> List["Molecule"]:
+    def get_active_set(self) -> list["Molecule"]:
         """Return the primary molecule followed by all comparison molecules.
 
         The primary molecule is always first.  None values and duplicates
         are filtered out.
         """
-        result: List["Molecule"] = []
+        result: list[Molecule] = []
         if self._active_molecule is not None:
             result.append(self._active_molecule)
         for mol in self._comparison_molecules:

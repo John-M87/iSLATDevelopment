@@ -12,35 +12,34 @@ The axes and canvas are still owned by the :class:`iSLATPlot` controller
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, List
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from .PlotView import FigurePanel, PlotView, notify_user
 from .ArtistTags import ATOMIC_LINE_TAG, SAVED_LINE_TAG, has_tagged, remove_molecule_lines
 from .BasePlot import BasePlot
-from .PlotDebug import debug_config
-from .Theming import apply_canvas_theme
-from .SavedLineLabels import labels_visible
-from .ToggleMixin import ToggleMixin
-from .MainPlotGrid import MainPlotGrid
-from .LineInspectionPlot import LineInspectionPlot
-from .PopulationDiagramContextMixin import PopulationDiagramContextMixin
 from .LineInspectionContextMixin import LineInspectionContextMixin
+from .MainPlotGrid import MainPlotGrid
+from .PlotDebug import debug_config
+from .PlotView import FigurePanel, PlotView
+from .PopulationDiagramContextMixin import PopulationDiagramContextMixin
+from .SavedLineLabels import labels_visible
+from .Theming import apply_canvas_theme
+from .ToggleMixin import ToggleMixin
 
 if TYPE_CHECKING:
+    from matplotlib.axes import Axes
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     from matplotlib.figure import Figure
-    from matplotlib.axes import Axes
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
-    from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
+
     from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
+    from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
+    from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
-import iSLAT.Constants as c
 
 
-def _rest_frame_wave_data(islat: Any, mol_dict: "MoleculeDict", wave_data_obs: Any) -> Any:
+def _rest_frame_wave_data(islat: Any, mol_dict: MoleculeDict, wave_data_obs: Any) -> Any:
     """The rest-frame wavelengths for the display, reusing ``islat.wave_data`` when its values are unchanged.
 
     ``apply_stellar_rv`` returns a new array on every call when the stellar
@@ -57,8 +56,8 @@ def _rest_frame_wave_data(islat: Any, mol_dict: "MoleculeDict", wave_data_obs: A
         return current
     return wave_data
 from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
+
 #from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
-from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral, opacity_integral
 
 class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineInspectionContextMixin):
     """
@@ -85,29 +84,29 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self._grid: MainPlotGrid | None = None
 
         # Active-line state (line inspection markers + pop-diagram scatter)
-        self.active_lines: List[Any] = []
-        self.selected_line: Optional[Dict[str, Any]] = None
+        self.active_lines: list[Any] = []
+        self.selected_line: dict[str, Any] | None = None
         self._pick_event_connected: bool = False
 
         # Multi-molecule line inspection state
         # Stores the last (xmin, xmax) selection so comparison-molecule
         # changes can re-trigger on_selection without user interaction.
-        self._current_selection: Optional[Tuple[float, float]] = None
+        self._current_selection: tuple[float, float] | None = None
         # Per-molecule scatter collections keyed by molecule name:
         #   {mol_name: (PathCollection, scatter_point_count)}
-        self._active_scatter_collections: Dict[str, Any] = {}
+        self._active_scatter_collections: dict[str, Any] = {}
         # Cache of {mol_name: line_data} from the last on_selection call, used when switching the pop-diagram on line-click.
-        self._mol_line_data_cache: Dict[str, List[Any]] = {}
+        self._mol_line_data_cache: dict[str, list[Any]] = {}
         self._comparison_callback_registered: bool = False
 
     # ------------------------------------------------------------------
     # Line-inspection helpers
     # ------------------------------------------------------------------
-    def get_selected_line(self) -> Optional[Dict[str, Any]]:
+    def get_selected_line(self) -> dict[str, Any] | None:
         """Return the currently selected line info dict, or *None*."""
         return self.selected_line
 
-    def select_line(self, ref: "LineRef") -> bool:
+    def select_line(self, ref: LineRef) -> bool:
         """Select the inspected line *ref* describes, as clicking it does.
 
         Highlights it orange in both panels (showing its molecule on the
@@ -175,20 +174,20 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         return self._grid
 
     @property
-    def _canvas(self) -> "FigureCanvasTkAgg":
+    def _canvas(self) -> FigureCanvasTkAgg:
         """The controller's canvas (this view draws on the controller's figure)."""
         return self._pm.canvas
 
     @property
-    def ax1(self) -> "Axes":
+    def ax1(self) -> Axes:
         return self._pm.ax1
 
     @property
-    def ax2(self) -> "Axes":
+    def ax2(self) -> Axes:
         return self._pm.ax2
 
     @property
-    def ax3(self) -> "Axes":
+    def ax3(self) -> Axes:
         return self._pm.ax3
 
     # ------------------------------------------------------------------
@@ -276,8 +275,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         wave_data: Any = None,
         flux_data: Any = None,
-        molecules_dict: "MoleculeDict" = None,
-        error_data: Optional[Any] = None,
+        molecules_dict: MoleculeDict = None,
+        error_data: Any | None = None,
         **kwargs: Any,
     ) -> None:
         self._do_update_model_plot()
@@ -374,10 +373,10 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         molecule_name: str,
         is_visible: bool,
-        molecules_dict: "MoleculeDict",
+        molecules_dict: MoleculeDict,
         wave_data: Any,
-        active_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        active_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
         force_rerender: bool = False,
     ) -> None:
         """
@@ -413,7 +412,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         in ax2 using each molecule's own color.  The population diagram (ax3)
         shows only the primary active molecule until the user clicks on a line.
         """
-        debug_config.verbose("line_inspection", f"on_selection called", xmin=xmin, xmax=xmax)
+        debug_config.verbose("line_inspection", "on_selection called", xmin=xmin, xmax=xmax)
 
         self._current_selection = (xmin, xmax)
 
@@ -424,7 +423,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         all_mols = self._get_all_active_molecules()
 
         # Collect line data for every active molecule
-        mol_line_data: List[Tuple["Molecule", List[Any]]] = []
+        mol_line_data: list[tuple[Molecule, list[Any]]] = []
         self._mol_line_data_cache = {}
         for mol in all_mols:
             try:
@@ -491,8 +490,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
     # ------------------------------------------------------------------
     def on_active_molecule_changed(
         self,
-        new_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        new_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """The user selected a different active molecule."""
         debug_config.info("active_molecule", "ThreePanelView.on_active_molecule_changed()")
@@ -513,7 +512,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         molecule_name: str,
         parameter_name: str,
-        current_selection: Optional[Tuple[float, float]] = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """A molecule parameter changed - update spectrum + possibly line inspection."""
         # Visibility changes are handled separately
@@ -567,21 +566,12 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
     # ------------------------------------------------------------------
     # Private helpers - line inspection rendering
     # ------------------------------------------------------------------
-    def _get_line_threshold(self) -> float:
-        """Return the line-intensity threshold (0-1) from user settings.
-
-        Falls back to 0.3 (30%) when ``user_settings`` is unavailable.
-        """
-        return getattr(self._islat, 'user_settings', {}).get(
-            'line_threshold', 0.3,
-        )
-
     def _display_inputs(self):
         """Adds the line-marker threshold, which re-activation re-runs the selection with."""
         values, objects = super()._display_inputs()
         return values + (self._get_line_threshold(),), objects
 
-    def _get_all_active_molecules(self) -> List["Molecule"]:
+    def _get_all_active_molecules(self) -> list[Molecule]:
         """Return the primary molecule followed by all comparison molecules.
 
         Delegates to MoleculeDict.get_active_set() when available, with a
@@ -591,7 +581,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         if mol_dict is not None and hasattr(mol_dict, 'get_active_set'):
             return mol_dict.get_active_set()
         # Fallback: reconstruct manually from islat attributes
-        result: List["Molecule"] = []
+        result: list[Molecule] = []
         primary = getattr(self._islat, 'active_molecule', None)
         if primary is not None:
             result.append(primary)
@@ -607,8 +597,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
             self.on_selection(xmin, xmax)
 
     def _get_molecule_line_data(
-        self, molecule: "Molecule", xmin: float, xmax: float,
-    ) -> List[Tuple["MoleculeLine", float, Optional[float]]]:
+        self, molecule: Molecule, xmin: float, xmax: float,
+    ) -> list[tuple[MoleculeLine, float, float | None]]:
         """Get molecule lines in a wavelength range (pure data-access)."""
         return self._pm.get_molecule_line_data(molecule, xmin, xmax)
 
@@ -616,7 +606,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         xmin: float,
         xmax: float,
-        line_data: List[Tuple["MoleculeLine", float, Any]],
+        line_data: list[tuple[MoleculeLine, float, Any]],
     ) -> None:
         """Render the line-inspection panel (ax2) with vertical markers.
 
@@ -632,7 +622,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         xmin: float,
         xmax: float,
-        mol_line_data: List[Tuple["Molecule", List[Any]]],
+        mol_line_data: list[tuple[Molecule, list[Any]]],
     ) -> None:
         """Render line inspection for *all* active molecules.
 
@@ -666,21 +656,12 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
             additional_molecules=comparison_mols if comparison_mols else None,
         )
 
-        # Compute max_y for line-height scaling
-        data_mask = (self._islat.wave_data >= xmin) & (self._islat.wave_data <= xmax)
-        data_region_y = self._islat.flux_data[data_mask]
-        max_y = (
-            float(np.nanmax(data_region_y))
-            if len(data_region_y) > 0
-            else (self.ax2.get_ylim()[1] / 1.1)
-        )
+        max_y = self._marker_max_y(xmin, xmax, fallback=self.ax2.get_ylim()[1] / 1.1)
 
         # Add vertical line markers per molecule, each in its own color
         threshold = self._get_line_threshold()
         for mol, line_data in mol_line_data:
-            mol_color = getattr(mol, 'color', None) or grid._get_theme_value(
-                "active_scatter_line_color", "green"
-            )
+            mol_color = self._molecule_line_color(mol)
             grid.render_active_line_markers(
                 line_data, self.active_lines, max_y,
                 threshold=threshold,
@@ -696,8 +677,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
 
     def _render_population_diagram_with_lines(
         self,
-        line_data: List[Tuple["MoleculeLine", float, Any]],
-        molecule: Optional["Molecule"] = None,
+        line_data: list[tuple[MoleculeLine, float, Any]],
+        molecule: Molecule | None = None,
     ) -> None:
         """Render pop-diagram base + scatter points for *line_data*.
 
@@ -714,9 +695,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         grid = self._ensure_grid()
         grid.render_population_diagram_for_molecule(molecule)
         if line_data and molecule is not None:
-            mol_color = getattr(molecule, 'color', None) or grid._get_theme_value(
-                "active_scatter_line_color", "green"
-            )
+            mol_color = self._molecule_line_color(molecule)
             sc = grid.render_active_line_scatter(
                 line_data, self.active_lines, molecule,
                 threshold=self._get_line_threshold(),
@@ -840,7 +819,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
                 count = sum(1 for e in self.active_lines if len(e) > 2 and e[2] is sc)
                 self._active_scatter_collections[mol_name] = (sc, count)
 
-    def _population_diagram_molecule_name(self) -> Optional[str]:
+    def _population_diagram_molecule_name(self) -> str | None:
         """Name of the molecule the population diagram (ax3) shows.
 
         Falls back to the active molecule while the diagram shows no single
@@ -862,17 +841,14 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
 
         Returns the value data dict of the picked line, or *None*.
         """
-        import matplotlib.colors as mcolors
-
         picked_value = None
-        picked_mol_name: Optional[str] = None
+        picked_mol_name: str | None = None
         picked_artist = event.artist
-        grid = self._ensure_grid()
 
         self._rebuild_active_scatter_collections()
 
         # Determine which scatter collection (if any) was clicked
-        scatter_point_clicked: Optional[int] = None
+        scatter_point_clicked: int | None = None
         for mol_name, (sc, _) in self._active_scatter_collections.items():
             if picked_artist is sc and hasattr(event, 'ind') and len(event.ind) > 0:
                 scatter_point_clicked = event.ind[0]
@@ -906,258 +882,29 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
                 self._render_population_diagram_with_lines(line_data, picked_mol)
                 self._rebuild_active_scatter_collections()
 
-        # Reset all line/text artists to their per-molecule color; the pick is orange
-        for line, text_obj, scatter, value in self.active_lines:
-            if picked_value is not None and value is picked_value:
-                color = 'orange'
-            else:
-                color = (value.get('molecule_color') or
-                         grid._get_theme_value("active_scatter_line_color", 'green')) if value else 'green'
-            if line is not None:
-                line.set_color(color)
-            if text_obj is not None:
-                text_obj.set_color(color)
-
-        # Reset all scatter collections to their molecule color
-        for mol_name, (sc, count) in self._active_scatter_collections.items():
-            mol_dict = getattr(self._islat, 'molecules_dict', {})
-            mol = mol_dict.get(mol_name) if mol_dict else None
-            base_color = (getattr(mol, 'color', None) or
-                          grid._get_theme_value("active_scatter_line_color", 'green'))
-            if count > 0:
-                sc.set_facecolors([mcolors.to_rgba(base_color)] * count)
-
-        # Highlight picked scatter point
-        if picked_value is not None:
-            picked_scatter_idx = picked_value.get('_scatter_point_index')
-            # Find the scatter collection for the picked molecule
-            if picked_mol_name and picked_mol_name in self._active_scatter_collections:
-                sc, count = self._active_scatter_collections[picked_mol_name]
-                mol_dict = getattr(self._islat, 'molecules_dict', {})
-                mol = mol_dict.get(picked_mol_name) if mol_dict else None
-                base_color = (getattr(mol, 'color', None) or
-                              grid._get_theme_value("active_scatter_line_color", 'green'))
-                colors = [mcolors.to_rgba(base_color)] * count
-                if picked_scatter_idx is not None and picked_scatter_idx < count:
-                    colors[picked_scatter_idx] = mcolors.to_rgba('orange')
-                sc.set_facecolors(colors)
-
+        self._recolor_active_lines(picked_value)
         return picked_value
 
     def _reapply_selected_line_highlight(self) -> None:
-        """Re-apply the orange highlight for ``selected_line`` after a plot regeneration.
-
-        Called after ``set_axes`` / ``color_by`` replays the cache so the
-        previously-selected line stays highlighted rather than reverting to
-        the base molecule color.
-        """
-        import matplotlib.colors as mcolors
-
+        """Re-apply the orange highlight for ``selected_line`` after ``set_axes`` / ``color_by`` regenerate the plot."""
         if not self.active_lines or self.selected_line is None:
             return
-
-        grid = self._ensure_grid()
-
-        # Rebuild _active_scatter_collections from the freshly-created artists.
         self._rebuild_active_scatter_collections()
-
-        # Reset all vlines to their base molecule color.
-        for line, text_obj, scatter, value in self.active_lines:
-            mol_color = (value.get('molecule_color') or
-                         grid._get_theme_value("active_scatter_line_color", 'green')) if value else 'green'
-            if line is not None:
-                line.set_color(mol_color)
-            if text_obj is not None:
-                text_obj.set_color(mol_color)
-
-        # Reset all scatter collections to their base color.
-        for mol_name, (sc, count) in self._active_scatter_collections.items():
-            mol_dict = getattr(self._islat, 'molecules_dict', {})
-            mol = mol_dict.get(mol_name) if mol_dict else None
-            base_color = (getattr(mol, 'color', None) or
-                          grid._get_theme_value("active_scatter_line_color", 'green'))
-            if count > 0:
-                sc.set_facecolors([mcolors.to_rgba(base_color)] * count)
-
-        # Identify the selected entry by matching the wavelength key.
-        sel_lam = self.selected_line.get('lam')
-        for line, text_obj, scatter, value in self.active_lines:
-            if value is None or value.get('lam') != sel_lam:
-                continue
-            # Highlight the vline.
-            if line is not None:
-                line.set_color('orange')
-            if text_obj is not None:
-                text_obj.set_color('orange')
-            # Highlight the scatter point.
-            mol_name = value.get('molecule_name')
-            scatter_idx = value.get('_scatter_point_index')
-            if mol_name and mol_name in self._active_scatter_collections:
-                sc, count = self._active_scatter_collections[mol_name]
-                mol_dict = getattr(self._islat, 'molecules_dict', {})
-                mol = mol_dict.get(mol_name) if mol_dict else None
-                base_color = (getattr(mol, 'color', None) or
-                              grid._get_theme_value("active_scatter_line_color", 'green'))
-                colors = [mcolors.to_rgba(base_color)] * count
-                if scatter_idx is not None and scatter_idx < count:
-                    colors[scatter_idx] = mcolors.to_rgba('orange')
-                sc.set_facecolors(colors)
-            break
+        self._recolor_active_lines(self.selected_line, match_wavelength=True)
 
     def _highlight_strongest_line(self) -> None:
         """Find and highlight the strongest line in active_lines."""
-        import matplotlib.colors as mcolors
-
         if not self.active_lines:
             return
+        strongest = max((e[3] for e in self.active_lines), key=lambda v: v.get('intensity', 0) if v else 0)
+        self._recolor_active_lines(strongest, scatter_zorder=1)
+        self.selected_line = strongest
+        if strongest:
+            self._display_line_info(strongest)
 
-        grid = self._ensure_grid()
-
-        # Reset all to per-molecule color
-        for line, text_obj, scatter, value in self.active_lines:
-            mol_color = (value.get('molecule_color') or
-                         grid._get_theme_value("active_scatter_line_color", 'green')) if value else 'green'
-            if line is not None:
-                line.set_color(mol_color)
-            if text_obj is not None:
-                text_obj.set_color(mol_color)
-
-        # Find strongest overall line
-        highest_intensity = -float('inf')
-        strongest = None
-        strongest_scatter_idx = None
-
-        for line, text_obj, scatter, value in self.active_lines:
-            intensity = value.get('intensity', 0) if value else 0
-            if intensity > highest_intensity:
-                highest_intensity = intensity
-                strongest = (line, text_obj, scatter, value)
-                strongest_scatter_idx = value.get('_scatter_point_index', None) if value else None
-
-        # Reset scatter collections to their molecule color
-        for mol_name, (sc, count) in self._active_scatter_collections.items():
-            mol_dict = getattr(self._islat, 'molecules_dict', {})
-            mol = mol_dict.get(mol_name) if mol_dict else None
-            base_color = (getattr(mol, 'color', None) or
-                          grid._get_theme_value("active_scatter_line_color", 'green'))
-            if count > 0:
-                colors = [mcolors.to_rgba(base_color)] * count
-                sc.set_facecolors(colors)
-                sc.set_zorder(1)
-
-        # Highlight the strongest line orange
-        if strongest is not None:
-            line, text_obj, scatter, value = strongest
-            if line is not None:
-                line.set_color('orange')
-            if text_obj is not None:
-                text_obj.set_color('orange')
-            self.selected_line = value
-
-            # Highlight in the correct scatter collection
-            strongest_mol_name = value.get('molecule_name') if value else None
-            if strongest_mol_name and strongest_mol_name in self._active_scatter_collections:
-                sc, count = self._active_scatter_collections[strongest_mol_name]
-                mol_dict = getattr(self._islat, 'molecules_dict', {})
-                mol = mol_dict.get(strongest_mol_name) if mol_dict else None
-                base_color = (getattr(mol, 'color', None) or
-                              grid._get_theme_value("active_scatter_line_color", 'green'))
-                colors = [mcolors.to_rgba(base_color)] * count
-                if strongest_scatter_idx is not None and strongest_scatter_idx < count:
-                    colors[strongest_scatter_idx] = mcolors.to_rgba('orange')
-                sc.set_facecolors(colors)
-
-            if value:
-                self._display_line_info(value)
-
-    def _display_line_info(self, value: Dict[str, Any], clear_data_field: bool = True) -> None:
-        """Display line information in the GUI data field.
-
-        Formats line properties via :meth:`LineInspectionPlot.get_line_info`
-        and enriches with observed / model flux integrals when a selection
-        range is active.
-        """
-        islat = self._islat
-
-        # --- flux integrals in the selected range ----------------------
-        data_flux = None
-        model_flux = None
-        opacity_in_range = None
-        current_selection = self._pm.toggle_state.get("current_selection")
-        if current_selection is not None:
-            xmin, xmax = current_selection
-            err_data = getattr(islat, 'err_data', None)
-            line_flux, _ = flux_integral(
-                lam=islat.wave_data,
-                flux=islat.flux_data,
-                lam_min=xmin, lam_max=xmax,
-                err=err_data,
-            )
-            data_flux = line_flux[0] if isinstance(line_flux, (list, tuple)) else line_flux
-            active_mol = getattr(islat, 'active_molecule', None)
-            if active_mol is not None:
-                molecule_wave, molecule_flux_arr = active_mol.get_flux(return_wavelengths=True)
-                model_flux, _ = flux_integral(
-                    lam=molecule_wave,
-                    flux=molecule_flux_arr,
-                    lam_min=xmin, lam_max=xmax,
-                    err=None,
-                )
-                tau_wave, tau_profile = active_mol.get_tau(
-                    return_wavelengths=True, normalization="area",  # 1/um: integrates to the summed tau
-                )
-                opacity_in_range = opacity_integral(
-                    lam=tau_wave, tau=tau_profile, lam_min=xmin, lam_max=xmax,
-                )
-
-        # --- build line info dict + formatted string -------------------
-        if 'formatted_text' in value:
-            class _Line2:
-                pass
-            _l2 = _Line2()
-            _l2.lam = value.get('lam')
-            _l2.e_up = value.get('e_up')
-            _l2.e_low = value.get('e_low')
-            _l2.a_stein = value.get('a_stein')
-            _l2.g_up = value.get('g_up')
-            _l2.g_low = value.get('g_low')
-            _l2.lev_up = value.get('up_lev')
-            _l2.lev_low = value.get('low_lev')
-            info = LineInspectionPlot.get_line_info(
-                _l2,
-                intensity=value.get('intensity', 0),
-                tau=value.get('tau'),
-                data_flux_in_range=data_flux,
-                model_flux_in_range=model_flux,
-                opacity_in_range=opacity_in_range,
-                molecule=getattr(islat, 'active_molecule', None),
-            )
-        else:
-            class _Line:
-                pass
-            _l = _Line()
-            _l.lam = value.get('lam')
-            _l.e_up = value.get('e_up', value.get('e'))
-            _l.e_low = value.get('e_low')
-            _l.a_stein = value.get('a_stein', value.get('a'))
-            _l.g_up = value.get('g_up', value.get('g'))
-            _l.g_low = value.get('g_low')
-            _l.lev_up = value.get('up_lev')
-            _l.lev_low = value.get('low_lev')
-            info = LineInspectionPlot.get_line_info(
-                _l,
-                intensity=value.get('intensity', value.get('inten', 0)),
-                tau=value.get('tau'),
-                data_flux_in_range=data_flux,
-                model_flux_in_range=model_flux,
-                opacity_in_range=opacity_in_range,
-                molecule=getattr(islat, 'active_molecule', None),
-            )
-
-        info_str = LineInspectionPlot.format_line_info(info)
-
-        # --- push to GUI data-field ------------------------------------
-        notify_user(islat, info_str, clear_after=clear_data_field)
+    def _line_info_selection(self) -> tuple[float, float] | None:
+        """The controller's current selection (the span the line inspection panel shows)."""
+        return self._pm.toggle_state.get("current_selection")
 
     # ------------------------------------------------------------------
     # ToggleMixin hooks
@@ -1313,21 +1060,9 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
             pm = self._pm
 
             def _open_in_full_spectrum():
-                try:
-                    xmin, xmax = pm.ax1.get_xlim()
-                except Exception:
-                    xmin, xmax = None, None
-                # Mirror the toggle_full_spectrum logic so the back-button works.
-                pm._pre_fullspectrum_view_name = "Three Panel"
-                pm.switch_view("Full Spectrum")
-                if xmin is not None:
-                    try:
-                        pm._full_spectrum_view._set_display_range(xmin, xmax)
-                    except Exception as exc:
-                        debug_config.warning(
-                            "three_panel_view",
-                            f"build_context_menu: _set_display_range failed: {exc}",
-                        )
+                xmin, xmax = pm.ax1.get_xlim()
+                pm.toggle_full_spectrum()
+                pm.active_view._set_display_range(xmin, xmax)
 
             menu.add_command(
                 label="Open in Full Spectrum view",
@@ -1348,7 +1083,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         ("ax3", "Population Diagram Panel", "population_diagram"),
     )
 
-    def panel_at(self, event: Any) -> Optional[FigurePanel]:
+    def panel_at(self, event: Any) -> FigurePanel | None:
         """The upper spectrum, line inspection or population diagram panel under *event*."""
         inaxes = getattr(event, "inaxes", None)
         if inaxes is None:
@@ -1365,8 +1100,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
     def draw(self) -> None:
         self._canvas.draw_idle()
 
-    def get_canvas(self) -> "FigureCanvasTkAgg":
+    def get_canvas(self) -> FigureCanvasTkAgg:
         return self._canvas
 
-    def get_figure(self) -> "Figure":
+    def get_figure(self) -> Figure:
         return self._pm.fig

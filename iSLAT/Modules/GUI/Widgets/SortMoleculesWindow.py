@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import tkinter as tk
 import tkinter.ttk as ttk
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 # Ordered mapping of display label -> (molecule attribute, is_numeric).
 # ``is_numeric`` selects the sort key/normalisation used for that property.
-SORT_PROPERTIES: List[Tuple[str, str, bool]] = [
+SORT_PROPERTIES: list[tuple[str, str, bool]] = [
     ("Name", "name", False),
     ("Temperature", "temp", True),
     ("Radius", "radius", True),
@@ -33,7 +33,7 @@ class SortMoleculesWindow:
     """Singleton popout window that sorts the control-panel molecules."""
 
     # Class-level registry: one window per (islat instance id)
-    _instances: Dict[int, "SortMoleculesWindow"] = {}
+    _instances: dict[int, SortMoleculesWindow] = {}
 
     # ------------------------------------------------------------------
     # Public factory
@@ -44,8 +44,8 @@ class SortMoleculesWindow:
         parent: tk.Widget,
         islat: Any,
         control_panel: Any,
-        theme: Optional[Dict[str, Any]] = None,
-    ) -> "SortMoleculesWindow":
+        theme: dict[str, Any] | None = None,
+    ) -> SortMoleculesWindow:
         """Open (or raise) the sort window for *islat*."""
         key = id(islat)
         existing = cls._instances.get(key)
@@ -71,7 +71,7 @@ class SortMoleculesWindow:
         parent: tk.Widget,
         islat: Any,
         control_panel: Any,
-        theme: Dict[str, Any],
+        theme: dict[str, Any],
     ) -> None:
         self._islat = islat
         self._control_panel = control_panel
@@ -143,7 +143,7 @@ class SortMoleculesWindow:
     # ------------------------------------------------------------------
     # Actions
     # ------------------------------------------------------------------
-    def _selected_property(self) -> Tuple[str, bool]:
+    def _selected_property(self) -> tuple[str, bool]:
         """Return (attribute_name, is_numeric) for the chosen property."""
         label = self._property_var.get()
         for lbl, attr, is_numeric in SORT_PROPERTIES:
@@ -186,7 +186,7 @@ def sort_molecule_names(
     attr: str,
     is_numeric: bool,
     descending: bool,
-) -> List[str]:
+) -> list[str]:
     """Return the molecule names sorted by *attr*.
 
     Numeric properties sort by float value (missing/invalid values treated as

@@ -1,15 +1,14 @@
-# -*- coding: utf-8 -*-
 """Tests for the concrete SpectrumPanel and ResidualPanel classes."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
-from iSLAT.Modules.Plotting import GapMode, SpectrumPanel, ResidualPanel
-
+from iSLAT.Modules.Plotting import GapMode, ResidualPanel, SpectrumPanel
 from tests.plotting import make_wave_flux
 
 

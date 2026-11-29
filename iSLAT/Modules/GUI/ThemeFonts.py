@@ -35,10 +35,10 @@ from __future__ import annotations
 import math
 import tkinter as tk
 from tkinter import font as tkfont
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 #: Tk named fonts that the theme's ``size`` scales (Tk defines them on every platform).
-SCALED_NAMED_FONTS: Tuple[str, ...] = (
+SCALED_NAMED_FONTS: tuple[str, ...] = (
     "TkDefaultFont", "TkTextFont", "TkFixedFont", "TkMenuFont", "TkHeadingFont",
     "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont",
 )
@@ -55,7 +55,7 @@ MAX_THEME_FONT_SIZE: float = 48
 _DEFAULT_SIZES_ATTR = "_islat_default_font_sizes"
 
 
-def theme_font_size(theme: Any, key: str) -> Optional[int]:
+def theme_font_size(theme: Any, key: str) -> int | None:
     """The theme's ``fonts[key]`` size in whole points, or ``None`` when it is unset or invalid."""
     fonts = theme.get("fonts") if isinstance(theme, dict) else None
     value = fonts.get(key) if isinstance(fonts, dict) else None
@@ -71,7 +71,7 @@ def theme_font_size(theme: Any, key: str) -> Optional[int]:
     return int(round(size))
 
 
-def tooltip_font(theme: Any) -> Tuple[str, str, str]:
+def tooltip_font(theme: Any) -> tuple[str, str, str]:
     """The Tk font description for tooltips under *theme* (``tooltip_size``, else the default size)."""
     size = theme_font_size(theme, "tooltip_size") or DEFAULT_TOOLTIP_FONT_SIZE
     return (TOOLTIP_FONT_FAMILY, str(size), "normal")
@@ -114,7 +114,7 @@ def apply_theme_fonts(widget: tk.Misc, theme: Any) -> None:
         pass  # fonts are cosmetic; never block the GUI
 
 
-def _default_sizes(root: tk.Misc) -> Dict[str, int]:
+def _default_sizes(root: tk.Misc) -> dict[str, int]:
     """The platform's sizes of :data:`SCALED_NAMED_FONTS`, read once per Tk application."""
     sizes = getattr(root, _DEFAULT_SIZES_ATTR, None)
     if sizes is None:

@@ -1,14 +1,12 @@
-# -*- coding: utf-8 -*-
 """Tests for StackedSpectralPanel panel-layout computation."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
-import numpy as np
 import pytest
 
 from iSLAT.Modules.Plotting import FullSpectrumPlot
-
 from tests.plotting import make_wave_flux
 
 

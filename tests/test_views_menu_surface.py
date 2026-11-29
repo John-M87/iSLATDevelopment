@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ViewsMenuSurface: the active view's own toggles as a section of the Views menu.
 
 Views register their toggles (residuals, data density, the optical depth
@@ -12,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import pytest
@@ -179,7 +179,7 @@ class TestViewsRegisterOnTheMenu:
         assert _entries(menu)[n:] == [
             ("separator", None), ("command", "Full Spectrum Controls"),
             ("command", PANEL_RANGES_LABEL),
-            ("checkbutton", "Residuals"), ("checkbutton", "Data Density X-Scale"),
+            ("checkbutton", "Residuals (R)"), ("checkbutton", "Data Density X-Scale"),
             ("checkbutton", "Stack Sample Spectra"),
             ("cascade", "Stack Layout"), ("cascade", "Stack Models"),
         ]

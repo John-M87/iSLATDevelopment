@@ -6,11 +6,13 @@ separated from GUI concerns to enable reuse and testing.
 """
 
 import os
-import numpy as np
-from typing import Any, Dict, List, Optional, Tuple, Callable
+from typing import Any
 
-import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+import numpy as np
+
 import iSLAT.Constants as c
+import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+
 
 class DeblendingService:
     """
@@ -28,10 +30,10 @@ class DeblendingService:
     
     def extract_deblended_components(
         self,
-        line_params: Dict[str, Any],
-        line_info: List[Tuple],
+        line_params: dict[str, Any],
+        line_info: list[tuple],
         molecule_name: str
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """
         Extract deblended component information from fit results.
         
@@ -102,8 +104,8 @@ class DeblendingService:
     
     def format_component_for_save(
         self,
-        component: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        component: dict[str, Any]
+    ) -> dict[str, Any]:
         """
         Format a component dictionary for saving to file.
         
@@ -140,7 +142,7 @@ class DeblendingService:
     
     def save_deblended_components(
         self,
-        components: List[Dict[str, Any]],
+        components: list[dict[str, Any]],
         save_file_name: str
     ) -> int:
         """
@@ -172,11 +174,11 @@ class DeblendingService:
     
     def save_deblend_summary(
         self,
-        fit_result_summary: Dict,
-        fit_results_components: List,
+        fit_result_summary: dict,
+        fit_results_components: list,
         spectrum_base_name: str,
         save_directory: str
-    ) -> Tuple[str, str]:
+    ) -> tuple[str, str]:
         """
         Save deblending summary statistics and models.
         
@@ -213,8 +215,8 @@ class DeblendingService:
     
     def format_component_display(
         self,
-        component: Dict[str, Any]
-    ) -> List[str]:
+        component: dict[str, Any]
+    ) -> list[str]:
         """
         Format component data for display.
         
@@ -248,8 +250,8 @@ class DeblendingService:
     
     def format_single_gaussian_display(
         self,
-        line_params: Dict[str, Any]
-    ) -> List[str]:
+        line_params: dict[str, Any]
+    ) -> list[str]:
         """
         Format single Gaussian fit results for display.
         

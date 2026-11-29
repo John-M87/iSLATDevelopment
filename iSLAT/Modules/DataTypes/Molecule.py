@@ -1,12 +1,13 @@
-from typing import Optional, Dict, Any, Literal, Tuple, Union, Callable, overload
-import numpy as np
-import warnings
-import time
 import threading
+import time
+from typing import Any, Literal, overload
+
+import numpy as np
+
+from iSLAT.Modules.Debug.DebugConfig import debug_config
 
 # Performance logging
-from iSLAT.Modules.Debug.PerformanceLogger import perf_log, log_timing, PerformanceSection
-from iSLAT.Modules.Debug.DebugConfig import debug_config
+from iSLAT.Modules.Debug.PerformanceLogger import PerformanceSection, log_timing
 
 # ================================
 # Spectral Resampling Functions (canonical home: DataProcessing.spectral_utils)
@@ -49,8 +50,10 @@ def _get_intensity_module():
     return _intensity_module
 
 import iSLAT.Constants as c
+
+from ._mixins import CacheStatsMixin, ClassObservableMixin, WavelengthRangeMixin
 from .MoleculeLineList import MoleculeLineList
-from ._mixins import CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin
+
 
 class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
     """
@@ -83,11 +86,15 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
     # model_pixel_res is spectrum-affecting because Spectrum is built with dlambda=model_pixel_res
     SPECTRUM_AFFECTING_PARAMS = {'radius', 'distance', 'fwhm', 'keplerian_fwhm', 'instrumental_profile_key', 'rv_shift', 'wavelength_range', 'model_pixel_res'}
     FLUX_AFFECTING_PARAMS = INTENSITY_AFFECTING_PARAMS | SPECTRUM_AFFECTING_PARAMS | {'model_pixel_res'}
+    # Parameters that scale every line's observed flux by the same factor, the
+    # emitting area over distance squared, without changing the per-line
+    # intensities or optical depths.
+    LINE_FLUX_SCALE_PARAMS = ('radius', 'distance')
     # Purely cosmetic parameters: changing them must never invalidate any computed cache.
     DISPLAY_ONLY_PARAMS = {'is_bold'}
 
     # Parameters transferred by Copy/Paste Parameters and Duplicate.
-    COPY_PARAMS: Tuple[str, ...] = (
+    COPY_PARAMS: tuple[str, ...] = (
         "temp", "n_mol", "radius", "fwhm", "broad",
         "rv_shift", "keplerian_fwhm", "instrumental_profile_key",
     )
@@ -151,8 +158,8 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
 
         # Format-neutral line data source (takes precedence over hitran_data
         # when present).  Accepted values: any file path string.
-        self._line_data_source = kwargs.get('line_data_source', None)
-        self._line_format = kwargs.get('line_format', None)  # "hitran", "csv", "saved", or None=auto
+        self._line_data_source = kwargs.get('line_data_source')
+        self._line_format = kwargs.get('line_format')  # "hitran", "csv", "saved", or None=auto
 
         self.initial_molecule_parameters = kwargs.get('initial_molecule_parameters', {})
 
@@ -276,20 +283,36 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
             self._compute_intensity_hash()  # Include intensity hash for dependencies
         ))
 
+    def line_flux_inputs(self) -> tuple:
+        """Current values of everything the per-line fluxes depend on.
+
+        Covers :attr:`INTENSITY_AFFECTING_PARAMS` (per-line intensity and
+        optical depth), :attr:`LINE_FLUX_SCALE_PARAMS` (emitting area over
+        distance squared) and the line data itself, through the count of
+        line-list and partition-function replacements.  Views that show
+        per-line quantities (e.g. the population diagram) compare it with the
+        value they last drew with to decide whether to redraw.
+        """
+        return (
+            tuple(getattr(self, p) for p in sorted(self.INTENSITY_AFFECTING_PARAMS)),
+            tuple(getattr(self, p) for p in self.LINE_FLUX_SCALE_PARAMS),
+            getattr(self, '_line_list_version', 0),
+        )
+
     def _compute_full_parameter_hash(self):
         return hash((self._compute_spectrum_hash(), self._model_pixel_res,
                      getattr(self, '_line_list_version', 0)))
 
-    def _load_from_user_save_data(self, kwargs: Dict[str, Any]):
+    def _load_from_user_save_data(self, kwargs: dict[str, Any]):
         """Load parameters from user save data"""
         usd = self.user_save_data
         self.name = usd.get('Molecule Name', kwargs.get('name', 'Unknown Molecule'))
-        self.filepath = usd.get('File Path', kwargs.get('filepath', None))
+        self.filepath = usd.get('File Path', kwargs.get('filepath'))
         self.displaylabel = usd.get('Molecule Label', self.name)
-        self._temp_val = usd.get('Temp', kwargs.get('temp', None))
-        self._radius_val = usd.get('Rad', kwargs.get('radius', None))
-        self._n_mol_val = usd.get('N_Mol', kwargs.get('n_mol', None))
-        self.color = usd.get('Color', kwargs.get('color', None))
+        self._temp_val = usd.get('Temp', kwargs.get('temp'))
+        self._radius_val = usd.get('Rad', kwargs.get('radius'))
+        self._n_mol_val = usd.get('N_Mol', kwargs.get('n_mol'))
+        self.color = usd.get('Color', kwargs.get('color'))
         self._is_visible = usd.get('Vis', kwargs.get('is_visible', True))
         self._is_bold = self._to_bool(kwargs.get('is_bold', False))  # display-only; not persisted to save files
 
@@ -307,7 +330,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         self.scale_number = self.initial_molecule_parameters.get('scale_number', 1.0)
         self.radius_init = self.initial_molecule_parameters.get('radius_init', self._radius_val if self._radius_val is not None else 1.0)
 
-    def _load_from_kwargs(self, kwargs: Dict[str, Any]):
+    def _load_from_kwargs(self, kwargs: dict[str, Any]):
         """Load parameters from kwargs"""
         self.name = kwargs.get('name', kwargs.get('displaylabel', kwargs.get('filepath', 'Unknown Molecule')))
         # Prefer line_data_source over hitran_data for the filepath
@@ -318,7 +341,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         self._temp_val = kwargs.get('temp', self.initial_molecule_parameters.get('t_kin', 300.0))
         self._radius_val = kwargs.get('radius', self.initial_molecule_parameters.get('radius_init', 1.0))
         self._n_mol_val = kwargs.get('n_mol', self.initial_molecule_parameters.get('n_mol', None))
-        self.color = kwargs.get('color', None)
+        self.color = kwargs.get('color')
         self._is_visible = kwargs.get('is_visible', True)
         self._is_bold = self._to_bool(kwargs.get('is_bold', False))
 
@@ -447,9 +470,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         # Build the instrumental profile object, then delegate the quadrature
         # combination with Keplerian FWHM to Spectrum.build_R_func.
         # ------------------------------------------------------------------
-        from iSLAT.Modules.DataProcessing.InstrumentalProfiles import (
-            PROFILE_REGISTRY, ConstantProfile
-        )
+        from iSLAT.Modules.DataProcessing.InstrumentalProfiles import PROFILE_REGISTRY, ConstantProfile
         profile_key = self._instrumental_profile_key or 'constant'
         profile_cls = PROFILE_REGISTRY.get(profile_key, ConstantProfile)
         profile = profile_cls(self._fwhm) if profile_key == 'constant' else profile_cls()
@@ -548,16 +569,16 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
     @overload
     def get_flux(
         self,
-        wavelength_array: Optional[np.ndarray] = ...,
+        wavelength_array: np.ndarray | None = ...,
         *,
         return_wavelengths: Literal[True],
         interpolate_to_input: bool = ...,
-    ) -> Tuple[np.ndarray, np.ndarray]: ...
+    ) -> tuple[np.ndarray, np.ndarray]: ...
 
     @overload
     def get_flux(
         self,
-        wavelength_array: Optional[np.ndarray] = ...,
+        wavelength_array: np.ndarray | None = ...,
         *,
         return_wavelengths: Literal[False] = ...,
         interpolate_to_input: bool = ...,
@@ -566,17 +587,17 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
     @overload
     def get_flux(
         self,
-        wavelength_array: Optional[np.ndarray] = ...,
+        wavelength_array: np.ndarray | None = ...,
         return_wavelengths: bool = ...,
         interpolate_to_input: bool = ...,
-    ) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]: ...
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]: ...
 
     def get_flux(
         self,
-        wavelength_array: Optional[np.ndarray] = None,
+        wavelength_array: np.ndarray | None = None,
         return_wavelengths: bool = False,
         interpolate_to_input: bool = False,
-    ) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]:
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         """Get flux data with RV shift properly applied.
         
         The RV shift works by:
@@ -720,11 +741,11 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
 
     def get_tau(
         self,
-        wavelength_array: Optional[np.ndarray] = None,
+        wavelength_array: np.ndarray | None = None,
         return_wavelengths: bool = False,
         interpolate_to_input: bool = False,
         normalization: str = "area",
-    ) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]:
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         """Get the convolved optical-depth profile with RV shift applied.
 
         This mirrors :meth:`get_flux` but returns an optical-depth profile
@@ -900,7 +921,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         self._notify_my_parameter_change('is_bold', old_value, self._is_bold)
 
     @property
-    def line_list(self) -> Optional[MoleculeLineList]:
+    def line_list(self) -> MoleculeLineList | None:
         '''Access the MoleculeLineList, loading it if necessary.'''
         self._ensure_lines_loaded()
         return self.lines
@@ -912,7 +933,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         return self.lines.partition if self.lines is not None else None
 
     @staticmethod
-    def _partition_signature(partition) -> Optional[Tuple]:
+    def _partition_signature(partition) -> tuple | None:
         """Hashable summary used as old/new value in change notifications."""
         if partition is None:
             return None
@@ -979,7 +1000,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         self._intensity_calculation_method = value
         self._notify_my_parameter_change('intensity_calculation_method', old_value, self._intensity_calculation_method)
 
-    def bulk_update_parameters(self, parameter_dict: Dict[str, Any], skip_notification: bool = False):
+    def bulk_update_parameters(self, parameter_dict: dict[str, Any], skip_notification: bool = False):
         if not parameter_dict:
             return
             
@@ -1070,7 +1091,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
                 if old_value != new_value:
                     self._notify_my_parameter_change(param_name, old_value, new_value)
     
-    def copy_parameters(self) -> Dict[str, Any]:
+    def copy_parameters(self) -> dict[str, Any]:
         """Return a snapshot dict of this molecule's ``COPY_PARAMS`` values."""
         return {p: getattr(self, p) for p in self.COPY_PARAMS if hasattr(self, p)}
 

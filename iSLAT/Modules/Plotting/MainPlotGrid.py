@@ -8,25 +8,31 @@ Layout (GridSpec 2x2):
 
 The grid can be used entirely standalone in a notebook / script, or its axes can be shared with the GUI embedding layer.
 """
-from typing import Optional, Tuple, List, Dict, Any, NamedTuple, Union, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, NamedTuple, Optional
+
 import numpy as np
 import pandas as pd
-
-import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure
-from matplotlib.lines import Line2D
 
 from .ArtistTags import (
-    MOLECULE_TAG, OBSERVED_TAG, SUMMED_TAG, iter_molecule_lines, iter_tagged, remove_molecule_lines,
-    remove_tagged, set_molecule_visible,
+    MOLECULE_TAG,
+    OBSERVED_TAG,
+    SUMMED_TAG,
+    iter_molecule_lines,
+    iter_tagged,
+    remove_molecule_lines,
+    remove_tagged,
+    set_molecule_visible,
 )
 from .BasePlot import BasePlot
 from .CompositePlot import CompositePlot
-from .ModelOverlays import (
-    build_molecule_traces, draw_summed_fill, resolve_matched_sampling, summed_model_flux,
-)
 from .LineInspectionPlot import LineInspectionPlot
+from .ModelOverlays import (
+    build_molecule_traces,
+    draw_summed_fill,
+    resolve_matched_sampling,
+    summed_model_flux,
+)
 from .PopulationDiagramPlot import PopulationDiagramPlot
 from .SpectrumPanel import SpectrumPanel
 
@@ -44,15 +50,15 @@ class _SpectrumRender(NamedTuple):
     """What the last full render of the spectrum panel drew, so the models can be updated in place."""
     wave: np.ndarray
     flux: np.ndarray
-    error: Optional[np.ndarray]
-    x_range: Tuple[float, float]
-    lines: Tuple[Any, ...]   # the molecule model lines it drew, in order
-    fills: Tuple[Any, ...]   # the summed fill it drew (empty when none)
+    error: np.ndarray | None
+    x_range: tuple[float, float]
+    lines: tuple[Any, ...]   # the molecule model lines it drew, in order
+    fills: tuple[Any, ...]   # the summed fill it drew (empty when none)
 
-def _copy_or_none(a: Optional[np.ndarray]) -> Optional[np.ndarray]:
+def _copy_or_none(a: np.ndarray | None) -> np.ndarray | None:
     return None if a is None else np.array(a, copy=True)
 
-def _same_values(a: Optional[np.ndarray], b: Optional[np.ndarray]) -> bool:
+def _same_values(a: np.ndarray | None, b: np.ndarray | None) -> bool:
     """True when *a* and *b* are both ``None`` or hold the same values (NaNs included)."""
     if a is None or b is None:
         return a is b
@@ -124,18 +130,18 @@ class MainPlotGrid(CompositePlot):
         flux_data: np.ndarray,
         molecules: Optional["MoleculeDict"] = None,
         active_molecule: Optional["Molecule"] = None,
-        error_data: Optional[np.ndarray] = None,
-        spectrum_range: Optional[Tuple[float, float]] = None,
-        inspection_range: Optional[Tuple[float, float]] = None,
-        inspection_molecules: Optional[Union[bool, List[str]]] = None,
-        line_data: Optional[List[Tuple["MoleculeLine", float, Any]]] = None,
-        line_list: Optional[pd.DataFrame] = None,
-        atomic_lines: Optional[pd.DataFrame] = None,
-        figsize: Optional[Tuple[float, float]] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
-        ax_spectrum: Optional[Axes] = None,
-        ax_inspection: Optional[Axes] = None,
-        ax_popdiagram: Optional[Axes] = None,
+        error_data: np.ndarray | None = None,
+        spectrum_range: tuple[float, float] | None = None,
+        inspection_range: tuple[float, float] | None = None,
+        inspection_molecules: bool | list[str] | None = None,
+        line_data: list[tuple["MoleculeLine", float, Any]] | None = None,
+        line_list: pd.DataFrame | None = None,
+        atomic_lines: pd.DataFrame | None = None,
+        figsize: tuple[float, float] | None = None,
+        wave_data_obs: np.ndarray | None = None,
+        ax_spectrum: Axes | None = None,
+        ax_inspection: Axes | None = None,
+        ax_popdiagram: Axes | None = None,
         **kwargs,
     ):
         # When all three axes are supplied we are in "borrowed-axes" mode:
@@ -172,20 +178,20 @@ class MainPlotGrid(CompositePlot):
         self._borrowed_axes: bool = borrowed
 
         # Panel axes - either injected (borrowed) or created in generate_plot
-        self.ax_spectrum: Optional[Axes] = ax_spectrum
-        self.ax_inspection: Optional[Axes] = ax_inspection
-        self.ax_popdiagram: Optional[Axes] = ax_popdiagram
+        self.ax_spectrum: Axes | None = ax_spectrum
+        self.ax_inspection: Axes | None = ax_inspection
+        self.ax_popdiagram: Axes | None = ax_popdiagram
 
         # Persistent panel objects (created lazily in _render_* methods;
         # reused across calls so artists are mutated rather than rebuilt).
-        self.spectrum_panel: Optional[SpectrumPanel] = None
-        self.inspection_panel: Optional[LineInspectionPlot] = None
-        self.pop_diagram_panel: Optional[PopulationDiagramPlot] = None
+        self.spectrum_panel: SpectrumPanel | None = None
+        self.inspection_panel: LineInspectionPlot | None = None
+        self.pop_diagram_panel: PopulationDiagramPlot | None = None
         # Tracks the current PopulationDiagramPlot mode so we know when
         # to recreate the panel rather than just mutating its attributes.
-        self._pdp_mode: Optional[str] = None  # 'molecule' | 'molecules'
+        self._pdp_mode: str | None = None  # 'molecule' | 'molecules'
         # Set by every full render of the spectrum panel (see update_models_in_place).
-        self._spectrum_render: Optional[_SpectrumRender] = None
+        self._spectrum_render: _SpectrumRender | None = None
 
     # ------------------------------------------------------------------
     @staticmethod
@@ -402,7 +408,7 @@ class MainPlotGrid(CompositePlot):
             tuple(iter_molecule_lines(ax)), tuple(iter_tagged(ax, SUMMED_TAG, lines=False)),
         )
 
-    def _spectrum_x_range(self) -> Tuple[float, float]:
+    def _spectrum_x_range(self) -> tuple[float, float]:
         """Wavelength range drawn on the spectrum panel.
 
         Priority: explicit ``spectrum_range`` > the data range widened to the
@@ -509,6 +515,40 @@ class MainPlotGrid(CompositePlot):
         return True
 
     # ------------------------------------------------------------------
+    @staticmethod
+    def _obs_or(wave_data_obs: np.ndarray | None, wave_data: np.ndarray) -> np.ndarray:
+        return np.asarray(wave_data_obs) if wave_data_obs is not None else wave_data
+
+    def _reuse_panel(self, panel: "BasePlot", ax: Axes, **attrs: Any) -> "BasePlot":
+        """Point the reused *panel* at *ax* with this grid's theme and the given attributes."""
+        for name, value in attrs.items():
+            setattr(panel, name, value)
+        panel.theme = self.theme
+        panel._external_ax = ax
+        return panel
+
+    def _inspection_plot(self, ax: Axes, **attrs: Any) -> LineInspectionPlot:
+        """The inspection panel on *ax* with *attrs*: created on first use, then reused."""
+        if self.inspection_panel is None:
+            self.inspection_panel = LineInspectionPlot(ax=ax, fig=self.fig, theme=self.theme, **attrs)
+            self._register_panel("inspection", self.inspection_panel)
+            return self.inspection_panel
+        return self._reuse_panel(self.inspection_panel, ax, **attrs)
+
+    def _population_plot(self, ax: Axes, mode: str, **attrs: Any) -> "PopulationDiagramPlot":
+        """The population panel on *ax* with *attrs*, rebuilt when *mode* changes.
+
+        *mode* is ``"molecule"`` or ``"molecules"``: a panel takes only one
+        source, fixed when it is created.
+        """
+        if self.pop_diagram_panel is None or self._pdp_mode != mode:
+            self._close_pop_diagram_panel()
+            self.pop_diagram_panel = PopulationDiagramPlot(ax=ax, fig=self.fig, theme=self.theme, **attrs)
+            self._pdp_mode = mode
+            self._register_panel("popdiagram", self.pop_diagram_panel)
+            return self.pop_diagram_panel
+        return self._reuse_panel(self.pop_diagram_panel, ax, **attrs)
+
     def _render_inspection_panel(self) -> None:
         ax = self.ax_inspection
 
@@ -551,41 +591,11 @@ class MainPlotGrid(CompositePlot):
             # Default (None / False): only the active molecule
             lip_molecule = self.active_molecule
 
-        # Create the LineInspectionPlot on the first call; on subsequent
-        # calls mutate its attributes so the same panel object is reused.
-        if self.inspection_panel is None:
-            self.inspection_panel = LineInspectionPlot(
-                wave_data=self.wave_data,
-                flux_data=self.flux_data,
-                xmin=xmin,
-                xmax=xmax,
-                error_data=self.error_data,
-                molecule=lip_molecule,
-                molecules=lip_molecules,
-                line_data=self.line_data,
-                wave_data_obs=self.wave_data_obs,
-                ax=ax,
-                theme=self.theme,
-            )
-            self._register_panel("inspection", self.inspection_panel)
-        else:
-            self.inspection_panel.wave_data = self.wave_data
-            self.inspection_panel.flux_data = self.flux_data
-            self.inspection_panel.xmin = xmin
-            self.inspection_panel.xmax = xmax
-            self.inspection_panel.error_data = self.error_data
-            self.inspection_panel.molecule = lip_molecule
-            self.inspection_panel.molecules = lip_molecules
-            self.inspection_panel.line_data = self.line_data
-            self.inspection_panel.wave_data_obs = (
-                np.asarray(self.wave_data_obs)
-                if self.wave_data_obs is not None
-                else self.wave_data
-            )
-            self.inspection_panel.theme = self.theme
-            # Ensure the panel targets the correct axes object.
-            self.inspection_panel._external_ax = ax
-
+        self._inspection_plot(
+            ax, wave_data=self.wave_data, flux_data=self.flux_data, xmin=xmin, xmax=xmax,
+            error_data=self.error_data, molecule=lip_molecule, molecules=lip_molecules,
+            line_data=self.line_data, wave_data_obs=self._obs_or(self.wave_data_obs, self.wave_data),
+        )
         self.inspection_panel.generate_plot()
 
     # ------------------------------------------------------------------
@@ -626,30 +636,8 @@ class MainPlotGrid(CompositePlot):
             ax.set_title("Population Diagram -- no molecule selected")
             return
 
-        # Recreate the panel only when the mode switches (molecule ↔ molecules),
-        # since PopulationDiagramPlot enforces mutual exclusivity at construction.
-        # Otherwise reuse the existing instance by mutating its attributes.
-        if self.pop_diagram_panel is None or self._pdp_mode != new_mode:
-            self._close_pop_diagram_panel()
-            self.pop_diagram_panel = PopulationDiagramPlot(
-                molecule=pdp_molecule,
-                molecules=pdp_molecules,
-                highlight_lines=self.line_data,
-                ax=ax,
-                theme=self.theme,
-            )
-            self._pdp_mode = new_mode
-            self._register_panel("popdiagram", self.pop_diagram_panel)
-        else:
-            if new_mode == "molecule":
-                self.pop_diagram_panel.molecule = pdp_molecule
-            else:
-                self.pop_diagram_panel.molecules = pdp_molecules
-            self.pop_diagram_panel.highlight_lines = self.line_data
-            self.pop_diagram_panel.theme = self.theme
-            # Ensure the panel targets the correct axes object.
-            self.pop_diagram_panel._external_ax = ax
-
+        source = {"molecule": pdp_molecule} if new_mode == "molecule" else {"molecules": pdp_molecules}
+        self._population_plot(ax, new_mode, highlight_lines=self.line_data, **source)
         self.pop_diagram_panel.generate_plot()
 
     # ------------------------------------------------------------------
@@ -665,8 +653,8 @@ class MainPlotGrid(CompositePlot):
 
     def set_spectrum_range(
         self,
-        xmin: Optional[float] = None,
-        xmax: Optional[float] = None,
+        xmin: float | None = None,
+        xmax: float | None = None,
     ) -> None:
         """Set the wavelength range for the top spectrum panel.
 
@@ -682,7 +670,7 @@ class MainPlotGrid(CompositePlot):
             self._render_spectrum_panel()
 
     def set_inspection_molecules(
-        self, molecules: Optional[Union[bool, List[str]]] = None,
+        self, molecules: bool | list[str] | None = None,
     ) -> None:
         """Control which molecules appear in the inspection panel.
 
@@ -702,12 +690,12 @@ class MainPlotGrid(CompositePlot):
     # ==================================================================
     def update_data(
         self,
-        wave_data: Optional[np.ndarray] = None,
-        flux_data: Optional[np.ndarray] = None,
+        wave_data: np.ndarray | None = None,
+        flux_data: np.ndarray | None = None,
         molecules: Optional["MoleculeDict"] = None,
         active_molecule: Optional["Molecule"] = None,
-        error_data: Optional[np.ndarray] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
+        wave_data_obs: np.ndarray | None = None,
     ) -> None:
         """Replace data arrays in-place and refresh all panels.
 
@@ -747,7 +735,7 @@ class MainPlotGrid(CompositePlot):
         self,
         molecule_name: str,
         visible: bool,
-        ax: Optional[Axes] = None,
+        ax: Axes | None = None,
     ) -> bool:
         """Toggle visibility of an already-plotted molecule on *ax*.
 
@@ -772,7 +760,7 @@ class MainPlotGrid(CompositePlot):
     def remove_molecule_lines(
         self,
         molecule_name: str,
-        ax: Optional[Axes] = None,
+        ax: Axes | None = None,
     ) -> None:
         """Remove all ``Line2D`` artists for *molecule_name* from *ax*.
 
@@ -788,7 +776,7 @@ class MainPlotGrid(CompositePlot):
             return
         remove_molecule_lines(target, molecule_name)
 
-    def clear_all_molecule_lines(self, ax: Optional[Axes] = None) -> None:
+    def clear_all_molecule_lines(self, ax: Axes | None = None) -> None:
         """Remove every molecule-tagged ``Line2D`` from *ax*.
 
         Parameters
@@ -901,8 +889,8 @@ class MainPlotGrid(CompositePlot):
     # ==================================================================
     def render_active_line_markers(
         self,
-        line_data: List[Tuple["MoleculeLine", float, Any]],
-        active_lines: List[Any],
+        line_data: list[tuple["MoleculeLine", float, Any]],
+        active_lines: list[Any],
         max_y: float,
         *,
         threshold: float = 0.0,
@@ -928,8 +916,8 @@ class MainPlotGrid(CompositePlot):
 
     def render_active_line_scatter(
         self,
-        line_data: List[Tuple["MoleculeLine", float, Any]],
-        active_lines: List[Any],
+        line_data: list[tuple["MoleculeLine", float, Any]],
+        active_lines: list[Any],
         molecule: "Molecule",
         *,
         threshold: float = 0.0,
@@ -960,11 +948,11 @@ class MainPlotGrid(CompositePlot):
         xmin: float,
         xmax: float,
         active_molecule: Optional["Molecule"] = None,
-        fit_result: Optional[Any] = None,
+        fit_result: Any | None = None,
         molecules: Optional["MoleculeDict"] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        wave_data_obs: np.ndarray | None = None,
         legend_visible: bool = True,
-        additional_molecules: Optional[List["Molecule"]] = None,
+        additional_molecules: list["Molecule"] | None = None,
     ) -> None:
         """Render the line-inspection panel (ax_inspection) with observed
         data and the active molecule model.
@@ -1006,34 +994,11 @@ class MainPlotGrid(CompositePlot):
         if wave_data_obs is None:
             wave_data_obs = self.wave_data_obs
 
-        # Reuse / create a LineInspectionPlot delegate
-        if self.inspection_panel is None:
-            self.inspection_panel = LineInspectionPlot(
-                wave_data=wave_data,
-                flux_data=flux_data,
-                xmin=xmin,
-                xmax=xmax,
-                molecule=active_molecule,
-                molecules=molecules,
-                wave_data_obs=wave_data_obs,
-                ax=ax,
-                fig=self.fig,
-                theme=self.theme,
-                render_all_visible=False,
-            )
-        else:
-            self.inspection_panel.wave_data = wave_data
-            self.inspection_panel.flux_data = flux_data
-            self.inspection_panel.xmin = xmin
-            self.inspection_panel.xmax = xmax
-            self.inspection_panel.molecule = active_molecule
-            self.inspection_panel.molecules = molecules
-            self.inspection_panel.wave_data_obs = (
-                np.asarray(wave_data_obs) if wave_data_obs is not None
-                else wave_data
-            )
-            self.inspection_panel.render_all_visible = False
-            self.inspection_panel.theme = self.theme
+        self._inspection_plot(
+            ax, wave_data=wave_data, flux_data=flux_data, xmin=xmin, xmax=xmax,
+            molecule=active_molecule, molecules=molecules,
+            wave_data_obs=self._obs_or(wave_data_obs, wave_data), render_all_visible=False,
+        )
         self.inspection_panel.generate_plot()
 
         # Overlay additional (comparison) molecules in their own colors
@@ -1049,8 +1014,6 @@ class MainPlotGrid(CompositePlot):
 
         # Overlay fit results if present
         if fit_result is not None:
-            current_ylim = ax.get_ylim()
-            max_y = current_ylim[1] / 1.1 if current_ylim[1] > 0 else 0.15
             self.inspection_panel.render_fit_results(
                 ax, fit_result, xmin, xmax,
                 legend_visible=legend_visible,
@@ -1063,60 +1026,29 @@ class MainPlotGrid(CompositePlot):
     ) -> None:
         """Render the base population diagram on ``ax_popdiagram``.
 
-        Includes a simple cache so repeated calls with the same molecule
-        and unchanged parameters are skipped.
+        The panel redraws only when something it depends on changed (see
+        :meth:`PopulationDiagramPlot.refresh`), so repeated calls with the
+        same molecule and unchanged parameters are cheap.  A panel in
+        all-molecules mode (set from its context menu) stays in that mode
+        and redraws when any of its molecules changed.
 
         Parameters
         ----------
         molecule : Molecule
             The molecule to visualise.
         force_redraw : bool
-            When *True* the cache is bypassed.
+            When *True* the panel redraws even if nothing changed.
         """
         ax = self.ax_popdiagram
         if ax is None:
             return
 
-        # Cache check - skip re-render if molecule and parameters unchanged,
-        # unless the panel now shows a different single molecule (its own
-        # set_molecule, e.g. from the context menu, or a full refresh can swap
-        # it behind this cache).  All-molecules mode (no single molecule) keeps
-        # the skip.
-        current_hash = None
-        if molecule is not None and hasattr(molecule, '_compute_intensity_hash'):
-            current_hash = (molecule.name, molecule._compute_intensity_hash())
-
-        if not hasattr(self, '_pdp_molecule'):
-            self._pdp_molecule = None
-            self._pdp_cache_key = None
-
-        panel = self.pop_diagram_panel
-        if (not force_redraw
-                and self._pdp_molecule is molecule
-                and panel is not None
-                and (panel.molecule is None or panel.molecule is molecule)
-                and current_hash is not None
-                and self._pdp_cache_key == current_hash):
-            return
-
-        self._pdp_molecule = molecule
-        self._pdp_cache_key = current_hash
-
         try:
-            if self.pop_diagram_panel is None or self._pdp_mode != "molecule":
-                self._close_pop_diagram_panel()
-                self.pop_diagram_panel = PopulationDiagramPlot(
-                    molecule=molecule,
-                    ax=ax,
-                    fig=self.fig,
-                    theme=self.theme,
-                )
-                self._pdp_mode = "molecule"
-            else:
-                self.pop_diagram_panel.molecule = molecule
-                self.pop_diagram_panel.theme = self.theme
-            self.pop_diagram_panel.generate_plot()
-        except Exception as e:
+            # A panel switched to all molecules (its context menu) keeps its molecules.
+            all_mode = self._pdp_mode == "molecule" and getattr(self.pop_diagram_panel, "_all_molecules_mode", False)
+            panel = self._population_plot(ax, "molecule", **({} if all_mode else {"molecule": molecule}))
+            panel.refresh(force=force_redraw)
+        except Exception:
             ax.clear()
             mol_label = (
                 BasePlot.get_molecule_display_name(molecule) if molecule
@@ -1132,7 +1064,7 @@ class MainPlotGrid(CompositePlot):
         xmax: float,
         max_y: float,
         *,
-        user_settings: Optional[Dict[str, Any]] = None,
+        user_settings: dict[str, Any] | None = None,
         legend_visible: bool = True,
     ) -> None:
         """Overlay Gaussian-fit results on the line-inspection panel.
@@ -1154,40 +1086,8 @@ class MainPlotGrid(CompositePlot):
             from .SpectrumPanel import SpectrumPanel as _SP
             _SP._clear_old_fit_results(ax, xmin, xmax)
 
-    def clear_active_lines(self, active_lines: List[Any]) -> None:
-        """Remove all active-line artists (vlines, text, scatter) and clear the list.
-
-        Overrides :meth:`BasePlot.clear_active_lines` to handle all three
-        artist types (vline, text, scatter) stored across both the
-        inspection and population-diagram panels.
-
-        Parameters
-        ----------
-        active_lines : list
-            Mutable list of ``[line_artist, text_artist, scatter_artist, info_dict]``
-            entries.  The list is cleared in-place.
-        """
-        seen_scatter = set()
-        for entry in active_lines:
-            vline, text = entry[0], entry[1]
-            sc = entry[2] if len(entry) > 2 else None
-            for artist in (vline, text):
-                if artist is not None and getattr(artist, 'axes', None) is not None:
-                    try:
-                        artist.remove()
-                    except (ValueError, AttributeError):
-                        pass
-            if sc is not None and id(sc) not in seen_scatter:
-                seen_scatter.add(id(sc))
-                if getattr(sc, 'axes', None) is not None:
-                    try:
-                        sc.remove()
-                    except (ValueError, AttributeError):
-                        pass
-        active_lines.clear()
-
-        # Clear the pop-diagram scatter cache so the next generate_plot() call
-        # (e.g. from _render_population_diagram_base) does NOT re-render the
-        # active-line scatter that was just removed.
+    def clear_active_lines(self, active_lines: list[Any]) -> None:
+        """Remove the active-line artists of both lower panels and drop the population diagram's cache."""
+        super().clear_active_lines(active_lines)
         if self.pop_diagram_panel is not None:
             self.pop_diagram_panel._active_lines_cache = None

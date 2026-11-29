@@ -8,29 +8,29 @@ With ``show_flux=True`` each row also gets a :class:`SpectrumPanel` directly ben
 
 Can also be combined with :class:`FullSpectrumPlot` using the ``+`` operator or :meth:`stack_with` to produce a composite flux + τ overview.
 """
+from collections.abc import Callable
 from functools import partial
-from typing import Optional, Tuple, List, Dict, Any, Callable, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Optional
 
 import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.gridspec import GridSpecFromSubplotSpec
 from matplotlib.ticker import MaxNLocator
 
-from .StackedSpectralPanel import StackedSpectralPanel
-from .SpectralPanel import SpectralPanel, GapMode
-from .SpectrumPanel import SpectrumPanel
+from .ModelOverlays import build_molecule_traces
 from .OpticalDepthPanel import (
-    OpticalDepthPanel,
     FRACTION_YLIM,
+    OpticalDepthPanel,
     tau_axis_label,
     tau_normalization,
+    tau_ylim,
 )
-from .BasePlot import BasePlot
-from .ModelOverlays import build_molecule_traces, summed_model_flux
+from .SpectralPanel import SpectralPanel
+from .StackedSpectralPanel import StackedSpectralPanel
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
+
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 #: Height (inches) of one τ panel when the figure size is computed automatically.
@@ -90,16 +90,20 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
     **kwargs
         Forwarded to :class:`StackedSpectralPanel`.
     """
+    #: Per-cell Y limits of the flux sub-panels (``None``: no flux sub-panels).
+    _flux_ylims: list[tuple[float, float]] | None = None
+
+    default_fig_width = 12.0
 
     def __init__(
         self,
         wave_data: np.ndarray,
         flux_data: np.ndarray,
         molecules: Optional["MoleculeDict"] = None,
-        error_data: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
         n_panels: int = 10,
-        step: Optional[float] = None,
-        xlim_range: Optional[Tuple[float, float]] = None,
+        step: float | None = None,
+        xlim_range: tuple[float, float] | None = None,
         ymax_factor: float = 0.2,
         uniform_ylim: bool = False,
         display_mode: str = "profile",
@@ -110,8 +114,8 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         fraction_min_tau: float = 1e-6,
         show_flux: bool = False,
         flux_height_ratio: float = 1.0,
-        figsize: Optional[Tuple[float, float]] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        figsize: tuple[float, float] | None = None,
+        wave_data_obs: np.ndarray | None = None,
         **kwargs,
     ):
         flux_height_ratio = float(flux_height_ratio)
@@ -133,13 +137,10 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
             ymax_factor=ymax_factor,
             uniform_ylim=uniform_ylim,
             figsize=figsize,
+            wave_data_obs=wave_data_obs,
             **kwargs,
         )
 
-        self.wave_data_obs: np.ndarray = (
-            np.asarray(wave_data_obs) if wave_data_obs is not None
-            else self.wave_data
-        )
         self.display_mode = display_mode
         self.log_scale = log_scale
         self.show_total = show_total
@@ -148,12 +149,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         self.fraction_min_tau = fraction_min_tau
         self.show_flux = bool(show_flux)
         self.flux_height_ratio = flux_height_ratio
-
-        if figsize is None:
-            self._figsize = (12, self.row_height * len(self._panel_edges))
-
-        # Per-row axes: {idx: tau_ax} or, with show_flux, {idx: (tau_ax, flux_ax)}
-        self.subplots: Dict[int, Any] = {}
+        # self.subplots holds {idx: tau_ax}, or with show_flux {idx: (tau_ax, flux_ax)}.
 
     @property
     def y_axis_label(self) -> str:
@@ -169,14 +165,14 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
     # ------------------------------------------------------------------
     # Axes accessors
     # ------------------------------------------------------------------
-    def get_tau_axes(self) -> Dict[int, Axes]:
+    def get_tau_axes(self) -> dict[int, Axes]:
         """Return ``{row_index: Axes}`` for the τ panels."""
         return {
             idx: (val[0] if isinstance(val, tuple) else val)
             for idx, val in self.subplots.items()
         }
 
-    def get_flux_axes(self) -> Dict[int, Axes]:
+    def get_flux_axes(self) -> dict[int, Axes]:
         """Return ``{row_index: Axes}`` for the flux sub-panels (empty unless *show_flux*)."""
         return {
             idx: val[1]
@@ -185,52 +181,12 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         }
 
     # ------------------------------------------------------------------
-    # Public data mutator (for interactive reuse)
-    # ------------------------------------------------------------------
-    def update_data(
-        self,
-        wave_data: np.ndarray,
-        flux_data: np.ndarray,
-        molecules: Optional["MoleculeDict"] = None,
-        error_data: Optional[np.ndarray] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
-    ) -> bool:
-        """Replace the data arrays and recompute the panel layout.
-
-        The wavelength range (``_xlim_start`` / ``_xlim_end``) is kept, as in
-        :meth:`FullSpectrumPlot.update_data`.  Call :meth:`generate_plot`
-        afterwards to re-render.
-
-        Returns *True* if the panel edges changed.
-        """
-        self.wave_data = np.asarray(wave_data)
-        self.flux_data = np.asarray(flux_data)
-        self.wave_data_obs = (
-            np.asarray(wave_data_obs) if wave_data_obs is not None
-            else self.wave_data
-        )
-        if molecules is not None:
-            self.molecules = molecules
-        self.error_data = np.asarray(error_data) if error_data is not None else None
-
-        old_edges = self._panel_edges.copy()
-        if len(self._panel_edges) == 0:
-            self._xlim_start = float(np.nanmin(self.wave_data))
-            self._xlim_end = float(np.nanmax(self.wave_data))
-        self._compute_panel_layout()
-
-        return (
-            len(old_edges) != len(self._panel_edges)
-            or not np.allclose(old_edges, self._panel_edges, atol=1e-6)
-        )
-
-    # ------------------------------------------------------------------
     # Molecule cache helpers
     # ------------------------------------------------------------------
     def _build_mol_data_cache(
         self,
-        getter: Callable[..., Tuple[Optional[np.ndarray], Optional[np.ndarray]]],
-    ) -> Tuple[List[tuple], List[str], List[str]]:
+        getter: Callable[..., tuple[np.ndarray | None, np.ndarray | None]],
+    ) -> tuple[list[tuple], list[str], list[str]]:
         """Pre-compute per-molecule ``(wavelengths, values)`` with *getter*.
 
         *getter* is :meth:`BasePlot.get_molecule_tau_data` or
@@ -240,13 +196,12 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         ``(wavelengths, values, color, label, name)``.
         """
         return build_molecule_traces(
-            self.molecules, self.wave_data, getter,
-            getattr(self, "wave_data_obs", self.wave_data),
+            self.molecules, self.wave_data, getter, self.wave_data_obs,
         )
 
     def _build_mol_tau_cache(
         self,
-    ) -> Tuple[List[tuple], List[str], List[str]]:
+    ) -> tuple[list[tuple], list[str], list[str]]:
         """Pre-compute molecule tau data, labels, and colors.
 
         The tau is in the normalization of :attr:`display_mode` (τ per
@@ -261,7 +216,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
             normalization=tau_normalization(self.display_mode),
         ))
 
-    def _build_mol_flux_cache(self) -> List[tuple]:
+    def _build_mol_flux_cache(self) -> list[tuple]:
         """Pre-compute the molecule model fluxes for the flux sub-panels.
 
         Entries are ``(wavelengths, flux, color, label, name)``, the format
@@ -270,67 +225,23 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         cache, _labels, _colors = self._build_mol_data_cache(self.get_molecule_spectrum_data)
         return cache
 
-    def _summed_model_flux(self) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
-        """Return the visible molecules' summed model ``(wave, flux)``, or ``(None, None)``."""
-        return summed_model_flux(self.molecules, self.wave_data_obs)
-
     # ------------------------------------------------------------------
     # Y-limit functions
     # ------------------------------------------------------------------
-    def _tau_ylim_fn(self, mask: np.ndarray) -> Tuple[float, float]:
-        """Per-panel y-limit function driven by pre-computed tau cache.
-
-        Falls back to a simple default if the cache is not yet available.
-        Shares (``"fraction"`` mode) always span 0 to 1.
-        """
+    def _tau_ylim_fn(self, mask: np.ndarray) -> tuple[float, float]:
+        """Per-panel τ limits from the cached traces (see :func:`tau_ylim`); shares always span 0 to 1."""
         if self.display_mode == "fraction":
             return FRACTION_YLIM
         cache = getattr(self, "_mol_tau_cache", [])
-        if not cache:
+        if not cache or not np.any(mask):
             return (self.tau_floor, 1.0) if self.log_scale else (0.0, 1.0)
+        wave = self.wave_data[mask]
+        return tau_ylim(cache, float(np.nanmin(wave)), float(np.nanmax(wave)),
+                        stacked=self.stacked_fill, log_scale=self.log_scale, tau_floor=self.tau_floor)
 
-        xmin = float(np.nanmin(self.wave_data[mask])) if np.any(mask) else 0.0
-        xmax = float(np.nanmax(self.wave_data[mask])) if np.any(mask) else 1.0
-
-        max_tau = 0.0
-        for m_lam, m_tau, *_ in cache:
-            m_mask = (m_lam >= xmin) & (m_lam <= xmax)
-            if np.any(m_mask):
-                finite = np.isfinite(m_tau[m_mask])
-                if np.any(finite):
-                    # Use sum if stacked to get total height
-                    max_tau = max(max_tau, float(np.nanmax(m_tau[m_mask][finite])))
-
-        # For stacked fill, sum contributions at peak
-        if self.stacked_fill and len(cache) > 1:
-            sum_tau = None
-            for m_lam, m_tau, *_ in cache:
-                m_mask = (m_lam >= xmin) & (m_lam <= xmax)
-                if np.any(m_mask):
-                    seg = m_tau[m_mask]
-                    if sum_tau is None:
-                        sum_tau = np.zeros_like(seg)
-                    if len(seg) == len(sum_tau):
-                        sum_tau = sum_tau + seg
-            if sum_tau is not None and len(sum_tau) > 0:
-                finite = np.isfinite(sum_tau)
-                if np.any(finite):
-                    max_tau = float(np.nanmax(sum_tau[finite]))
-
-        if max_tau <= 0:
-            max_tau = 1.0
-
-        if self.log_scale:
-            return (self.tau_floor, max_tau * 2.0)
-        return (0.0, max_tau * 1.1)
-
-    def _flux_ylim_fn(self, mask: np.ndarray) -> Tuple[float, float]:
-        """Per-panel flux sub-panel limits: the observed flux, as in :class:`FullSpectrumPlot`."""
-        return self._default_ylim_fn(self.wave_data, self.flux_data, mask, self.ymax_factor)
-
-    def compute_flux_ylims(self) -> List[Tuple[float, float]]:
+    def compute_flux_ylims(self) -> list[tuple[float, float]]:
         """Return the automatic ``(ymin, ymax)`` of every flux sub-panel (each scaled independently)."""
-        return self._compute_panel_ylims(uniform=False, ylim_fn=self._flux_ylim_fn)
+        return self._compute_panel_ylims(uniform=False)
 
     def _apply_stem_ylims(self) -> None:
         """Fit each panel's y-limits to its tallest stem (``"stem"`` mode).
@@ -365,7 +276,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         xmax: float,
         gs_slot: "SubplotSpec",
         **kwargs,
-    ) -> List[SpectralPanel]:
+    ) -> list[SpectralPanel]:
         """Create the τ panel for a row, plus its flux sub-panel when *show_flux* is set.
 
         With flux the slot is split by a nested ``GridSpecFromSubplotSpec``
@@ -384,7 +295,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
             ax_tau = self.fig.add_subplot(gs_slot)
             ax_flux = None
 
-        panels: List[SpectralPanel] = [OpticalDepthPanel(
+        panels: list[SpectralPanel] = [OpticalDepthPanel(
             wave_data=self.wave_data,
             flux_data=self.flux_data,
             xmin=xmin,
@@ -399,82 +310,50 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
             tau_floor=self.tau_floor,
             fraction_min_tau=self.fraction_min_tau,
             ax=ax_tau,
-            theme=self.theme,
-            gap_mode=self.gap_mode,
-            gap_threshold=self.gap_threshold,
-            x_scaling=self.x_scaling,
+            **self._panel_kwargs(),
         )]
 
         if ax_flux is None:
             self.subplots[idx] = ax_tau
             return panels
 
-        panels.append(SpectrumPanel(
-            wave_data=self.wave_data,
-            flux_data=self.flux_data,
-            xmin=xmin,
-            xmax=xmax,
-            error_data=self.error_data,
-            molecules=self.molecules,
+        panels.append(self._make_spectrum_panel(
+            xmin, xmax, ax_flux,
             mol_cache=kwargs.get("mol_flux_cache", []),
             summed_wave=kwargs.get("summed_wave"),
             summed_flux=kwargs.get("summed_flux"),
-            wave_data_obs=self.wave_data_obs,
-            ax=ax_flux,
-            theme=self.theme,
-            gap_mode=self.gap_mode,
-            gap_threshold=self.gap_threshold,
-            x_scaling=self.x_scaling,
         ))
         self.subplots[idx] = (ax_tau, ax_flux)
         return panels
 
     # ------------------------------------------------------------------
-    def _post_render_cell(
-        self,
-        idx: int,
-        cell_panels: List[SpectralPanel],
-        is_last: bool,
-    ) -> None:
+    def _apply_cell_ylims(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
+        for panel, ylims in zip(cell_panels, (self._panel_ylims, self._flux_ylims)):
+            if ylims is not None and idx < len(ylims):
+                panel.ax.set_ylim(*ylims[idx])
+
+    def _style_cell(self, cell_panels: list[SpectralPanel], is_last: bool) -> None:
         fg = self._get_theme_value("foreground", "black")
-
-        ylims = getattr(self, "_panel_ylims", None)
-        if ylims is not None and idx < len(ylims):
-            cell_panels[0].ax.set_ylim(*ylims[idx])
-
         ax = cell_panels[0].ax
         flux_ax = cell_panels[1].ax if len(cell_panels) > 1 else None
 
-        ax.tick_params(axis="x", labelsize=7)
-        ax.tick_params(axis="y", labelsize=7)
-        ax.xaxis.set_major_locator(MaxNLocator(nbins=6, prune="both"))
+        # The wavelength ticks sit under the flux sub-panel when there is one.
+        self._style_cell_axes(
+            ax, is_bottom=flux_ax is None, is_last=is_last, x_nbins=6, y_nbins=None,
+        )
 
         if flux_ax is None:
             # The figure-wide y label (y_axis_label) replaces the per-panel one.
             ax.set_ylabel("")
-            if is_last:
-                ax.set_xlabel("Wavelength (μm)", color=fg)
         else:
-            # Short labels tell the two sub-panels apart; the wavelength
-            # ticks sit under the flux sub-panel only.
+            # Short labels tell the two sub-panels apart.
             ax.set_ylabel(tau_axis_label(self.display_mode, short=True), fontsize=8, color=fg)
-            ax.tick_params(axis="x", labelbottom=False)
             # Drop τ's bottom tick label so it does not collide with the
             # flux panel's top one at the shared edge.
             ax.yaxis.set_major_locator(MaxNLocator(nbins=self._y_tick_bins(ax), prune="lower"))
-            flux_ylims = getattr(self, "_flux_ylims", None)
-            if flux_ylims is not None and idx < len(flux_ylims):
-                flux_ax.set_ylim(*flux_ylims[idx])
             flux_ax.set_ylabel("Jy", fontsize=8, color=fg)
-            flux_ax.tick_params(axis="x", labelsize=7, labelbottom=True)
-            flux_ax.tick_params(axis="y", labelsize=7)
+            self._style_cell_axes(flux_ax, is_last=is_last, x_nbins=6, y_nbins=None)
             flux_ax.yaxis.set_major_locator(MaxNLocator(nbins=self._y_tick_bins(flux_ax), prune="both"))
-            if is_last:
-                flux_ax.set_xlabel("Wavelength (μm)", color=fg)
-
-        if self.gap_mode is GapMode.SKIP:
-            for panel in cell_panels:
-                panel.draw_gap_indicators()
 
     def _y_tick_bins(self, ax: Axes) -> int:
         """2-4 y-tick intervals depending on *ax*'s height, so short sub-panels stay legible."""
@@ -482,31 +361,19 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         return int(np.clip(height_in / 0.15, 2, 4))
 
     # ------------------------------------------------------------------
-    @property
-    def _legend_axes(self):
-        """Return the axes for the molecule color legend (the first rendered panel)."""
-        if not self.subplots:
-            return None
-        val = self.subplots[min(self.subplots)]
-        if isinstance(val, tuple):
-            return val[0]
-        return val
-
+    # Render hooks
     # ------------------------------------------------------------------
-    def generate_plot(self, **kwargs) -> None:
-        """Build the multi-panel optical-depth figure (with flux sub-panels when *show_flux*)."""
-        self.subplots.clear()
-
-        # Pre-compute molecule tau data
+    def _prepare_render(self) -> dict[str, Any]:
+        """Compute the τ cache and limits, plus the flux sub-panels' models and limits with *show_flux*."""
         mol_tau_cache, mol_labels, mol_colors = self._build_mol_tau_cache()
         self._mol_tau_cache = mol_tau_cache  # store for _tau_ylim_fn
+        self._mol_legend = (mol_labels, mol_colors)
 
-        # Pre-compute per-panel y-limits
         self._panel_ylims = self._compute_panel_ylims(
             ylim_fn=self._tau_ylim_fn,
         )
 
-        cell_kwargs: Dict[str, Any] = {"mol_tau_cache": mol_tau_cache}
+        cell_kwargs: dict[str, Any] = {"mol_tau_cache": mol_tau_cache}
         if self.show_flux:
             summed_wave, summed_flux = self._summed_model_flux()
             self._flux_ylims = self.compute_flux_ylims()
@@ -515,23 +382,20 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
                 summed_wave=summed_wave,
                 summed_flux=summed_flux,
                 # Flux sub-panels use the Full Spectrum model styling.
-                model_linewidth=self._get_theme_value("full_spectrum_model_linewidth", 1.0),
-                model_alpha=self._get_theme_value("full_spectrum_model_alpha", 0.8),
+                **self._model_style_kwargs(),
             )
         else:
             self._flux_ylims = None
-        cell_kwargs.update(kwargs)
+        return cell_kwargs
 
-        # Delegate stacking to the parent class
-        super().generate_plot(**cell_kwargs)
+    def _legend_entries(self) -> tuple[list[str], list[str]] | None:
+        """The molecules in the τ cache built by :meth:`_prepare_render`."""
+        return self._mol_legend
+
+    def generate_plot(self, **kwargs) -> None:
+        """Build the multi-panel optical-depth figure (with flux sub-panels when *show_flux*)."""
+        super().generate_plot(**kwargs)
 
         # Stems show the per-line τ, which the profile-based limits do not cover.
         if self.display_mode == "stem":
             self._apply_stem_ylims()
-
-        # color legend on the first panel
-        legend_ax = self._legend_axes
-        if legend_ax is not None:
-            self.legend_strategy.build_legend(
-                legend_ax, self.fig, mol_labels, mol_colors,
-            )

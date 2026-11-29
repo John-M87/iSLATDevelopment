@@ -14,10 +14,12 @@ In the Three Panel view the line inspection plot follows the setting too
 *Each panel* fits the data in the selected range.
 """
 import tkinter as tk
+from collections.abc import Callable
 from tkinter import ttk
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any
 
 from iSLAT.Modules.Plotting.PlotView import normalize_y_data_sync
+
 from .Tooltips import CreateToolTip, MenuToolTip
 
 #: Label of the menu cascade holding the sync choices.
@@ -25,7 +27,7 @@ Y_DATA_SYNC_MENU_LABEL = "Sync Y to Data Min/Max"
 #: Radio-button value for "not syncing".
 Y_DATA_SYNC_OFF = "off"
 #: ``(scope, menu label, dialog label)`` for every sync scope.
-Y_DATA_SYNC_CHOICES: Tuple[Tuple[str, str, str], ...] = (
+Y_DATA_SYNC_CHOICES: tuple[tuple[str, str, str], ...] = (
     ("global", "Global Data", "Global data"),
     ("view", "Active View", "Active view"),
     ("panel", "Each Panel", "Each panel"),
@@ -39,7 +41,7 @@ Y_DATA_SYNC_MENU_TIP = (
     "each panel's own range.\n"
     "Choosing a range turns auto-scale on."
 )
-_SUBMENU_TIPS: Dict[str, str] = {
+_SUBMENU_TIPS: dict[str, str] = {
     "Off": "Auto-scale with the normal rule.",
     "Global Data": "Min / max of the whole spectrum,\non every panel and the line\ninspection plot.",
     "Active View": "Min / max of the data in the visible\nrange, shared by all panels and\nthe line inspection plot.",
@@ -55,7 +57,7 @@ def y_data_sync_var_value(scope: Any) -> str:
 def add_y_data_sync_menu(
     menu: tk.Menu,
     variable: tk.StringVar,
-    command: Callable[[Optional[str]], None],
+    command: Callable[[str | None], None],
     **menu_options: Any,
 ) -> tk.Menu:
     """Add the *Sync Y to Data Min/Max* cascade to *menu* and return its submenu.
@@ -80,9 +82,9 @@ def add_y_data_range_controls(
     parent: Any,
     row: int,
     *,
-    current_scope: Optional[str],
+    current_scope: str | None,
     panel_count: int,
-    get_range: Callable[[str], Optional[Tuple[float, float]]],
+    get_range: Callable[[str], tuple[float, float] | None],
     on_fill: Callable[[float, float], None],
     on_sync: Callable[[str], None],
     set_status: Callable[[str], None],

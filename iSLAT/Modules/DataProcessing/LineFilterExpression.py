@@ -27,16 +27,11 @@ direction is strictly ``LineListMaker -> LineFilterExpression``.
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass, field as _dc_field
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from dataclasses import field as _dc_field
 from typing import (
     Any,
-    Callable,
-    Dict,
-    List,
-    Mapping,
-    Optional,
-    Sequence,
-    Tuple,
 )
 
 import numpy as np
@@ -138,15 +133,15 @@ def _vib_part(level_str: str) -> str:
     return level_str.split("|")[0] if "|" in level_str else level_str
 
 
-def _vib_schema(species: Optional[str]) -> Any:
+def _vib_schema(species: str | None) -> Any:
     """The quantum-state schema *species* is parsed with (generic if unknown)."""
-    from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
     import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401  (registers schemas)
+    from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
     return QuantumStateRegistry.get_schema(species)
 
 
 @functools.lru_cache(maxsize=16384)
-def _vib_level(vib_label: str, schema: Any) -> Optional[int]:
+def _vib_level(vib_label: str, schema: Any) -> int | None:
     """Vibrational level of a global label: its largest mode quantum number.
 
     Cached per schema *object*, so re-registering a species never reads a
@@ -157,7 +152,7 @@ def _vib_level(vib_label: str, schema: Any) -> Optional[int]:
     return max(modes) if modes else None
 
 
-def vib_levels(labels: Any, species: Optional[str] = None) -> np.ndarray:
+def vib_levels(labels: Any, species: str | None = None) -> np.ndarray:
     """Vibrational level of every state label, as floats (NaN = no level).
 
     Parameters
@@ -188,7 +183,7 @@ def _band_text(up: float, low: float) -> str:
 
 
 def vib_band_labels(lev_up: Any, lev_low: Any,
-                    species: Optional[str] = None) -> np.ndarray:
+                    species: str | None = None) -> np.ndarray:
     """Per-line :func:`vib_band_label` for whole columns (object array)."""
     up = vib_levels(lev_up, species)
     low = vib_levels(lev_low, species)
@@ -196,7 +191,7 @@ def vib_band_labels(lev_up: Any, lev_low: Any,
 
 
 def vib_band_label(lev_up: Any, lev_low: Any,
-                   species: Optional[str] = None) -> str:
+                   species: str | None = None) -> str:
     """The band a line belongs to, as the ``"vN-M"`` the band filter accepts.
 
     This is the per-line value of the *Vib. band* property everywhere it is
@@ -210,7 +205,7 @@ def vib_band_label(lev_up: Any, lev_low: Any,
     return str(vib_band_labels([lev_up], [lev_low], species)[0])
 
 
-def _parse_vib_band(spec: str) -> Tuple[int, Optional[int]]:
+def _parse_vib_band(spec: str) -> tuple[int, int | None]:
     """Parse a band-spec string into ``(n_up, n_low)``.
 
     Supported formats
@@ -242,7 +237,7 @@ def _parse_vib_band(spec: str) -> Tuple[int, Optional[int]]:
 
 
 def vib_band_mask(lev_up: Any, lev_low: Any, spec: str,
-                  species: Optional[str] = None) -> np.ndarray:
+                  species: str | None = None) -> np.ndarray:
     """Boolean array: which lines belong to band *spec*.
 
     Raises :class:`ValueError` for an unparseable *spec*.  Lines whose upper
@@ -254,7 +249,7 @@ def vib_band_mask(lev_up: Any, lev_low: Any, spec: str,
 
 
 def _band_pred(up: np.ndarray, low: np.ndarray,
-               n_up: int, n_low: Optional[int]) -> np.ndarray:
+               n_up: int, n_low: int | None) -> np.ndarray:
     """Band membership from per-line levels (NaN never matches)."""
     with np.errstate(invalid="ignore"):
         keep = up == n_up
@@ -279,7 +274,7 @@ class ConditionError(ValueError):
     catastrophic under OR (``all-True | X == everything``).
     """
 
-    def __init__(self, message: str, path: Tuple[int, int] = (-1, -1)) -> None:
+    def __init__(self, message: str, path: tuple[int, int] = (-1, -1)) -> None:
         super().__init__(message)
         self.message = message
         self.path = path
@@ -337,8 +332,8 @@ class Condition:
     field: str = ""
     op: str = ""
     value: Any = None
-    min_val: Optional[float] = None
-    max_val: Optional[float] = None
+    min_val: float | None = None
+    max_val: float | None = None
     unit: str = ""
     state: str = "upper"
     regex: bool = False
@@ -403,7 +398,7 @@ class ConditionGroup:
         ``False`` means the whole group is absent from the outer fold.
     """
 
-    conditions: Tuple[Condition, ...] = ()
+    conditions: tuple[Condition, ...] = ()
     join: str = "AND"
     label: str = ""
     enabled: bool = True
@@ -428,7 +423,7 @@ class FilterExpression:
         Schema version, for forward-compatibility checks on load.
     """
 
-    groups: Tuple[ConditionGroup, ...] = ()
+    groups: tuple[ConditionGroup, ...] = ()
     join: str = "AND"
     version: int = SCHEMA_VERSION
 
@@ -438,7 +433,7 @@ class FilterExpression:
         object.__setattr__(self, "join", _norm_join(self.join))
 
     # -- serialization ------------------------------------------------
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Return a JSON-native dict; default-valued keys are omitted."""
         return {
             "version": self.version,
@@ -447,7 +442,7 @@ class FilterExpression:
         }
 
     @classmethod
-    def from_dict(cls, d: Mapping[str, Any]) -> "FilterExpression":
+    def from_dict(cls, d: Mapping[str, Any]) -> FilterExpression:
         """Rebuild from :meth:`to_dict` output.
 
         Tolerant of unknown and missing keys; strict about an unknown
@@ -476,7 +471,7 @@ class FilterExpression:
 # Operator registry
 # ---------------------------------------------------------------------------
 
-_OPS_BY_KIND: Dict[str, Tuple[str, ...]] = {
+_OPS_BY_KIND: dict[str, tuple[str, ...]] = {
     "range":         ("between", "ge", "le", "eq"),
     "derived":       ("between", "ge", "le", "eq"),
     "velocity_sep":  ("between", "ge", "le", "eq"),
@@ -492,7 +487,7 @@ _RANGE_OPS = frozenset({"between", "ge", "le", "eq"})
 _RELATIVE_KINDS = frozenset({"range", "derived"})
 
 
-def ops_for_kind(kind: str) -> Tuple[str, ...]:
+def ops_for_kind(kind: str) -> tuple[str, ...]:
     """Valid operator keys for *kind*; an empty tuple for an unknown kind."""
     return _OPS_BY_KIND.get(kind, ())
 
@@ -510,7 +505,7 @@ def _norm_join(join: Any) -> str:
     raise ConditionError(f"Unknown join operator {join!r}; expected AND or OR.")
 
 
-def _bounds(c: Condition) -> Tuple[Optional[float], Optional[float]]:
+def _bounds(c: Condition) -> tuple[float | None, float | None]:
     """Derive the active ``(lo, hi)`` bounds from ``c.op``.
 
     The operator is authoritative, so a stale ``max_val`` left in the dataclass
@@ -528,7 +523,7 @@ def _bounds(c: Condition) -> Tuple[Optional[float], Optional[float]]:
 
 
 def _scaled_bounds(c: Condition, values: np.ndarray,
-                   name: str) -> Tuple[Optional[float], Optional[float]]:
+                   name: str) -> tuple[float | None, float | None]:
     """Bounds in the units of *values*, resolving a relative bound against them.
 
     ``"percent"`` scales by the largest value present, so ``≥ 5%`` follows the
@@ -591,18 +586,18 @@ class MaskContext:
     passes over the same labels.
     """
 
-    species: Optional[str] = None
+    species: str | None = None
     on_error: str = "raise"
-    derived_source: Optional[Callable[[], Any]] = _dc_field(
+    derived_source: Callable[[], Any] | None = _dc_field(
         default=None, repr=False, compare=False
     )
-    _parse_cache: Dict[str, Dict[str, np.ndarray]] = _dc_field(
+    _parse_cache: dict[str, dict[str, np.ndarray]] = _dc_field(
         default_factory=dict, repr=False, compare=False
     )
-    _sep_cache: Dict[str, np.ndarray] = _dc_field(
+    _sep_cache: dict[str, np.ndarray] = _dc_field(
         default_factory=dict, repr=False, compare=False
     )
-    _derived_frame: Optional[pd.DataFrame] = _dc_field(
+    _derived_frame: pd.DataFrame | None = _dc_field(
         default=None, repr=False, compare=False
     )
 
@@ -660,15 +655,15 @@ class MaskContext:
         self._sep_cache["lam"] = sep
         return sep
 
-    def parsed_levels(self, df: pd.DataFrame, lev_col: str) -> Dict[str, np.ndarray]:
+    def parsed_levels(self, df: pd.DataFrame, lev_col: str) -> dict[str, np.ndarray]:
         """Parse *lev_col* into quantum fields, caching per column."""
         cached = self._parse_cache.get(lev_col)
         if cached is not None:
             return cached
         if lev_col not in df.columns:
             raise ConditionError(f"This line list has no {lev_col!r} column.")
-        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
         import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401  (registers schemas)
+        from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
 
         schema = QuantumStateRegistry.get_schema(self.species)
         labels = np.array(df[lev_col].fillna(""), dtype="U64")
@@ -941,7 +936,7 @@ def _mask_species(df: pd.DataFrame, c: Condition, ctx: MaskContext) -> pd.Series
     return _as_mask(_polarity(_as_mask(pred, df.index), valid, c.negate), df.index)
 
 
-_MASK_BUILDERS: Dict[str, Callable[..., pd.Series]] = {
+_MASK_BUILDERS: dict[str, Callable[..., pd.Series]] = {
     "range": _mask_range,
     "derived": _mask_derived,
     "velocity_sep": _mask_velocity_sep,
@@ -979,7 +974,7 @@ def condition_mask(df: pd.DataFrame, c: Condition, ctx: MaskContext) -> pd.Serie
 
 
 def group_mask(df: pd.DataFrame, g: ConditionGroup,
-               ctx: MaskContext) -> Optional[pd.Series]:
+               ctx: MaskContext) -> pd.Series | None:
     """Fold one group's conditions with ``g.join``.
 
     Returns
@@ -1000,7 +995,7 @@ def group_mask(df: pd.DataFrame, g: ConditionGroup,
     if not g.enabled or not active:
         return None
     join = _norm_join(g.join)
-    out: Optional[pd.Series] = None
+    out: pd.Series | None = None
     for c in active:
         try:
             m = condition_mask(df, c, ctx)
@@ -1042,7 +1037,7 @@ def expression_mask(df: pd.DataFrame, expr: FilterExpression,
         # Short-circuit: some quantum schemas return no fields at all for an
         # empty label array, which would make every quantum condition raise.
         return pd.Series(True, index=df.index, dtype=bool)
-    masks: List[pd.Series] = []
+    masks: list[pd.Series] = []
     for gi, g in enumerate(expr.groups):
         try:
             m = group_mask(df, g, ctx)
@@ -1056,13 +1051,13 @@ def expression_mask(df: pd.DataFrame, expr: FilterExpression,
 
 
 def validate(df: pd.DataFrame, expr: FilterExpression,
-             ctx: MaskContext) -> List[Tuple[Tuple[int, int], str]]:
+             ctx: MaskContext) -> list[tuple[tuple[int, int], str]]:
     """Return ``[((group_idx, cond_idx), message), ...]``; empty when all good.
 
     Every enabled condition is evaluated in isolation so a caller can flag all
     the bad rows at once instead of only the first one.
     """
-    problems: List[Tuple[Tuple[int, int], str]] = []
+    problems: list[tuple[tuple[int, int], str]] = []
     if len(df.index) == 0:
         return problems
     for gi, g in enumerate(expr.groups):
@@ -1082,7 +1077,7 @@ def validate(df: pd.DataFrame, expr: FilterExpression,
 # Serialization helpers
 # ---------------------------------------------------------------------------
 
-_CONDITION_DEFAULTS: Dict[str, Any] = {
+_CONDITION_DEFAULTS: dict[str, Any] = {
     "field": "", "value": None, "min_val": None,
     "max_val": None, "unit": "", "state": "upper", "regex": False,
     "negate": False, "enabled": True,
@@ -1095,9 +1090,9 @@ def _default_op(kind: str) -> str:
     return valid[0] if valid else ""
 
 
-def _cond_to_dict(c: Condition) -> Dict[str, Any]:
+def _cond_to_dict(c: Condition) -> dict[str, Any]:
     """Serialize one condition, omitting keys still at their default."""
-    out: Dict[str, Any] = {"kind": c.kind}
+    out: dict[str, Any] = {"kind": c.kind}
     if c.op != _default_op(c.kind):
         out["op"] = c.op
     for key, default in _CONDITION_DEFAULTS.items():
@@ -1109,7 +1104,7 @@ def _cond_to_dict(c: Condition) -> Dict[str, Any]:
     return out
 
 
-def _cond_from_dict(d: Mapping[str, Any], path: Tuple[int, int] = (-1, -1)) -> Condition:
+def _cond_from_dict(d: Mapping[str, Any], path: tuple[int, int] = (-1, -1)) -> Condition:
     """Rebuild one condition; unknown keys are ignored, missing keys defaulted."""
     if not isinstance(d, Mapping):
         raise ConditionError(
@@ -1142,14 +1137,14 @@ def _cond_from_dict(d: Mapping[str, Any], path: Tuple[int, int] = (-1, -1)) -> C
     )
 
 
-def _opt_float(val: Any) -> Optional[float]:
+def _opt_float(val: Any) -> float | None:
     """Coerce to float, passing ``None`` through."""
     return None if val is None else float(val)
 
 
-def _group_to_dict(g: ConditionGroup) -> Dict[str, Any]:
+def _group_to_dict(g: ConditionGroup) -> dict[str, Any]:
     """Serialize one group, omitting keys still at their default."""
-    out: Dict[str, Any] = {
+    out: dict[str, Any] = {
         "join": _norm_join(g.join),
         "conditions": [_cond_to_dict(c) for c in g.conditions],
     }
@@ -1181,7 +1176,7 @@ def _group_from_dict(d: Mapping[str, Any], gi: int = -1) -> ConditionGroup:
 # Human-readable rendering
 # ---------------------------------------------------------------------------
 
-_SYM: Dict[str, str] = {
+_SYM: dict[str, str] = {
     "lam": "λ",        # lambda
     "e_up": "E_up",
     "e_low": "E_low",
@@ -1194,14 +1189,14 @@ _SYM: Dict[str, str] = {
 }
 
 
-def _fmt_num(val: Optional[float]) -> str:
+def _fmt_num(val: float | None) -> str:
     """Render a bound compactly (``6.0`` -> ``6``, ``0.005`` -> ``0.005``)."""
     if val is None:
         return "?"
     return f"{val:g}"
 
 
-def _fmt_bound(val: Optional[float], c: Condition) -> str:
+def _fmt_bound(val: float | None, c: Condition) -> str:
     """Render a bound so a relative one cannot be read as an absolute value."""
     if val is None or not c.unit:
         return _fmt_num(val)

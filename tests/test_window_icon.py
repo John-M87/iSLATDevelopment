@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The Windows window icon is converted from the logo PNG once and kept.
 
 windows_icon_file writes the ``.ico`` (at ICON_SIZES) to the temp folder
@@ -172,6 +171,7 @@ class _FakeWindow:
 @pytest.fixture
 def user32(monkeypatch):
     import sys
+
     import iSLAT.Modules.GUI.GUI  # noqa: F401  (the package attribute is the class, not the module)
     fake = _FakeUser32()
     monkeypatch.setattr(sys.modules["iSLAT.Modules.GUI.GUI"], "_windows_user32", lambda: fake)
@@ -193,6 +193,7 @@ def test_icon_goes_on_the_frame_and_the_class(user32):
 
 def test_waits_for_the_frame_until_the_window_is_mapped(user32):
     from types import SimpleNamespace
+
     from iSLAT.Modules.GUI.GUI import set_windows_frame_icon
     window = _FakeWindow(mapped=False)
     set_windows_frame_icon(window, "logo.ico")
@@ -239,6 +240,7 @@ class _FakeCanvas:
 def _gui_with_icon(icon_file):
     from types import SimpleNamespace
     from unittest.mock import MagicMock
+
     from iSLAT.Modules.GUI.GUI import GUI
     gui = GUI.__new__(GUI)
     gui.master = MagicMock()

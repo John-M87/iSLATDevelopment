@@ -1,5 +1,5 @@
-from pathlib import Path
 import os
+from pathlib import Path
 
 # Get the absolute path to the iSLAT package directory
 # This ensures paths are correct regardless of where the code is called from

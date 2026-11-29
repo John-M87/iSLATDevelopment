@@ -1,14 +1,16 @@
 #import traceback
 import platform
 import tkinter as tk
-from tkinter import ttk, colorchooser, simpledialog, messagebox
-from typing import Optional
-import numpy as np
+from tkinter import colorchooser, messagebox, simpledialog, ttk
+
 from iSLAT.Modules.DataTypes.Molecule import Molecule
-from iSLAT.Modules.FileHandling.iSLATFileHandling import load_control_panel_fields_config
 from iSLAT.Modules.Debug import debug_config
+from iSLAT.Modules.FileHandling.iSLATFileHandling import load_control_panel_fields_config
 from iSLAT.Modules.GUI.ControlSurface import ControlSurface
-from ..GUIFunctions import create_wrapper_frame, create_scrollable_frame, ColorButton
+
+from ..GUIFunctions import ColorButton, create_scrollable_frame, create_wrapper_frame
+from ..KeyBindings import action_tooltip, shortcut_text, with_shortcut
+
 #from .RegularFrame import RegularFrame
 from ..Tooltips import CreateToolTip
 
@@ -371,7 +373,8 @@ class ControlPanel(ttk.Frame):
     def _create_display_controls(self, parent, start_row, start_col):
         """Create plot start and range controls for display view"""
         plot_start_tip = "Start wavelength\nfor the upper plot\nunits: μm"
-        plot_range_tip = "Wavelength range\nfor the upper plot\nunits: μm"
+        plot_range_tip = ("Wavelength range\nfor the upper plot\nunits: μm\n"
+                          f"Halve: {shortcut_text('halve_plot_range')}  Double: {shortcut_text('double_plot_range')}")
 
         # Plot start
         initial_start = getattr(self.islat, 'display_range', [4.5, 5.5])[0]
@@ -434,17 +437,12 @@ class ControlPanel(ttk.Frame):
             if field_key == 'model_pixel_res':
                 self._match_sampling_btn = ttk.Button(
                     parent, 
-                    text="  Match Pix. Sampling", 
+                    text=self._match_sampling_text(False),
                     width=22,
                     command=self._toggle_match_spectral_sampling
                 )
                 self._match_sampling_btn.grid(row=row, column=start_col + 2, columnspan=2, padx=_MATCH_BTN_PADX, sticky="w")
-                match_tip = ("Toggle matched spectral sampling.\n"
-                             "When enabled, model flux is interpolated\n"
-                             "pixel-by-pixel to match the spectrum's\n"
-                             "wavelength grid") #(for data-model subtraction).\n"
-                             #"MIRI and other spectra have uneven\n"
-                             #"pixel sampling that varies with wavelength.")
+                match_tip = action_tooltip('toggle_match_pixel_sampling')
                 CreateToolTip(self._match_sampling_btn, match_tip)
             
             col_offset += 1
@@ -511,7 +509,7 @@ class ControlPanel(ttk.Frame):
             if mol_name not in self.mol_visibility:
                 self.mol_visibility[mol_name] = visibility_var
 
-            from ..GUIFunctions import _MOLNAME_STYLE, _DELETE_STYLE, configure_all_button_styles
+            from ..GUIFunctions import _DELETE_STYLE, _MOLNAME_STYLE, configure_all_button_styles
             if hasattr(self, 'theme') and self.theme:
                 configure_all_button_styles(self.theme)
 
@@ -754,6 +752,11 @@ class ControlPanel(ttk.Frame):
         
         return self._create_simple_entry(parent, label_text, current_value, row, col, update_global_parameter, width, param_name=property_name, tip_text=tip_text)
 
+    @staticmethod
+    def _match_sampling_text(on: bool) -> str:
+        """Label of the matched-sampling button, with its check mark."""
+        return f"{'✓' if on else ' '} Match Pix. Sampling"
+
     def _toggle_match_spectral_sampling(self):
         """Toggle matched spectral sampling mode.
         
@@ -779,10 +782,7 @@ class ControlPanel(ttk.Frame):
         
         # Update button appearance to indicate state
         if hasattr(self, '_match_sampling_btn'):
-            if new_state:
-                self._match_sampling_btn.configure(text="✓ Match Pix. Sampling")
-            else:
-                self._match_sampling_btn.configure(text="  Match Pix. Sampling")
+            self._match_sampling_btn.configure(text=self._match_sampling_text(new_state))
         
     def _create_molecule_specific_controls(self, parent, start_row, start_col):
         """Create controls for molecule-specific parameters that update with active molecule"""
@@ -1154,7 +1154,7 @@ class ControlPanel(ttk.Frame):
         # Trigger selective plot refresh to show/hide the molecule
         if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'plot') and hasattr(self.islat.GUI.plot, 'on_molecule_visibility_changed'):
             self.islat.GUI.plot.on_molecule_visibility_changed(molecule_name, new_visibility)
-            debug_config.trace("control_panel", f"Triggered selective plot refresh for visibility change")
+            debug_config.trace("control_panel", "Triggered selective plot refresh for visibility change")
 
     def _toggle_all_molecule_visibility(self):
         """Toggle the visibility of all molecules at once"""
@@ -1338,7 +1338,7 @@ class ControlPanel(ttk.Frame):
             except (ValueError, AttributeError):
                 pass
 
-    def advance_plot_start(self, extra_amount: Optional[float] = None):
+    def advance_plot_start(self, extra_amount: float | None = None):
         """Add the current plot range to the plot start value."""
         try:
             start = float(self.plot_start_var.get())
@@ -1351,7 +1351,7 @@ class ControlPanel(ttk.Frame):
         except (ValueError, AttributeError):
             pass
 
-    def retreat_plot_start(self, extra_amount: Optional[float] = None):
+    def retreat_plot_start(self, extra_amount: float | None = None):
         """Subtract the current plot range from the plot start value."""
         try:
             start = float(self.plot_start_var.get())
@@ -1360,6 +1360,27 @@ class ControlPanel(ttk.Frame):
                 extra_amount = float(self.plot_range_var.get())
             new_start = start - extra_amount
             self._set_var(self.plot_start_var, self._format_value(new_start, "display_range_start"))
+            self._update_display_range()
+        except (ValueError, AttributeError):
+            pass
+
+    def scale_plot_range(self, factor: float):
+        """Multiply the plot range by *factor* (0.5 halves, 2 doubles), keeping the plot centred."""
+        try:
+            # The exact range shown (the fields are rounded), else the fields.
+            binding = getattr(self, "_current_display_range_binding", None)
+            try:
+                start, end = binding["getter"]() if binding is not None else self.islat.display_range
+                start, end = float(start), float(end)
+            except (TypeError, ValueError, AttributeError, KeyError):
+                start = float(self.plot_start_var.get())
+                end = start + float(self.plot_range_var.get())
+            plot_range = end - start
+            centre = (start + end) / 2
+            # The range field rounds; centre the start on the range as shown.
+            self._set_var(self.plot_range_var, self._format_value(plot_range * factor, "display_range_range"))
+            new_range = float(self.plot_range_var.get())
+            self._set_var(self.plot_start_var, self._format_value(centre - new_range / 2, "display_range_start"))
             self._update_display_range()
         except (ValueError, AttributeError):
             pass
@@ -1472,6 +1493,13 @@ class ControlPanel(ttk.Frame):
     def _show_molecule_context_menu(self, mol_name: str, event) -> None:
         """Post a right-click context menu for a molecule row."""
         menu = tk.Menu(self, tearoff=0)
+        # The B / Shift+F keys act on the active molecule, so its row's menu shows them.
+        active = self._get_active_molecule_object()
+        is_active = active is not None and getattr(active, "name", None) == mol_name
+
+        def _label(text: str, action_id: str) -> str:
+            return with_shortcut(text, action_id) if is_active else text
+
         menu.add_command(
             label="Duplicate",
             command=lambda: self._duplicate_molecule_action(mol_name),
@@ -1501,11 +1529,12 @@ class ControlPanel(ttk.Frame):
             command=lambda: self._edit_molecule_label(mol_name),
         )
         menu.add_command(
-            label="Unbold on Plot" if self._is_molecule_bold(mol_name) else "Bold on Plot",
+            label=_label("Unbold on Plot" if self._is_molecule_bold(mol_name) else "Bold on Plot",
+                         "toggle_active_molecule_bold"),
             command=lambda: self._toggle_molecule_bold_action(mol_name),
         )
         menu.add_command(
-            label="Filter Line List",
+            label=_label("Filter Line List", "filter_active_line_list"),
             command=lambda: self._filter_line_list_action(mol_name),
         )
         menu.add_command(
@@ -1698,8 +1727,8 @@ class ControlPanel(ttk.Frame):
 
     def _change_line_list_action(self, mol_name: str) -> None:
         """Open a file dialog to pick a new .par line-list file for *mol_name*."""
-        from tkinter import filedialog
         import os
+        from tkinter import filedialog
         mol_obj = self.islat.molecules_dict.get(mol_name)
         if mol_obj is None:
             return
@@ -1935,10 +1964,7 @@ class ControlPanel(ttk.Frame):
         if hasattr(self, '_match_sampling_btn'):
             try:
                 is_matched = self.islat.molecules_dict.match_spectral_sampling
-                if is_matched:
-                    self._match_sampling_btn.configure(text="✓ Match Pix. Sampling")
-                else:
-                    self._match_sampling_btn.configure(text="  Match Pix. Sampling")
+                self._match_sampling_btn.configure(text=self._match_sampling_text(is_matched))
             except (AttributeError, TypeError):
                 pass
 

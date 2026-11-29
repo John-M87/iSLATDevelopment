@@ -4,11 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "iSLAT"
-version = "5.03.05"
+# Read from iSLAT/__init__.py
+dynamic = ["version"]
 description = "interactive Spectral-Line Analysis Tool for molecular emission spectra"
 readme = "README.md"
 license = {text = "Apache-2.0"}
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
     {name = "Johnny McCaskill"},
     {name = "Andrea Banzatti"},
@@ -23,26 +24,42 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering :: Astronomy",
     "Topic :: Scientific/Engineering :: Physics",
 ]
+
 dependencies = [
-    "numpy>=2.3.5",
-    "scipy>=1.16.3",
-    "astropy>=7.2.0",
-    "pandas>=2.3.3",
+    "numpy>=2.0",
+    "scipy>=1.13",        # first releases built for NumPy 2 (scipy, astropy, pandas)
+    "astropy>=6.1",
+    "pandas>=2.2.2",
+    "matplotlib>=3.10.7",
+    "pillow",
     "lmfit",
     "astroquery",
-    "matplotlib>=3.10.7",
 ]
 
 [project.optional-dependencies]
-gui = ["tk"]
+notebooks = ["ipython", "ipywidgets"]
+macos = ["pyobjc-framework-Cocoa; sys_platform == 'darwin'"]
 dev = ["pytest", "pytest-cov"]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "pytest-xdist",
+    "ruff",
+    "ipython",
+    "ipywidgets",
+    "ipykernel",
+    "pyobjc-framework-Cocoa; sys_platform == 'darwin'",
+]
 
 [project.urls]
 Homepage = "https://github.com/spexod/iSLAT"
@@ -51,6 +68,9 @@ Repository = "https://github.com/spexod/iSLAT"
 [project.scripts]
 islat = "iSLAT.startup:main"
 
+[tool.setuptools.dynamic]
+version = {attr = "iSLAT.__version__"}
+
 [tool.setuptools.packages.find]
 include = ["iSLAT*"]
 
@@ -58,3 +78,37 @@ include = ["iSLAT*"]
 "iSLAT" = [
     "DATAFILES/**/*",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Parallel by default (needs pytest-xdist); pass -n0 or set PYTEST_ADDOPTS=-n0 to run serially.
+addopts = "-n auto --dist loadfile -rfEs"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["iSLAT/DATAFILES", "*.ipynb"]
+
+[tool.ruff.lint]
+# Explicit rule list
+select = [
+    "F",    # pyflakes: unused imports/variables, undefined names
+    "E",    # pycodestyle errors
+    "B",    # flake8-bugbear: likely bugs
+    "UP",   # pyupgrade: modern syntax for py311+
+    "I",    # isort: import ordering
+    "SIM",  # flake8-simplify
+]
+ignore = [
+    "E501",  # line length is left to the formatter
+    "E741",  # ambiguous names
+    "E731",  # lambda assignment
+    "B905",  # zip() without strict=
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401", "F403", "F405"]  # re-exports and star imports
+"tests/**" = ["F811"]
+
+[tool.ruff.format]
+quote-style = "preserve"

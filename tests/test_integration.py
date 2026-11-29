@@ -1,11 +1,8 @@
-# -*- coding: utf-8 -*-
 """Integration tests that combine multiple data types, plus helper and edge-case tests."""
 
-import pytest
 import numpy as np
 
 import iSLAT.Constants as c
-
 
 # ============================================================================
 # Integration Tests (cross-type interactions)
@@ -16,8 +13,8 @@ class TestIntegration:
 
     def test_molecule_line_list_to_intensity(self):
         """MoleculeLineList should feed into Intensity correctly."""
-        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         from iSLAT.Modules.DataTypes.Intensity import Intensity
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
 
         lines_data = [
             {'nr': 1, 'lev_up': '0|4', 'lev_low': '0|3',
@@ -43,8 +40,8 @@ class TestIntegration:
 
     def test_intensity_to_spectrum(self):
         """Intensity should feed into Spectrum via add_intensity."""
-        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         from iSLAT.Modules.DataTypes.Intensity import Intensity
+        from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
         from iSLAT.Modules.DataTypes.Spectrum import Spectrum
 
         lines_data = [

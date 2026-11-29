@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The Line Inspection view redraws into the figure and canvas it already has.
 
 A new selection, a parameter change or a rebuild while the view was hidden
@@ -19,6 +18,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import matplotlib.colors as mcolors

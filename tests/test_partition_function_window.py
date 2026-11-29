@@ -1,14 +1,13 @@
-# -*- coding: utf-8 -*-
 """Partition function viewer / extender window (control-panel right-click)."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import importlib
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import numpy as np
 import pytest
 
 from tests.test_partition_function_extender import Q, T, _molecule
@@ -147,6 +146,7 @@ class TestWindow:
 
     def test_context_menu_copies_figure(self, open_window, monkeypatch):
         import tkinter as tk
+
         import iSLAT.Modules.Plotting.FigureClipboard as fc
         menus = []
 

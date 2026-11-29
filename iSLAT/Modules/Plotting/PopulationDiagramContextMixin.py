@@ -13,7 +13,11 @@ Usage::
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, Dict, Mapping, Optional
+from collections.abc import Callable, Mapping
+from typing import Any
+
+from .OwnedCanvasMixin import add_view_switch_items
+
 
 class PopulationDiagramContextMixin:
     """Mixin that supplies the population-diagram right-click menu and dialogs.
@@ -23,7 +27,7 @@ class PopulationDiagramContextMixin:
     """
 
     @staticmethod
-    def _plot_species(pdp: Any) -> Optional[list]:
+    def _plot_species(pdp: Any) -> list | None:
         """Species ids of the molecules on *pdp*, or ``None`` to offer everything.
 
         Passed to :meth:`PlotAxisRegistry.get_property_options` so the Plot
@@ -44,7 +48,7 @@ class PopulationDiagramContextMixin:
         pdp: Any,
         canvas_widget: Any,
         draw_idle: Callable[[], None],
-    ) -> Optional[Any]:
+    ) -> Any | None:
         """Return a populated ``tk.Menu`` for the population diagram, or ``None``.
 
         Parameters
@@ -146,47 +150,8 @@ class PopulationDiagramContextMixin:
             state="normal" if _active_info else "disabled",
         )
 
-        # ------------------------------------------------------------------
-        # View switching
-        # ------------------------------------------------------------------
-        pm = getattr(self, '_pm', None)
-        if pm is not None and hasattr(pm, 'switch_view'):
-            menu.add_separator()
-
-            active_name = getattr(pm, 'active_view_name', None)
-
-            if active_name == "Three Panel":
-                # Inside the three-panel layout - offer to pop out to standalone views
-                def _to_population_diagram():
-                    pm.switch_view("Population Diagram")
-
-                def _to_line_inspection():
-                    pm.switch_view("Line Inspection")
-
-                menu.add_command(
-                    label="Switch to Population Diagram View",
-                    command=_to_population_diagram,
-                )
-                menu.add_command(
-                    label="Switch to Line Inspection View",
-                    command=_to_line_inspection,
-                )
-            else:
-                # Already in a standalone view - offer to go back or cross-navigate
-                def _to_three_panel():
-                    pm.switch_view("Three Panel")
-
-                def _to_line_inspection():
-                    pm.switch_view("Line Inspection")
-
-                menu.add_command(
-                    label="Switch to Three Panel View",
-                    command=_to_three_panel,
-                )
-                menu.add_command(
-                    label="Switch to Line Inspection View",
-                    command=_to_line_inspection,
-                )
+        add_view_switch_items(menu, getattr(self, "_pm", None),
+                              ("Population Diagram", "Three Panel", "Line Inspection"))
 
         return menu
 
@@ -230,6 +195,7 @@ class PopulationDiagramContextMixin:
         try:
             import tkinter as tk
             from tkinter import filedialog, messagebox
+
             import pandas as pd
         except ImportError:
             return
@@ -350,12 +316,12 @@ class PopulationDiagramContextMixin:
 
         current = capture_plot_settings(pdp)
 
-        def _label_for(key: Optional[str], fallback: str) -> str:
+        def _label_for(key: str | None, fallback: str) -> str:
             if not key:
                 return fallback
             return key_to_label.get(_Reg.canonical_key(key), fallback)
 
-        def _kind(label: str) -> Optional[str]:
+        def _kind(label: str) -> str | None:
             key = label_to_key.get(label)
             return None if key is None else _Reg.get_kind(key)
 
@@ -386,7 +352,7 @@ class PopulationDiagramContextMixin:
         notebook.add(color_tab, text="Color")
         notebook.add(markers_tab, text="Markers")
 
-        form: Dict[str, Any] = {}
+        form: dict[str, Any] = {}
 
         # ---- Axes tab ------------------------------------------------
         row = 0
@@ -597,7 +563,7 @@ CMAP_OPTIONS = [
 ]
 
 #: The diagram's settings when nothing has been changed.
-DEFAULT_PLOT_SETTINGS: Dict[str, Any] = {
+DEFAULT_PLOT_SETTINGS: dict[str, Any] = {
     "x_prop": "eu", "y_prop": "rd_yax",
     "x_log": False, "y_log": False,
     "x_lim": None, "y_lim": None,
@@ -605,7 +571,7 @@ DEFAULT_PLOT_SETTINGS: Dict[str, Any] = {
 }
 
 
-def capture_plot_settings(pdp: Any) -> Dict[str, Any]:
+def capture_plot_settings(pdp: Any) -> dict[str, Any]:
     """Return *pdp*'s user-adjustable settings (defaults when *pdp* is ``None``).
 
     ``color`` / ``shape`` are copies of the plot's color / shape mapping
@@ -629,7 +595,7 @@ def capture_plot_settings(pdp: Any) -> Dict[str, Any]:
 
 
 def parse_plot_settings(values: Mapping[str, Any],
-                        label_to_key: Mapping[str, str]) -> Dict[str, Any]:
+                        label_to_key: Mapping[str, str]) -> dict[str, Any]:
     """Turn the Plot Settings form *values* into a settings dict.
 
     *values* maps the form field names to their widget values (property
@@ -637,7 +603,7 @@ def parse_plot_settings(values: Mapping[str, Any],
     property keys.  Raises :class:`ValueError` with a user-facing message
     when a field is invalid.
     """
-    def _number(field: str, what: str) -> Optional[float]:
+    def _number(field: str, what: str) -> float | None:
         text = str(values.get(field, "") or "").strip()
         if not text:
             return None
@@ -646,7 +612,7 @@ def parse_plot_settings(values: Mapping[str, Any],
         except ValueError:
             raise ValueError(f"{what} must be a number (got {text!r}).") from None
 
-    def _prop(field: str, what: str, allow_none: bool) -> Optional[str]:
+    def _prop(field: str, what: str, allow_none: bool) -> str | None:
         label = str(values.get(field, "") or "")
         if allow_none and label in ("", NONE_LABEL):
             return None
@@ -654,7 +620,7 @@ def parse_plot_settings(values: Mapping[str, Any],
             raise ValueError(f"Choose a property for {what}.")
         return label_to_key[label]
 
-    settings: Dict[str, Any] = {}
+    settings: dict[str, Any] = {}
     for axis, name in (("x", "X"), ("y", "Y")):
         settings[f"{axis}_prop"] = _prop(f"{axis}_prop", f"the {name} axis", False)
         settings[f"{axis}_log"] = bool(values.get(f"{axis}_log", False))

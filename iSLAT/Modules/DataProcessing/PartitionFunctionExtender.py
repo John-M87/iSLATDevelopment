@@ -16,8 +16,8 @@ the nearest tabulated edge.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional
 
 import numpy as np
 
@@ -40,7 +40,7 @@ class ExtensionMode:
     fill: FillFunction
 
 
-EXTENSION_MODES: Dict[str, ExtensionMode] = {}
+EXTENSION_MODES: dict[str, ExtensionMode] = {}
 
 
 def register_extension_mode(mode: ExtensionMode) -> None:
@@ -96,14 +96,14 @@ class ExtendedPartition:
     step: float = 1.0
     n_added_low: int = 0
     n_added_high: int = 0
-    _notes: List[str] = field(default_factory=list, repr=False)
+    _notes: list[str] = field(default_factory=list, repr=False)
 
     @property
     def n_added(self) -> int:
         return self.n_added_low + self.n_added_high
 
     @property
-    def notes(self) -> List[str]:
+    def notes(self) -> list[str]:
         """Human-readable remarks, e.g. a requested bound inside the table."""
         return list(self._notes)
 
@@ -163,8 +163,8 @@ def extend_partition_function(
     t,
     q,
     *,
-    t_low: Optional[float] = None,
-    t_high: Optional[float] = None,
+    t_low: float | None = None,
+    t_high: float | None = None,
     step: float = 1.0,
     mode: str = "constant",
 ) -> ExtendedPartition:
@@ -211,7 +211,7 @@ def extend_partition_function(
     if t_low is not None and t_high is not None and t_low >= t_high:
         raise ValueError("The lowest temperature must be below the highest temperature.")
 
-    notes: List[str] = []
+    notes: list[str] = []
     low_t = np.empty(0, dtype=np.float64)
     high_t = np.empty(0, dtype=np.float64)
     if t_low is not None:

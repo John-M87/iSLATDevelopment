@@ -14,13 +14,11 @@ every spectral panel shares the same fundamental contract:
 The :class:`StackedSpectralPanel` composer creates and manages many
 ``SpectralPanel`` instances to build multi-panel stacked figures.
 """
-from abc import abstractmethod
 from enum import Enum
-from typing import Optional, Tuple, Dict, Any, List, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure as MplFigure
 
 from .ArtistTags import remove_tagged
 from .BasePlot import BasePlot
@@ -28,10 +26,10 @@ from .BasePlot import BasePlot
 #: Lower y limit of a spectrum panel (a little below zero flux).
 PANEL_YMIN: float = -0.005
 #: Y limits of a spectrum panel without finite data.
-EMPTY_PANEL_YLIM: Tuple[float, float] = (PANEL_YMIN, 0.1)
+EMPTY_PANEL_YLIM: tuple[float, float] = (PANEL_YMIN, 0.1)
 
 
-def peak_ylim(flux: np.ndarray, ymax_factor: float = 0.2) -> Tuple[float, float]:
+def peak_ylim(flux: np.ndarray, ymax_factor: float = 0.2) -> tuple[float, float]:
     """Default spectrum-panel y limits: just below zero up to the peak plus headroom.
 
     *flux* are the values in the panel; non-finite ones are ignored.  The
@@ -89,7 +87,7 @@ class XScaling(Enum):
 
 if TYPE_CHECKING:
     import pandas as pd
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
+
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 class SpectralPanel(BasePlot):
@@ -132,12 +130,12 @@ class SpectralPanel(BasePlot):
         flux_data: np.ndarray,
         xmin: float,
         xmax: float,
-        error_data: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
         molecules: Optional["MoleculeDict"] = None,
-        figsize: Optional[Tuple[float, float]] = None,
-        ax: Optional[Axes] = None,
+        figsize: tuple[float, float] | None = None,
+        ax: Axes | None = None,
         gap_mode: GapMode | str = GapMode.CONNECT,
-        gap_threshold: Optional[float] = None,
+        gap_threshold: float | None = None,
         x_scaling: "XScaling | str" = "wavelength",
         **kwargs,
     ):
@@ -150,14 +148,14 @@ class SpectralPanel(BasePlot):
             np.asarray(error_data) if error_data is not None else None
         )
         self.molecules = molecules
-        self._external_ax: Optional[Axes] = ax
-        self._ax: Optional[Axes] = None
+        self._external_ax: Axes | None = ax
+        self._ax: Axes | None = None
 
         # Gap handling
         if isinstance(gap_mode, str):
             gap_mode = GapMode(gap_mode)
         self.gap_mode: GapMode = gap_mode
-        self.gap_threshold: Optional[float] = gap_threshold
+        self.gap_threshold: float | None = gap_threshold
 
         # Horizontal-axis scaling (stored for informational use; the
         # actual panel-edge logic lives in StackedSpectralPanel).
@@ -169,7 +167,7 @@ class SpectralPanel(BasePlot):
     # Panel range property
     # ------------------------------------------------------------------
     @property
-    def xlim(self) -> Tuple[float, float]:
+    def xlim(self) -> tuple[float, float]:
         """Wavelength limits of this panel."""
         return (self.xmin, self.xmax)
 
@@ -177,7 +175,7 @@ class SpectralPanel(BasePlot):
     # Axes access
     # ------------------------------------------------------------------
     @property
-    def ax(self) -> Optional[Axes]:
+    def ax(self) -> Axes | None:
         """The matplotlib Axes used by this panel (may be *None* before
         :meth:`generate_plot` is called)."""
         return self._ax
@@ -191,7 +189,7 @@ class SpectralPanel(BasePlot):
 
     def get_panel_data(
         self,
-    ) -> Tuple[np.ndarray, np.ndarray, Optional[np.ndarray]]:
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
         """Return ``(wave, flux, error)`` for points inside the panel range.
 
         *error* is ``None`` when :attr:`error_data` was not provided.
@@ -206,7 +204,7 @@ class SpectralPanel(BasePlot):
     def compute_ylim(
         self,
         ymax_factor: float = 0.2,
-    ) -> Tuple[float, float]:
+    ) -> tuple[float, float]:
         """Compute ``(ymin, ymax)`` for this panel.
 
         The default implementation examines the observed flux within the
@@ -229,10 +227,10 @@ class SpectralPanel(BasePlot):
     # ------------------------------------------------------------------
     def detect_gaps(
         self,
-        wave: Optional[np.ndarray] = None,
-        flux: Optional[np.ndarray] = None,
-        threshold: Optional[float] = None,
-    ) -> List[Tuple[float, float]]:
+        wave: np.ndarray | None = None,
+        flux: np.ndarray | None = None,
+        threshold: float | None = None,
+    ) -> list[tuple[float, float]]:
         """Detect gaps in the wavelength/flux data.
 
         A gap is defined as:
@@ -261,7 +259,7 @@ class SpectralPanel(BasePlot):
         if len(wave) < 2:
             return []
 
-        gaps: List[Tuple[float, float]] = []
+        gaps: list[tuple[float, float]] = []
 
         # 1. NaN runs
         is_nan = np.isnan(flux)
@@ -302,8 +300,8 @@ class SpectralPanel(BasePlot):
     def _gap_width(
         self,
         wave: np.ndarray,
-        threshold: Optional[float] = None,
-    ) -> Optional[float]:
+        threshold: float | None = None,
+    ) -> float | None:
         """Smallest wavelength stretch without data that counts as a gap.
 
         *threshold* times the median step (default :attr:`gap_threshold`,
@@ -327,10 +325,10 @@ class SpectralPanel(BasePlot):
 
     def detect_edge_gaps(
         self,
-        wave: Optional[np.ndarray] = None,
-        flux: Optional[np.ndarray] = None,
-        threshold: Optional[float] = None,
-    ) -> List[Tuple[float, float]]:
+        wave: np.ndarray | None = None,
+        flux: np.ndarray | None = None,
+        threshold: float | None = None,
+    ) -> list[tuple[float, float]]:
         """Detect stretches without data at the panel's edges.
 
         Returns ``(xmin, first_point)`` when the first data point lies
@@ -350,7 +348,7 @@ class SpectralPanel(BasePlot):
             return []
         lo, hi = float(self.xmin), float(self.xmax)
         first, last = float(np.nanmin(wave)), float(np.nanmax(wave))
-        gaps: List[Tuple[float, float]] = []
+        gaps: list[tuple[float, float]] = []
         if first - lo > width:
             gaps.append((lo, first))
         if hi - last > width:
@@ -359,8 +357,8 @@ class SpectralPanel(BasePlot):
 
     def detect_display_gaps(
         self,
-        threshold: Optional[float] = None,
-    ) -> List[Tuple[float, float]]:
+        threshold: float | None = None,
+    ) -> list[tuple[float, float]]:
         """The gaps :meth:`draw_gap_indicators` marks by default.
 
         :meth:`detect_gaps` plus :meth:`detect_edge_gaps`, sorted, with
@@ -369,7 +367,7 @@ class SpectralPanel(BasePlot):
         """
         gaps = sorted(self.detect_gaps(threshold=threshold)
                       + self.detect_edge_gaps(threshold=threshold))
-        merged: List[Tuple[float, float]] = []
+        merged: list[tuple[float, float]] = []
         for g_start, g_end in gaps:
             if merged and g_start <= merged[-1][1]:
                 merged[-1] = (merged[-1][0], max(merged[-1][1], g_end))
@@ -379,7 +377,7 @@ class SpectralPanel(BasePlot):
 
     def get_panel_data_with_gaps(
         self,
-    ) -> Tuple[np.ndarray, np.ndarray, Optional[np.ndarray]]:
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
         """Like :meth:`get_panel_data` but inserts NaN breaks at gaps.
 
         When :attr:`gap_mode` is :attr:`GapMode.SKIP`, each detected
@@ -433,7 +431,7 @@ class SpectralPanel(BasePlot):
 
     def draw_gap_indicators(
         self,
-        gaps: Optional[List[Tuple[float, float]]] = None,
+        gaps: list[tuple[float, float]] | None = None,
     ) -> None:
         """Draw visual break indicators for each gap in the data.
 
@@ -480,7 +478,7 @@ class SpectralPanel(BasePlot):
         tol = panel_span * 0.005  # 0.5 % of panel width
 
         new_lo, new_hi = xr_lo, xr_hi
-        edge_annotations: List[Tuple[str, float, str]] = []  # side, wave, label
+        edge_annotations: list[tuple[str, float, str]] = []  # side, wave, label
         edge_gaps = set()  # indices of gaps removed by tightening
 
         for i, (g_start, g_end) in enumerate(gaps):

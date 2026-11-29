@@ -34,18 +34,38 @@ HITRAN2024 supplementary material: Description of upper-state and lower-state qu
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 from .QuantumStateSchema import (
     QuantumField,
     QuantumStateRegistry,
     QuantumStateSchema,
-    _DelimitedSchema,
     _coerce,
+    _DelimitedSchema,
 )
 
-__all__: List[str] = []   # concrete classes are not part of the public API;
+__all__: list[str] = []   # concrete classes are not part of the public API;
                            # use QuantumStateRegistry to look them up.
+
+# HITRAN molecule number -> molecule name (the ``id:`` in a .par header).
+HITRAN_MOLECULE_NUMBERS: dict[int, str] = {
+    1: 'H2O', 2: 'CO2', 3: 'O3', 4: 'N2O', 5: 'CO', 6: 'CH4', 7: 'O2', 8: 'NO',
+    9: 'SO2', 10: 'NO2', 11: 'NH3', 12: 'HNO3', 13: 'OH', 14: 'HF', 15: 'HCl', 16: 'HBr',
+    17: 'HI', 18: 'ClO', 19: 'OCS', 20: 'H2CO', 21: 'HOCl', 22: 'N2', 23: 'HCN', 24: 'CH3Cl',
+    25: 'H2O2', 26: 'C2H2', 27: 'C2H6', 28: 'PH3', 29: 'COF2', 30: 'SF6', 31: 'H2S', 32: 'HCOOH',
+    33: 'HO2', 34: 'O', 35: 'ClONO2', 36: 'NO+', 37: 'HOBr', 38: 'C2H4', 39: 'CH3OH', 40: 'CH3Br',
+    41: 'CH3CN', 42: 'CF4', 43: 'C4H2', 44: 'HC3N', 45: 'H2', 46: 'CS', 47: 'SO3', 48: 'C2N2',
+    49: 'COCl2', 50: 'SO', 51: 'CH3F', 52: 'GeH4', 53: 'CS2', 54: 'CH3I', 55: 'NF3', 56: 'H3+',
+    57: 'CH3', 58: 'S2', 59: 'COFCl', 60: 'HONO', 61: 'ClNO2',
+}
+
+
+def species_for_hitran_number(number: Any) -> str | None:
+    """The molecule name for a HITRAN molecule number (``None`` if unknown)."""
+    try:
+        return HITRAN_MOLECULE_NUMBERS.get(int(number))
+    except (TypeError, ValueError):
+        return None
 
 # short alias
 _QF = QuantumField
@@ -140,7 +160,7 @@ _LOCAL_G7B = (
 #  Shared local token fixup helpers
 # ═══════════════════════════════════════════════════════════════════
 
-def _split_j_sym(token: str) -> Tuple[str, str]:
+def _split_j_sym(token: str) -> tuple[str, str]:
     """Split a ``"JSym"`` merged token into ``(J_str, Sym_str)``.
 
     In HITRAN fixed-width format, the *J* (integer or float) and *Sym*
@@ -161,7 +181,7 @@ def _split_j_sym(token: str) -> Tuple[str, str]:
             return token[:i + 1], token[i + 1:]
     return '', token
 
-def _fixup_group2a_local(tokens: List[str]) -> List[str]:
+def _fixup_group2a_local(tokens: list[str]) -> list[str]:
     """Resolve *J+Sym* merging in Group 2a lower-state local quanta.
 
     Typical raw patterns:
@@ -186,7 +206,7 @@ def _fixup_group2a_local(tokens: List[str]) -> List[str]:
             tokens[2] = sym_str + tokens[2]  # prepend to existing (usually '')
     return tokens
 
-def _fixup_group7b_local(tokens: List[str]) -> List[str]:
+def _fixup_group7b_local(tokens: list[str]) -> list[str]:
     """Resolve *J(float)+Sym* merging for OH (Group 7b) local quanta.
 
     The OH J quantum number is a half-integer (e.g. ``12.5``) and is
@@ -229,7 +249,7 @@ class DiatomicSimpleSchema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G2A
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         return _fixup_group2a_local(tokens)
 
 # ═══════════════════════════════════════════════════════════════════
@@ -261,7 +281,7 @@ class DiatomicOpenShell3SigmaSchema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G6
 
-    def _fixup_global_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_global_tokens(self, tokens: list[str]) -> list[str]:
         # "X3/2_4" → tokens=["X3/2","4"] — split "X3/2" into X="X", Omega="3/2"
         if tokens and len(tokens[0]) > 1 and tokens[0][0].isalpha():
             first = tokens[0]
@@ -292,7 +312,7 @@ class DiatomicOpenShell2PiSchema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G7A
 
-    def _fixup_global_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_global_tokens(self, tokens: list[str]) -> list[str]:
         if tokens and len(tokens[0]) > 1 and tokens[0][0].isalpha():
             first = tokens[0]
             i = 0
@@ -301,7 +321,7 @@ class DiatomicOpenShell2PiSchema(_DelimitedSchema):
             tokens = [first[:i], first[i:]] + tokens[1:]
         return tokens
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         return _fixup_group2a_local(tokens)
 
 class OHSchema(_DelimitedSchema):
@@ -326,7 +346,7 @@ class OHSchema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G7B
 
-    def _fixup_global_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_global_tokens(self, tokens: list[str]) -> list[str]:
         if tokens and len(tokens[0]) > 1 and tokens[0][0].isalpha():
             first = tokens[0]
             i = 0
@@ -335,7 +355,7 @@ class OHSchema(_DelimitedSchema):
             tokens = [first[:i], first[i:]] + tokens[1:]
         return tokens
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         return _fixup_group7b_local(tokens)
 
 # ═══════════════════════════════════════════════════════════════════
@@ -370,7 +390,7 @@ class CO2Schema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G2A
 
-    def _fixup_global_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_global_tokens(self, tokens: list[str]) -> list[str]:
         # 5 fields expected. When v3 (I2, e.g. " 0") and r (I1, e.g. "3")
         # are both small and adjacent the whitespace-split produces "03" as
         # one token instead of two → 4 tokens total.
@@ -379,7 +399,7 @@ class CO2Schema(_DelimitedSchema):
             tokens = tokens[:-1] + [last[:-1].lstrip('0') or '0', last[-1]]
         return tokens
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         return _fixup_group2a_local(tokens)
 
 # ═══════════════════════════════════════════════════════════════════
@@ -410,7 +430,7 @@ class LinearTriatomicSchema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G2A
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         return _fixup_group2a_local(tokens)
 
 # ═══════════════════════════════════════════════════════════════════
@@ -448,7 +468,7 @@ class NonLinearTriatomicSchema(_DelimitedSchema):
 
     _PACKED_NEGATIVE_RE = re.compile(r'^[-\d]+$')
 
-    def _fixup_global_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_global_tokens(self, tokens: list[str]) -> list[str]:
         n = len(self.global_fields)  # 3
         if len(tokens) == 1:
             s = tokens[0]
@@ -521,12 +541,12 @@ class NH3Schema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G4B
 
-    def _fixup_global_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_global_tokens(self, tokens: list[str]) -> list[str]:
         # Expected: ["v1v2v3v4", "l3l4", "l", "Gamma_vib"]  (4 tokens, 8 fields)
         # Unpack first token (4 × I1 = 4 chars)
         if not tokens:
             return tokens
-        result: List[str] = []
+        result: list[str] = []
         first = tokens[0]
         if len(first) >= 4 and first.isdigit():
             result.extend(list(first[:4]))  # v1, v2, v3, v4 as single chars
@@ -582,7 +602,7 @@ class C2H2Schema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G2A
 
-    def _fixup_global_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_global_tokens(self, tokens: list[str]) -> list[str]:
         # Field order: v1 v2 v3 (packed "000"), v4 v5 l4 l5 (I2 each), then
         # an optional ± glued to l5, then S.  A negative I2 value has no
         # leading blank, so it merges with the field before it and the token
@@ -591,7 +611,7 @@ class C2H2Schema(_DelimitedSchema):
         # remainder into signed integers recovers every field regardless.
         if not tokens:
             return tokens
-        result: List[str] = []
+        result: list[str] = []
 
         # First token: v1v2v3 packed as 3 × I1
         first = tokens[0]
@@ -615,7 +635,7 @@ class C2H2Schema(_DelimitedSchema):
         result.extend([pm, sym])
         return result
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         return _fixup_group2a_local(tokens)
 
 # ═══════════════════════════════════════════════════════════════════
@@ -664,7 +684,7 @@ class C4H2Schema(QuantumStateSchema):
         _QF('Sym', 'str', 'Symmetry / parity'),
     )
 
-    def parse_label(self, label: str) -> Dict[str, Any]:
+    def parse_label(self, label: str) -> dict[str, Any]:
         parts = label.split('|', 1)
         global_str = parts[0] if parts else ''
         local_str = parts[1] if len(parts) > 1 else ''
@@ -672,7 +692,7 @@ class C4H2Schema(QuantumStateSchema):
         g_tokens = global_str.split('_') if global_str else []
         l_tokens = local_str.split('_') if local_str else []
 
-        result: Dict[str, Any] = {}
+        result: dict[str, Any] = {}
 
         # Global: first token is 9 packed single-char vibrational quanta
         v_str = g_tokens[0] if g_tokens else ''
@@ -724,7 +744,7 @@ class HC3NSchema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G2A
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         return _fixup_group2a_local(tokens)
 
 # ═══════════════════════════════════════════════════════════════════
@@ -757,7 +777,7 @@ class C2N2Schema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G2A
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         return _fixup_group2a_local(tokens)
 
 # ═══════════════════════════════════════════════════════════════════
@@ -885,7 +905,7 @@ class SphericalTopSchema(_DelimitedSchema):
     )
     local_fields = _LOCAL_G3
 
-    def _fixup_global_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_global_tokens(self, tokens: list[str]) -> list[str]:
         # 6 fields expected. If last token is "nC" merged (digit(s) + letters):
         # e.g. "1E" → n="1", C="E";  "2F2" → n="2", C="F2"
         if len(tokens) == 5:
@@ -898,7 +918,7 @@ class SphericalTopSchema(_DelimitedSchema):
                 tokens = tokens[:-1] + [last[:i], last[i:]]
         return tokens
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         # "JC" merged: e.g. "13F1" → J="13", C="F1"; then alpha, then F
         if not tokens:
             return tokens
@@ -955,7 +975,7 @@ class ExplicitBandSymRotorSchema(ExplicitBandSchema):
 
     local_fields = _LOCAL_G4A
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         # "0A34" → l=0, Sym="A34" (packed l I2 + Sym A3 with leading space stripped)
         if not tokens:
             return tokens

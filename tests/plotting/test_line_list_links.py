@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the links between the line inspection plot and the line list tables.
 
 "Show in Line List" (right-click menu of the line inspection plot) names the
@@ -12,6 +11,7 @@ select_line, which follows the same rules as clicking the line.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
@@ -19,7 +19,6 @@ from unittest.mock import MagicMock
 
 import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
-import numpy as np
 import pytest
 from matplotlib.backend_bases import MouseEvent
 from matplotlib.figure import Figure

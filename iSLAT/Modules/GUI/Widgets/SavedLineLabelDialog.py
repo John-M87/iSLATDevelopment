@@ -8,18 +8,19 @@ redraws the saved lines.
 from __future__ import annotations
 
 import tkinter as tk
+from collections.abc import Iterable
 from tkinter import ttk
-from typing import Any, Iterable, List, Optional
+from typing import Any
 
 from iSLAT.Modules.Plotting.SavedLineLabels import (
     DEFAULT_HIDDEN_VIEWS,
     LABEL_VIEWS,
+    SavedLineLabelSettings,
     get_saved_line_label_settings,
     saved_line_labels,
     set_labels_visible,
     set_saved_line_label_settings,
     store_in_user_settings,
-    SavedLineLabelSettings,
 )
 
 #: Combobox entry meaning "no column override".
@@ -37,10 +38,10 @@ def _read_line_list(islat: Any):
 
 def apply_saved_line_label_settings(
     islat: Any,
-    column: Optional[str],
+    column: str | None,
     prefix: str = "",
     suffix: str = "",
-    hidden_views: Optional[Iterable[str]] = None,
+    hidden_views: Iterable[str] | None = None,
 ) -> SavedLineLabelSettings:
     """Set the saved-line label, store it in the user settings and redraw the plots.
 
@@ -87,7 +88,7 @@ def open_saved_line_label_dialog(parent: Any, islat: Any) -> tk.Toplevel:
         pass
 
     line_list = _read_line_list(islat)
-    columns: List[str] = [str(c) for c in getattr(line_list, "columns", [])]
+    columns: list[str] = [str(c) for c in getattr(line_list, "columns", [])]
     current = get_saved_line_label_settings()
 
     win = tk.Toplevel(parent)

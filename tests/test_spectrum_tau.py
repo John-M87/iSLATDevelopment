@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for Spectrum tau convolution and tau_profile property."""
 
 import numpy as np

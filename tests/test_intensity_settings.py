@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for choosing the intensity calculation method (Manage Molecules -> Intensity Settings).
 
 Covers the method registry and descriptions, the caches that must follow a
@@ -11,11 +10,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.DataTypes.Intensity import Intensity
 from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.GUI.Widgets import IntensitySettingsWindow as isw
-
 from tests.plotting.test_plot_views import _make_test_line_list, _make_test_molecule
 
 METHODS = ["curve_growth", "curve_growth_no_overlap", "radex"]
@@ -141,6 +139,7 @@ class TestUserSetting:
     @pytest.mark.parametrize("method", METHODS)
     def test_saved_choice_is_loaded_next_session(self, tmp_path, method):
         import shutil
+
         from iSLAT.Modules.FileHandling import user_configuration_file_path
         shutil.copy(user_configuration_file_path / "DefaultUserSettings.json", tmp_path)
         settings = ifh.load_user_settings(file_path=tmp_path, file_name="UserSettings.json")

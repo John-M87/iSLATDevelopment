@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*-
 """Tests for FullSpectrumPlot."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
@@ -10,8 +10,7 @@ from matplotlib.axes import Axes
 
 from iSLAT.Modules.Plotting import FullSpectrumPlot
 from iSLAT.Modules.Plotting.SpectrumPanel import SpectrumPanel
-
-from tests.plotting import make_wave_flux, make_atomic_lines, make_line_list
+from tests.plotting import make_atomic_lines, make_line_list, make_wave_flux
 
 
 class TestFullSpectrumPlot:
@@ -192,4 +191,21 @@ class TestFullSpectrumPlot:
         for yl in ylims[1:]:
             assert yl[0] == pytest.approx(ylims[0][0], abs=0.001)
             assert yl[1] == pytest.approx(ylims[0][1], abs=0.001)
+        fsp.close()
+
+    def test_panels_use_plot_theme(self):
+        """Every row's SpectrumPanel draws with the plot's theme, not the default one."""
+        theme = {"foreground": "white", "background": "black"}
+        fsp = self._make_fsp(theme=theme)
+        fsp.generate_plot()
+        for cell_panels in fsp.panels.values():
+            for panel in cell_panels:
+                assert panel.theme is fsp.theme
+        fsp.close()
+
+    def test_model_style_kwargs_override_theme(self):
+        """Passing the model line style to generate_plot overrides the theme default instead of raising."""
+        fsp = self._make_fsp()
+        fsp.generate_plot(model_linewidth=2.5, model_alpha=0.5)
+        assert len(fsp.panels) == 3
         fsp.close()

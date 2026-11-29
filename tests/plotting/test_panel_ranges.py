@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Explicit per-panel wavelength ranges in the stacked views (Views menu > Panel Ranges...).
 
 Every FullSpectrumView subclass (the Full Spectrum and Optical Depth views,
@@ -17,6 +16,7 @@ in the same panel starts a new range rather than moving the last one.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import numpy as np
@@ -31,7 +31,6 @@ from iSLAT.Modules.Plotting.ArtistTags import PICKED_RANGE_TAG
 from iSLAT.Modules.Plotting.FullSpectrumPlot import FullSpectrumPlot
 from iSLAT.Modules.Plotting.FullSpectrumView import PANEL_RANGES_LABEL, FullSpectrumView
 from iSLAT.Modules.Plotting.ResidualSpectrumPlot import ResidualSpectrumPlot
-
 from tests.plotting.test_optical_depth_view import _make_view as _make_optical_depth_view
 from tests.plotting.test_residual_toggle import _make_view as _make_full_spectrum_view
 
@@ -444,6 +443,7 @@ def _menu_index(menu, label):
 def menu_view(tk_root, stacked_view):
     """A rendered view shown in a frame of *tk_root*, its fields on a real Views menu."""
     import tkinter as tk
+
     from iSLAT.Modules.GUI.Widgets.TopBar import ViewsMenuSurface
     view, pm = stacked_view
     _render(view)

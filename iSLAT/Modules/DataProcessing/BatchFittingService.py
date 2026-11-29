@@ -6,26 +6,29 @@ separated from GUI concerns to enable reuse and testing.
 """
 
 import os
-from pathlib import Path
 import sys
+import threading
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
 import numpy as np
 import pandas as pd
-import threading
-from datetime import datetime
-from dataclasses import dataclass
-from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor, as_completed
-from typing import Any, Dict, List, Optional, Tuple, Callable, Union
 
-from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral
-import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 import iSLAT.Constants as c
+import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
 from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
+from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral
 from iSLAT.Modules.Debug.DebugConfig import debug_config
 
+
 def _fit_spectrum_batch_worker(
-    batch_data: Dict[str, Any],
-) -> List[Tuple[int, int, Dict, Any, Any, Any]]:
+    batch_data: dict[str, Any],
+) -> list[tuple[int, int, dict, Any, Any, Any]]:
     """Fit ALL lines for a single spectrum in one worker-process call.
 
     This replaces per-line submissions for ``ProcessPoolExecutor``
@@ -54,6 +57,7 @@ def _fit_spectrum_batch_worker(
     # Imports are inside the function because this runs in a fresh
     # worker process that doesn't inherit the parent's import state.
     from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
+
     #from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
     from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral
 
@@ -121,7 +125,7 @@ class FittingTask:
     xmin: float
     xmax: float
     center_wave: float
-    line_info: Dict[str, Any]
+    line_info: dict[str, Any]
 
 
 class FittingWorkQueue:
@@ -132,7 +136,7 @@ class FittingWorkQueue:
     CPU utilization without nested parallelism or thread oversubscription.
     """
     
-    def __init__(self, max_workers: Optional[int] = None):
+    def __init__(self, max_workers: int | None = None):
         """
         Initialize the work queue.
         
@@ -150,7 +154,7 @@ class FittingWorkQueue:
         self._update_interval = 5  # Update display every N tasks completed
         self._tasks_since_update = 0
     
-    def initialize_progress(self, spectrum_line_counts: Dict[str, int]):
+    def initialize_progress(self, spectrum_line_counts: dict[str, int]):
         """Initialize progress tracking for all spectra."""
         with self._lock:
             self._progress = {name: (0, count) for name, count in spectrum_line_counts.items()}
@@ -209,7 +213,7 @@ class ProgressTracker:
     
     _update_interval = 10  # Update display every N lines processed
 
-    def __init__(self, spectrum_names: List[str]):
+    def __init__(self, spectrum_names: list[str]):
         self._lock = threading.Lock()
         self._spectrum_names = list(spectrum_names)  # Preserve order
         self._progress = {name: (0, 1) for name in spectrum_names}  # name -> (current, total)
@@ -268,13 +272,13 @@ class BatchFittingService:
         self.line_analyzer = LineAnalyzer()
         self.fitting_engine = FittingEngine()
         # Cache for saved lines to avoid re-reading
-        self._saved_lines_cache: Dict[str, pd.DataFrame] = {}
+        self._saved_lines_cache: dict[str, pd.DataFrame] = {}
         # Thread-safe printing lock
         self._print_lock = threading.Lock()
         # Progress tracker for parallel processing
-        self._progress_tracker: Optional[ProgressTracker] = None
+        self._progress_tracker: ProgressTracker | None = None
         # Current output folder for batch run
-        self._current_output_folder: Optional[str] = None
+        self._current_output_folder: str | None = None
     
     def _create_run_folder(self, base_path: str, line_list_name: str) -> str:
         """
@@ -319,7 +323,7 @@ class BatchFittingService:
         self,
         task: FittingTask,
         sig_det_lim: float = 2.0
-    ) -> Tuple[int, int, Dict[str, Any], Any, np.ndarray, np.ndarray]:
+    ) -> tuple[int, int, dict[str, Any], Any, np.ndarray, np.ndarray]:
         """
         Fit a single line task - worker method for flattened parallel execution.
         
@@ -364,16 +368,16 @@ class BatchFittingService:
     def fit_lines_to_spectrum(
         self,
         saved_lines_file: str,
-        spectrum_name: Optional[str] = None,
-        wavedata: Optional[np.ndarray] = None,
-        fluxdata: Optional[np.ndarray] = None,
-        err_data: Optional[np.ndarray] = None,
-        output_file: Optional[str] = None,
-        progress_callback: Optional[Callable[[str], None]] = None,
-        saved_lines_df: Optional[pd.DataFrame] = None,
-        line_progress_callback: Optional[Callable[[int, int], None]] = None,
-        parallel_lines: Optional[bool] = None
-    ) -> Tuple[Optional[List[Dict]], Optional[Tuple]]:
+        spectrum_name: str | None = None,
+        wavedata: np.ndarray | None = None,
+        fluxdata: np.ndarray | None = None,
+        err_data: np.ndarray | None = None,
+        output_file: str | None = None,
+        progress_callback: Callable[[str], None] | None = None,
+        saved_lines_df: pd.DataFrame | None = None,
+        line_progress_callback: Callable[[int, int], None] | None = None,
+        parallel_lines: bool | None = None
+    ) -> tuple[list[dict] | None, tuple | None]:
         """
         Fit saved lines to a spectrum.
         
@@ -441,15 +445,15 @@ class BatchFittingService:
     def fit_lines_to_multiple_spectra(
         self,
         saved_lines_file: str,
-        spectrum_files: List[str],
-        config: Dict[str, Any],
-        progress_callback: Optional[Callable[[str], None]] = None,
-        parallel: Optional[bool] = None,
-        max_workers: Optional[int] = None,
+        spectrum_files: list[str],
+        config: dict[str, Any],
+        progress_callback: Callable[[str], None] | None = None,
+        parallel: bool | None = None,
+        max_workers: int | None = None,
         defer_plots: bool = True,
-        base_output_path: Union[str, Path, None] = None,
-        get_mole_save_data: Optional[Callable] = None
-    ) -> Tuple[List[Any], Optional[str]]:
+        base_output_path: str | Path | None = None,
+        get_mole_save_data: Callable | None = None
+    ) -> tuple[list[Any], str | None]:
         """
         Fit saved lines to multiple spectrum files with optional parallel processing.
         
@@ -548,7 +552,7 @@ class BatchFittingService:
             save_path = output_folder
             os.makedirs(save_path, exist_ok=True)
 
-            def _generate_and_save(result: Dict[str, Any]) -> Optional[str]:
+            def _generate_and_save(result: dict[str, Any]) -> str | None:
                 """Build one plot grid, save it to PDF, free the figure."""
                 try:
                     pg = FitLinesPlotGrid(
@@ -597,7 +601,7 @@ class BatchFittingService:
                     f"{saved_count} PDFs saved.\n"
                 )
             # No plot grids to return — they've already been saved & freed.
-            plot_grid_list: List[Any] = []
+            plot_grid_list: list[Any] = []
         else:
             # Build plot grids in memory (for GUI display or non-PDF path)
             plot_grid_list = []
@@ -630,14 +634,14 @@ class BatchFittingService:
     
     def _fit_multiple_spectra_flattened(
         self,
-        spectrum_files: List[str],
+        spectrum_files: list[str],
         saved_lines_file: str,
         saved_lines_df: pd.DataFrame,
-        config: Dict[str, Any],
-        max_workers: Optional[int],
-        progress_callback: Optional[Callable[[str], None]] = None,
-        get_mole_save_data: Optional[Callable] = None
-    ) -> List[Dict[str, Any]]:
+        config: dict[str, Any],
+        max_workers: int | None,
+        progress_callback: Callable[[str], None] | None = None,
+        get_mole_save_data: Callable | None = None
+    ) -> list[dict[str, Any]]:
         """
         Fit multiple spectra using a flattened work queue for optimal CPU utilization.
         
@@ -673,7 +677,7 @@ class BatchFittingService:
         sig_det_lim = 2.0
         
         # Phase 1: Load all spectrum data (I/O bound — parallelize reads)
-        def _load_spectrum(args: Tuple[int, str]) -> Optional[Dict[str, Any]]:
+        def _load_spectrum(args: tuple[int, str]) -> dict[str, Any] | None:
             spectrum_idx, spectrum_file = args
             try:
                 stellar_rv = 0.0
@@ -715,8 +719,8 @@ class BatchFittingService:
                 return None
 
         io_workers = min(len(spectrum_files), max(1, os.cpu_count() or 1))
-        spectrum_data: List[Dict[str, Any]] = []
-        spectrum_names: List[str] = []
+        spectrum_data: list[dict[str, Any]] = []
+        spectrum_names: list[str] = []
 
         with ThreadPoolExecutor(max_workers=io_workers) as io_pool:
             load_futures = {
@@ -741,7 +745,7 @@ class BatchFittingService:
         # This avoids the slow pd.Series construction that iterrows()
         # performs for every row x every spectrum.
         _FLOAT_FIELDS = {'a_stein': 0.0, 'e_up': 0.0, 'e_low': 0.0, 'g_up': 1.0, 'g_low': 1.0}
-        line_records: List[Dict[str, Any]] = []
+        line_records: list[dict[str, Any]] = []
         for raw_row in saved_lines_df.to_dict('records'):
             center_wave = float(raw_row['lam']) if 'lam' in raw_row else 0.0
             raw_xmin = raw_row.get('xmin')
@@ -749,7 +753,7 @@ class BatchFittingService:
             xmin = float(raw_xmin) if raw_xmin is not None and not pd.isna(raw_xmin) else center_wave - 0.01
             xmax = float(raw_xmax) if raw_xmax is not None and not pd.isna(raw_xmax) else center_wave + 0.01
 
-            line_info: Dict[str, Any] = {
+            line_info: dict[str, Any] = {
                 'species': raw_row.get('species', 'Unknown'),
                 'lev_up': raw_row.get('lev_up', ''),
                 'lev_low': raw_row.get('lev_low', ''),
@@ -813,8 +817,8 @@ class BatchFittingService:
             # Group tasks by spectrum so each spectrum's arrays are pickled
             # only ONCE (instead of once per line).
             from collections import defaultdict
-            tasks_by_spectrum: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
-            task_name_by_idx: Dict[int, str] = {}
+            tasks_by_spectrum: dict[int, list[dict[str, Any]]] = defaultdict(list)
+            task_name_by_idx: dict[int, str] = {}
             for task in all_tasks:
                 tasks_by_spectrum[task.spectrum_idx].append({
                     'line_idx': task.line_idx,
@@ -826,7 +830,7 @@ class BatchFittingService:
                 task_name_by_idx[task.spectrum_idx] = task.spectrum_name
 
             # Build one batch dict per spectrum (arrays appear once)
-            batch_dicts: List[Dict[str, Any]] = []
+            batch_dicts: list[dict[str, Any]] = []
             for spec_data in spectrum_data:
                 sidx = spec_data['spectrum_idx']
                 batch_dicts.append({
@@ -924,10 +928,10 @@ class BatchFittingService:
         spectrum_file: str,
         saved_lines_file: str,
         saved_lines_df: pd.DataFrame,
-        config: Dict[str, Any],
-        progress_callback: Optional[Callable[[str], None]] = None,
-        get_mole_save_data: Optional[Callable] = None
-    ) -> Optional[Dict[str, Any]]:
+        config: dict[str, Any],
+        progress_callback: Callable[[str], None] | None = None,
+        get_mole_save_data: Callable | None = None
+    ) -> dict[str, Any] | None:
         """
         Fit saved lines to a single spectrum file.
         
@@ -1030,10 +1034,10 @@ class BatchFittingService:
     
     def save_plot_grids_to_pdf(
         self,
-        plot_grid_list: List[Any],
+        plot_grid_list: list[Any],
         save_directory: str,
-        progress_callback: Optional[Callable[[str], None]] = None
-    ) -> List[str]:
+        progress_callback: Callable[[str], None] | None = None
+    ) -> list[str]:
         """
         Save plot grids directly to PDF files.
 
@@ -1061,7 +1065,7 @@ class BatchFittingService:
         os.makedirs(save_directory, exist_ok=True)
 
         # -- helper executed in each thread --------------------------------
-        def _save_one(plot_grid: Any) -> Optional[str]:
+        def _save_one(plot_grid: Any) -> str | None:
             pdf_filename = f"{plot_grid.spectrum_name}_fit_grid.pdf"
             pdf_path = os.path.join(save_directory, pdf_filename)
             try:
@@ -1075,7 +1079,7 @@ class BatchFittingService:
                 plt.close(plot_grid.fig)
 
         # -- parallel save -------------------------------------------------
-        saved_files: List[str] = []
+        saved_files: list[str] = []
         workers = min(len(plot_grid_list), max(1, os.cpu_count() or 1))
 
         with ThreadPoolExecutor(max_workers=workers) as executor:
@@ -1094,8 +1098,8 @@ class BatchFittingService:
     
     def get_fit_summary(
         self,
-        fit_results_csv_data: List[Dict]
-    ) -> Dict[str, Any]:
+        fit_results_csv_data: list[dict]
+    ) -> dict[str, Any]:
         """
         Generate a summary of fit results.
         
@@ -1120,8 +1124,8 @@ class BatchFittingService:
     
     def format_fit_progress(
         self,
-        fit_results_csv_data: List[Dict]
-    ) -> List[str]:
+        fit_results_csv_data: list[dict]
+    ) -> list[str]:
         """
         Format fit results as progress messages.
         
@@ -1149,14 +1153,14 @@ class BatchFittingService:
 
     def fit_lines_from_batch_config(
         self,
-        batch_config: Dict[str, Any],
-        user_settings: Dict[str, Any],
-        progress_callback: Optional[Callable[[str], None]] = None,
-        get_mole_save_data: Optional[Callable[[str], Optional[Dict[str, Dict[str, Any]]]]] = None,
+        batch_config: dict[str, Any],
+        user_settings: dict[str, Any],
+        progress_callback: Callable[[str], None] | None = None,
+        get_mole_save_data: Callable[[str], dict[str, dict[str, Any]] | None] | None = None,
         base_output_path: str | Path | None = None,
-        spectrum_files: Optional[List[str]] = None,
-        molecules_dict: Optional[Any] = None,
-    ) -> Tuple[List[Any], Optional[str]]:
+        spectrum_files: list[str] | None = None,
+        molecules_dict: Any | None = None,
+    ) -> tuple[list[Any], str | None]:
         """Fit saved lines to spectra using a batch fitting configuration.
 
         Reads the batch config (spectra list, global overrides, per-spectrum
@@ -1211,11 +1215,11 @@ class BatchFittingService:
 
         # -- resolve spectrum file paths ------------------------------------
         # The config spectra list is used for per-spectrum override lookups.
-        resolved: List[Dict[str, Any]] = resolve_batch_spectrum_files(batch_config)
+        resolved: list[dict[str, Any]] = resolve_batch_spectrum_files(batch_config)
 
         # Always prefer caller-provided spectrum files (from the GUI sample).
         if spectrum_files:
-            final_spectrum_files: List[str] = list(spectrum_files)
+            final_spectrum_files: list[str] = list(spectrum_files)
             debug_config.info(_LOG, f"Using {len(final_spectrum_files)} caller-provided spectrum files")
         elif resolved:
             final_spectrum_files = [r["file"] for r in resolved]
@@ -1227,7 +1231,7 @@ class BatchFittingService:
             return [], None
 
         # -- determine the saved lines file ---------------------------------
-        saved_lines_file: Optional[str] = batch_config.get("saved_lines_file")
+        saved_lines_file: str | None = batch_config.get("saved_lines_file")
         if not saved_lines_file:
             msg = "No saved_lines_file provided."
             debug_config.warning(_LOG, msg)
@@ -1255,7 +1259,7 @@ class BatchFittingService:
             return [], None
 
         master_overrides: bool = batch_config.get("overrides_enabled", True)
-        global_ov: Dict[str, Any] = batch_config.get("global_overrides", {})
+        global_ov: dict[str, Any] = batch_config.get("global_overrides", {})
         global_ov_enabled: bool = master_overrides and global_ov.get("enabled", False)
         use_saved: bool = batch_config.get("use_saved_parameters", True)
 
@@ -1270,15 +1274,15 @@ class BatchFittingService:
         # -- build override-aware save-data accessor ------------------------
         def _get_mole_save_data_with_overrides(
             spectrum_filename: str,
-        ) -> Optional[Dict[str, Dict[str, Any]]]:
+        ) -> dict[str, dict[str, Any]] | None:
             """Return molecule save data with config overrides applied."""
-            base_data: Optional[Dict[str, Dict[str, Any]]] = None
+            base_data: dict[str, dict[str, Any]] | None = None
             if use_saved and get_mole_save_data is not None:
                 base_data = get_mole_save_data(spectrum_filename)
 
             # Look up per-spectrum override values for this file
-            per_spec_rv: Optional[float] = None
-            per_spec_dist: Optional[float] = None
+            per_spec_rv: float | None = None
+            per_spec_dist: float | None = None
             if master_overrides:
                 for r in resolved:
                     if os.path.basename(r["file"]) == spectrum_filename:
@@ -1352,10 +1356,10 @@ class BatchFittingService:
         # -- save model parameters used for each spectrum -------------------
         save_params: bool = batch_config.get("save_model_parameters", True)
         if save_params and output_folder and molecules_dict is not None:
+            from iSLAT.Modules.FileHandling import molsave_file_name
             from iSLAT.Modules.FileHandling.iSLATFileHandling import (
                 write_molecules_to_csv,
             )
-            from iSLAT.Modules.FileHandling import molsave_file_name
 
             # Snapshot the original global values so we can restore after
             original_rv: float = getattr(molecules_dict, '_global_stellar_rv', 0.0)
@@ -1366,8 +1370,8 @@ class BatchFittingService:
                 spec_name: str = os.path.basename(spec_file)
 
                 # Determine override values for this spectrum
-                per_spec_rv: Optional[float] = None
-                per_spec_dist: Optional[float] = None
+                per_spec_rv: float | None = None
+                per_spec_dist: float | None = None
                 if master_overrides:
                     for r in resolved:
                         if os.path.basename(r["file"]) == spec_name:
@@ -1390,7 +1394,7 @@ class BatchFittingService:
                 else:
                     molecules_dict._global_dist = original_dist
 
-                result: Optional[str] = write_molecules_to_csv(
+                result: str | None = write_molecules_to_csv(
                     molecules_dict,
                     file_path=output_folder,
                     file_name=molsave_file_name,

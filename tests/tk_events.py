@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Process Tk events in tests without the risk of ``update()`` never returning.
 
 On macOS, once a hidden (withdrawn) window has something to redraw, Tk keeps
@@ -8,9 +7,8 @@ it then loops forever.  This affects every later ``update()`` in the
 process, whichever test created the window.  :func:`pump_tk` processes
 events in short slices and always returns.
 """
-import time
-
 import _tkinter
+import time
 
 #: Longest time (s) events are processed before ``until`` is checked again.
 SLICE_S = 0.05

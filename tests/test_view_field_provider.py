@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the ControlBus / ControlField view-registration protocol.
 
 Covers:
@@ -14,19 +13,23 @@ Covers:
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
+
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch
 
-from iSLAT.Modules.Plotting.PlotView import PlotView
-from iSLAT.Modules.Plotting.FullSpectrumPlot import FullSpectrumPlot
 from iSLAT.Modules.GUI.ControlField import (
-    ActionField, EntryField, DisplayRangeField, ToggleField,
+    ActionField,
+    DisplayRangeField,
+    EntryField,
+    ToggleField,
 )
 from iSLAT.Modules.GUI.ControlSurface import ControlBus, ControlSurface
-
+from iSLAT.Modules.Plotting.FullSpectrumPlot import FullSpectrumPlot
+from iSLAT.Modules.Plotting.PlotView import PlotView
 
 # ======================================================================
 # Helpers

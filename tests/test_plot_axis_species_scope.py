@@ -1,18 +1,16 @@
-# -*- coding: utf-8 -*-
 """Species-scoped quantum-field options shared by the line-list filter window
 and the population-diagram Plot Settings dialog."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
 
-import pytest
-
-import iSLAT.Modules.DataTypes.Intensity  # noqa: F401  (registers physics axis entries)
 import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401  (registers quantum-field entries)
-from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
+import iSLAT.Modules.DataTypes.Intensity  # noqa: F401  (registers physics axis entries)
 from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisRegistry
+from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
 
 
 def _quantum_fields(entries):
@@ -84,6 +82,7 @@ class TestPlotAxisRegistrySpeciesScope:
 
     def test_filter_window_and_registry_agree(self):
         import pandas as pd
+
         from iSLAT.Modules.GUI.Widgets.LineListFilterWindow import build_property_catalog
         frame = pd.DataFrame({"lam": [6.5], "lev_up": ["0_0_0|1_0_1"], "lev_low": ["0_0_0|0_0_0"]})
         window = [(s.key, s.label) for s in build_property_catalog(frame, "H2O")
@@ -122,8 +121,8 @@ class TestPopulationDiagramPlotMoleculeIds:
         pdp.close()
 
     def test_context_mixin_scopes_to_plot(self):
-        from iSLAT.Modules.Plotting.PopulationDiagramPlot import PopulationDiagramPlot
         from iSLAT.Modules.Plotting.PopulationDiagramContextMixin import PopulationDiagramContextMixin
+        from iSLAT.Modules.Plotting.PopulationDiagramPlot import PopulationDiagramPlot
         pdp = PopulationDiagramPlot(self._mol("co", "CO"))
         assert PopulationDiagramContextMixin._plot_species(pdp) == ["CO"]
         assert PopulationDiagramContextMixin._plot_species(None) is None

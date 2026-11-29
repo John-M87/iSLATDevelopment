@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Spectrum's shared convolution-kernel cache gives bit-identical results.
 
 A GUI parameter change (T, N, dv, radius) builds a new Spectrum, but the

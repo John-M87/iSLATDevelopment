@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Selections handed to the main plot by code reach its span selector intact.
 
 The Full Spectrum (and Optical Depth) view moves the main plot to a new range
@@ -10,6 +9,7 @@ handed-over span, or for a drag the user starts before the redraw) puts the
 old wavelength range back on screen.
 """
 import matplotlib
+
 matplotlib.use("Agg")
 
 from types import SimpleNamespace

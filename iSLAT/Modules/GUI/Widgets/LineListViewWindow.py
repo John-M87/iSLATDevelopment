@@ -21,14 +21,13 @@ The other way round, :func:`show_line_in_line_list` opens a molecule's table
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk, filedialog, messagebox
-from typing import (Any, Callable, Dict, List, Optional, Sequence, Tuple,
-                    TYPE_CHECKING)
+from collections.abc import Callable, Sequence
+from tkinter import filedialog, messagebox, ttk
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
 
-from iSLAT.Modules.DataProcessing.LineIdentity import LineRef, match_line
 from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     ConditionError,
     MaskContext,
@@ -36,6 +35,7 @@ from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     vib_band_label,  # noqa: F401  (re-exported for callers of this module)
     vib_band_labels,
 )
+from iSLAT.Modules.DataProcessing.LineIdentity import LineRef, match_line
 from iSLAT.Modules.GUI.Widgets.LineListFilterWindow import (
     _DERIVED_KEYS,
     PropertySpec,
@@ -74,7 +74,7 @@ def _is_missing(cell: Any) -> bool:
     return not text or text.lower() == "nan"
 
 
-def sort_order(cells: Sequence[Any], reverse: bool = False) -> List[int]:
+def sort_order(cells: Sequence[Any], reverse: bool = False) -> list[int]:
     """Positions of *cells* (one column's displayed values) in sorted order.
 
     Numeric when every present value parses as a number, lexicographic
@@ -94,7 +94,7 @@ def sort_order(cells: Sequence[Any], reverse: bool = False) -> List[int]:
 
 
 def sort_rows(rows: Sequence[tuple], col_idx: int,
-              reverse: bool = False) -> List[tuple]:
+              reverse: bool = False) -> list[tuple]:
     """Sort displayed rows on column *col_idx* (see :func:`sort_order`)."""
     return [rows[i] for i in sort_order([r[col_idx] for r in rows], reverse)]
 
@@ -112,7 +112,7 @@ ADDABLE_KINDS: frozenset = frozenset({
 })
 
 
-def infer_species(df: Optional[pd.DataFrame]) -> Optional[str]:
+def infer_species(df: pd.DataFrame | None) -> str | None:
     """The species named by *df*'s ``species`` column, when it names one."""
     if df is None or "species" not in getattr(df, "columns", ()):
         return None
@@ -166,18 +166,18 @@ class LineListColumnSource:
         Defaults to the displayed frame itself.
     """
 
-    def __init__(self, species: Optional[str] = None,
-                 derived_source: Optional[Callable[[pd.DataFrame], pd.DataFrame]] = None,
-                 baseline_source: Optional[Callable[[], pd.DataFrame]] = None):
+    def __init__(self, species: str | None = None,
+                 derived_source: Callable[[pd.DataFrame], pd.DataFrame] | None = None,
+                 baseline_source: Callable[[], pd.DataFrame] | None = None):
         self._species = species
         self._derived_source = derived_source
         self._baseline_source = baseline_source
 
-    def species_for(self, df: Optional[pd.DataFrame]) -> Optional[str]:
+    def species_for(self, df: pd.DataFrame | None) -> str | None:
         """The quantum-schema key for *df*."""
         return self._species if self._species is not None else infer_species(df)
 
-    def catalog(self, df: Optional[pd.DataFrame]) -> List[PropertySpec]:
+    def catalog(self, df: pd.DataFrame | None) -> list[PropertySpec]:
         """Filter properties of *df* that can be added as columns, in menu order."""
         if df is None:
             return []
@@ -187,7 +187,7 @@ class LineListColumnSource:
                 if spec.kind in ADDABLE_KINDS]
 
     def compute(self, df: pd.DataFrame, specs: Sequence[PropertySpec]
-                ) -> Tuple[Dict[str, List[str]], Dict[str, str]]:
+                ) -> tuple[dict[str, list[str]], dict[str, str]]:
         """Display strings for each of *specs*, one per row of *df*.
 
         Returns ``(values, errors)``, both keyed by ``spec.key``; a property
@@ -195,8 +195,8 @@ class LineListColumnSource:
         (an unparsed quantum number, a line with no vibrational label) are
         shown blank.
         """
-        values: Dict[str, List[str]] = {}
-        errors: Dict[str, str] = {}
+        values: dict[str, list[str]] = {}
+        errors: dict[str, str] = {}
         if df is None or not specs:
             return values, errors
         if len(df.index) == 0:
@@ -204,9 +204,9 @@ class LineListColumnSource:
 
         species = self.species_for(df)
         row_ctx = MaskContext(species=species)
-        resolved: Dict[str, Tuple[pd.DataFrame, MaskContext]] = {}
+        resolved: dict[str, tuple[pd.DataFrame, MaskContext]] = {}
 
-        def reference() -> Tuple[pd.DataFrame, MaskContext]:
+        def reference() -> tuple[pd.DataFrame, MaskContext]:
             if "ref" not in resolved:
                 ref = self._reference_for(df)
                 source = self._derived_source
@@ -241,8 +241,8 @@ class LineListColumnSource:
 
     @staticmethod
     def _column(df: pd.DataFrame, spec: PropertySpec, row_ctx: MaskContext,
-                reference: Callable[[], Tuple[pd.DataFrame, MaskContext]]
-                ) -> List[str]:
+                reference: Callable[[], tuple[pd.DataFrame, MaskContext]]
+                ) -> list[str]:
         kind = spec.kind
         if kind in ("derived", "velocity_sep"):
             ref, ctx = reference()
@@ -276,7 +276,7 @@ class LineListColumnSource:
         raise ConditionError(f"{spec.label!r} cannot be shown as a column.")
 
 
-def molecule_column_source(mol_obj: "Molecule") -> LineListColumnSource:
+def molecule_column_source(mol_obj: Molecule) -> LineListColumnSource:
     """Column source for a molecule's own line list.
 
     Model quantities come from the molecule's current intensity calculation
@@ -334,9 +334,9 @@ class LineListViewWindow(tk.Toplevel):
 
     #: The open table of each molecule's own line list, by ``id(molecule)``,
     #: so :func:`show_line_in_line_list` raises it instead of opening another.
-    _molecule_windows: Dict[int, "LineListViewWindow"] = {}
+    _molecule_windows: dict[int, LineListViewWindow] = {}
 
-    def __init__(self, parent, mol_obj: "Molecule" = None, data_field=None, *,
+    def __init__(self, parent, mol_obj: Molecule = None, data_field=None, *,
                  data_provider=None, title: str = None,
                  export_basename: str = None, column_source=None, islat=None):
         super().__init__(parent)
@@ -359,14 +359,14 @@ class LineListViewWindow(tk.Toplevel):
 
         # Added columns.  _df and _source are the frame and column source of
         # the last load, kept so a column can be added without a refetch.
-        self._df: Optional[pd.DataFrame] = None
-        self._source: Optional[LineListColumnSource] = None
-        self._addable: List[PropertySpec] = []
-        self._added: List[PropertySpec] = []
-        self._added_titles: Dict[str, str] = {}    # spec.key -> heading
-        self._column_errors: Dict[str, str] = {}   # spec.key -> reason
-        self._column_menu: Optional[tk.Menu] = None
-        self._menu_vars: List[tk.BooleanVar] = []
+        self._df: pd.DataFrame | None = None
+        self._source: LineListColumnSource | None = None
+        self._addable: list[PropertySpec] = []
+        self._added: list[PropertySpec] = []
+        self._added_titles: dict[str, str] = {}    # spec.key -> heading
+        self._column_errors: dict[str, str] = {}   # spec.key -> reason
+        self._column_menu: tk.Menu | None = None
+        self._menu_vars: list[tk.BooleanVar] = []
 
         self._build_ui()
         self._load_data()
@@ -391,7 +391,7 @@ class LineListViewWindow(tk.Toplevel):
                    column_source=column_source, islat=islat)
 
     @classmethod
-    def find_for_molecule(cls, mol_obj: "Molecule") -> Optional["LineListViewWindow"]:
+    def find_for_molecule(cls, mol_obj: Molecule) -> LineListViewWindow | None:
         """The open table of *mol_obj*'s own line list, or ``None``."""
         window = LineListViewWindow._molecule_windows.get(id(mol_obj))
         if window is None or window.mol_obj is not mol_obj:
@@ -671,7 +671,7 @@ class LineListViewWindow(tk.Toplevel):
             width = widths.get(col) or max(70, min(160, len(str(col)) * 9 + 20))
             self._tree.column(col, width=width, minwidth=50, stretch=True)
 
-    def _populate_tree(self, positions: Optional[Sequence[int]] = None) -> None:
+    def _populate_tree(self, positions: Sequence[int] | None = None) -> None:
         """Clear and refill the Treeview with the rows at *positions* (all rows when ``None``).
 
         Each item's id is its row's position, so it can be found again
@@ -761,7 +761,7 @@ class LineListViewWindow(tk.Toplevel):
     # ------------------------------------------------------------------
     # Added columns
     # ------------------------------------------------------------------
-    def _context_menu_sequences(self) -> Tuple[str, ...]:
+    def _context_menu_sequences(self) -> tuple[str, ...]:
         """Right-click event sequences for this platform.
 
         Ctrl+click is only a right-click on macOS; elsewhere it is the
@@ -792,7 +792,7 @@ class LineListViewWindow(tk.Toplevel):
             print(f"LineListViewWindow: column source unavailable - {exc}")
         return LineListColumnSource()
 
-    def _safe_catalog(self, df) -> List[PropertySpec]:
+    def _safe_catalog(self, df) -> list[PropertySpec]:
         try:
             return self._source.catalog(df)
         except Exception as exc:
@@ -810,7 +810,7 @@ class LineListViewWindow(tk.Toplevel):
         return title
 
     def _compute_added(self, df: pd.DataFrame,
-                       specs: Sequence[PropertySpec]) -> List[List[str]]:
+                       specs: Sequence[PropertySpec]) -> list[list[str]]:
         """Display values for *specs*, blank (with a status note) on failure."""
         if not specs:
             return []
@@ -825,7 +825,7 @@ class LineListViewWindow(tk.Toplevel):
     def _is_added(self, spec: PropertySpec) -> bool:
         return any(s.key == spec.key for s in self._added)
 
-    def _column_at(self, event) -> Optional[str]:
+    def _column_at(self, event) -> str | None:
         """The column id under *event*, or ``None`` outside every column."""
         ref = self._tree.identify_column(event.x)
         if not ref or ref == "#0":
@@ -860,8 +860,8 @@ class LineListViewWindow(tk.Toplevel):
             except tk.TclError:
                 pass
 
-    def _build_column_menu(self, column: Optional[str] = None,
-                           row: Optional[str] = None) -> tk.Menu:
+    def _build_column_menu(self, column: str | None = None,
+                           row: str | None = None) -> tk.Menu:
         """Build the right-click menu; *column* and *row* (an item id) are where it was clicked.
 
         A click on a row of a window that knows the iSLAT instance starts the
@@ -1003,7 +1003,7 @@ class LineListViewWindow(tk.Toplevel):
     # ------------------------------------------------------------------
     # Lines: to and from the spectrum
     # ------------------------------------------------------------------
-    def row_line(self, iid: str) -> Optional[LineRef]:
+    def row_line(self, iid: str) -> LineRef | None:
         """The line of the row with item id *iid*, or ``None`` when it has no wavelength.
 
         Read from the loaded frame, so the wavelength is not the rounded one
@@ -1117,7 +1117,7 @@ def _report(data_field, message: str) -> None:
 
 
 def show_line_in_line_list(ref: LineRef, *, islat=None, molecule=None,
-                           parent=None) -> Optional[LineListViewWindow]:
+                           parent=None) -> LineListViewWindow | None:
     """Show the line *ref* in its molecule's line list table, selected.
 
     Raises the molecule's open table (refreshed when it lacks the line), or

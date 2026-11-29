@@ -14,9 +14,9 @@ Strategy
 
 Performance notes
 -----------------
-* ``figure.dpi`` is set to the *logical* DPI (typically 100) — the OS
-  compositor handles pixel-doubling on Retina screens, so matplotlib does
-  not need to render at 2x internally.
+* ``figure.dpi`` is set to the *logical* DPI (typically 100).  On macOS
+  Retina screens iSLAT's plot canvases render at 2x themselves and show it
+  in a native layer (see ``iSLAT.Modules.Plotting.RetinaDisplay``).
 * ``savefig.dpi`` is set to a sensible high-res default (300) for exports.
 * Anti-aliased text and Agg path snapping are left at their defaults
   (already enabled in modern matplotlib).
@@ -28,9 +28,7 @@ from __future__ import annotations
 
 import platform
 import subprocess
-import sys
-from dataclasses import dataclass, field
-from typing import Optional
+from dataclasses import dataclass
 
 import matplotlib
 
@@ -55,6 +53,7 @@ def _detect_windows_scale_factor() -> float:
     """Return the Windows DPI scale factor (e.g. 1.25, 1.5, 2.0)."""
     try:
         import ctypes
+
         from iSLAT.startup import enable_windows_dpi_awareness
         # DPI awareness so that Tk reports real screen dimensions and renders
         # correctly (already on when the startup dialog came first).
@@ -118,7 +117,7 @@ class _DisplayConfig:
     lines_antialiased: bool
 
     # Tk / GUI hints
-    tk_scaling: Optional[float]  # Value to pass to root.tk.call('tk', 'scaling', ...)
+    tk_scaling: float | None  # Value to pass to root.tk.call('tk', 'scaling', ...)
 
 def _build_config() -> _DisplayConfig:
     """Build the display configuration from detected system capabilities."""
@@ -144,11 +143,9 @@ def _build_config() -> _DisplayConfig:
     # --- Tk scaling ---
     # On macOS the TkAgg backend already respects Retina automatically.
     # On Windows / Linux we may need to nudge Tk's internal scaling.
-    tk_scaling: Optional[float] = None
+    tk_scaling: float | None = None
     system = platform.system()
-    if system == "Windows" and scale > 1.0:
-        tk_scaling = scale
-    elif system == "Linux" and scale > 1.0:
+    if system == "Windows" and scale > 1.0 or system == "Linux" and scale > 1.0:
         tk_scaling = scale
 
     return _DisplayConfig(

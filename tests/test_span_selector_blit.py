@@ -1,13 +1,12 @@
-# -*- coding: utf-8 -*-
 """SingleDrawSpanSelector: one figure render per draw while a selection is visible."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import io
 
 import numpy as np
-import pytest
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 from matplotlib.widgets import SpanSelector

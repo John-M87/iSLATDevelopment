@@ -1,7 +1,8 @@
 import tkinter as tk
 from tkinter import ttk
-from .ResizableFrame import ResizableFrame
+
 from ..ThemeFonts import text_output_font
+
 
 class DataField(ttk.Frame):
     """
@@ -52,7 +53,7 @@ class DataField(ttk.Frame):
                 self.clear_before_next = True
             else:
                 self.clear_before_next = False
-        except Exception as e:
+        except Exception:
             # Silently handle GUI destruction errors
             if console_print:
                 print(content)  # At least print to console if GUI is destroyed
@@ -62,7 +63,7 @@ class DataField(ttk.Frame):
             # Check if the widget still exists and is valid
             if hasattr(self, 'text') and self.text.winfo_exists():
                 self.text.delete("1.0", "end")
-        except Exception as e:
+        except Exception:
             # Silently handle GUI destruction errors
             pass
 

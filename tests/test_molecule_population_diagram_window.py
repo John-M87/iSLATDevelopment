@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*-
 """Popout population diagram for one molecule (control-panel right-click)."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import importlib

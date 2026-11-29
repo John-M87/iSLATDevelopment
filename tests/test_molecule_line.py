@@ -1,7 +1,5 @@
-# -*- coding: utf-8 -*-
 """Unit tests for MoleculeLine and LineDataView."""
 
-import pytest
 import numpy as np
 
 
@@ -70,8 +68,9 @@ class TestMoleculeLine:
         assert d['g_low'] == 19
 
     def test_get_pandas_table(self, sample_line_data):
-        from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
         import pandas as pd
+
+        from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
         line = MoleculeLine('H2O', sample_line_data)
         df = line.get_pandas_table()
         assert isinstance(df, pd.DataFrame)

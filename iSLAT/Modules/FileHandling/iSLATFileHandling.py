@@ -1,27 +1,29 @@
-import os
 import csv
 import json
-import pandas as pd
-import numpy as np
+import os
 from contextlib import contextmanager
-from ...Constants import MOLECULES_DATA
-from .molecular_data_reader import read_molecular_data
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+import pandas as pd
+
 from iSLAT.Modules.Debug.DebugConfig import debug_config
 
 #from pathlib import Path
-
 from iSLAT.Modules.FileHandling import *
 
-from typing import Dict, List, Optional, Tuple, Callable, Any, Union, TYPE_CHECKING
+from ...Constants import MOLECULES_DATA
+from .molecular_data_reader import read_molecular_data
+
 if TYPE_CHECKING:
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
     from iSLAT.Modules.DataTypes.Molecule import Molecule
+    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 def _load_default_user_settings(file_path=user_configuration_file_path, file_name=default_user_settings_file_name):
     """Load the DefaultUserSettings.json file and return its contents as a dict."""
     file = os.path.join(file_path, file_name)
     if os.path.exists(file):
-        with open(file, 'r') as f:
+        with open(file) as f:
             return json.load(f)
     return {}
 
@@ -82,7 +84,7 @@ def load_user_settings(file_path=user_configuration_file_path, file_name=user_co
     """ load_user_settings() loads the user settings from the UserSettings.json file."""
     file = os.path.join(file_path, file_name)
     if os.path.exists(file):
-        with open(file, 'r') as f:
+        with open(file) as f:
             user_settings = json.load(f)
     else:
         # No user settings file exists — create one from the defaults
@@ -117,7 +119,7 @@ def load_user_settings(file_path=user_configuration_file_path, file_name=user_co
 
     theme_file = f"{theme_file_path}/{theme_key}.json"
     if os.path.exists(theme_file):
-        with open(theme_file, 'r') as f:
+        with open(theme_file) as f:
             theme_settings = json.load(f)
         user_settings["theme"] = theme_settings
 
@@ -195,7 +197,7 @@ def save_user_settings(user_settings, file_path=user_configuration_file_path, fi
 
 # -- Batch Fitting Config --------------------------------------------------
 
-_BATCH_FITTING_CONFIG_DEFAULTS: Dict[str, Any] = {
+_BATCH_FITTING_CONFIG_DEFAULTS: dict[str, Any] = {
     "use_saved_parameters": True,
     "overrides_enabled": True,
     "save_model_parameters": True,
@@ -212,8 +214,8 @@ _BATCH_FITTING_CONFIG_DEFAULTS: Dict[str, Any] = {
 _LOG_COMPONENT: str = "batch_config"
 
 def load_batch_fitting_config(
-    file_path: Optional[str] = None,
-) -> Dict[str, Any]:
+    file_path: str | None = None,
+) -> dict[str, Any]:
     """Load the batch fitting configuration from JSON.
 
     Parameters
@@ -235,8 +237,8 @@ def load_batch_fitting_config(
         return dict(_BATCH_FITTING_CONFIG_DEFAULTS)
 
     try:
-        with open(file_path, "r") as fh:
-            config: Dict[str, Any] = json.load(fh)
+        with open(file_path) as fh:
+            config: dict[str, Any] = json.load(fh)
     except (json.JSONDecodeError, OSError) as exc:
         debug_config.error(_LOG_COMPONENT, f"Error reading config: {exc}")
         return dict(_BATCH_FITTING_CONFIG_DEFAULTS)
@@ -246,8 +248,8 @@ def load_batch_fitting_config(
         config.setdefault(key, default)
 
     # Back-fill missing global_overrides sub-keys
-    go_defaults: Dict[str, Any] = _BATCH_FITTING_CONFIG_DEFAULTS["global_overrides"]
-    go: Dict[str, Any] = config.get("global_overrides", {})
+    go_defaults: dict[str, Any] = _BATCH_FITTING_CONFIG_DEFAULTS["global_overrides"]
+    go: dict[str, Any] = config.get("global_overrides", {})
     for key, default in go_defaults.items():
         go.setdefault(key, default)
     config["global_overrides"] = go
@@ -256,7 +258,7 @@ def load_batch_fitting_config(
     for entry in config.get("spectra", []):
         entry.setdefault("enabled", True)
         entry.setdefault("parameter_overrides", {})
-        po: Dict[str, Any] = entry["parameter_overrides"]
+        po: dict[str, Any] = entry["parameter_overrides"]
         po.setdefault("enabled", True)
         po.setdefault("distance", None)
         po.setdefault("stellar_rv", None)
@@ -269,8 +271,8 @@ def load_batch_fitting_config(
     return config
 
 def save_batch_fitting_config(
-    config: Dict[str, Any],
-    file_path: Optional[str] = None,
+    config: dict[str, Any],
+    file_path: str | None = None,
 ) -> str:
     """Persist a batch fitting configuration to JSON.
 
@@ -300,9 +302,9 @@ def save_batch_fitting_config(
     return file_path
 
 def resolve_batch_spectrum_files(
-    config: Dict[str, Any],
-    search_dirs: Optional[List[str]] = None,
-) -> List[Dict[str, Any]]:
+    config: dict[str, Any],
+    search_dirs: list[str] | None = None,
+) -> list[dict[str, Any]]:
     """Resolve spectrum file paths from a batch fitting config.
 
     For each enabled spectrum entry, attempts to find the file in the
@@ -336,24 +338,24 @@ def resolve_batch_spectrum_files(
 
     master_overrides: bool = config.get("overrides_enabled", True)
     use_saved: bool = config.get("use_saved_parameters", True)
-    global_ov: Dict[str, Any] = config.get("global_overrides", {})
+    global_ov: dict[str, Any] = config.get("global_overrides", {})
 
     # If the master toggle is off, suppress all overrides
     if not master_overrides:
         global_ov = dict(global_ov)  # shallow copy
         global_ov["enabled"] = False
 
-    resolved: List[Dict[str, Any]] = []
+    resolved: list[dict[str, Any]] = []
     for entry in config.get("spectra", []):
         if not entry.get("enabled", True):
             continue
 
-        raw_file: Optional[str] = entry.get("file")
+        raw_file: str | None = entry.get("file")
         if not raw_file:
             continue
 
         # Resolve the path
-        abs_path: Optional[str] = None
+        abs_path: str | None = None
         if os.path.isabs(raw_file) and os.path.exists(raw_file):
             abs_path = raw_file
         else:
@@ -368,7 +370,7 @@ def resolve_batch_spectrum_files(
             continue
 
         # Build per-spectrum overrides
-        po: Dict[str, Any] = entry.get("parameter_overrides", {})
+        po: dict[str, Any] = entry.get("parameter_overrides", {})
         po_active: bool = master_overrides and po.get("enabled", True)
 
         resolved.append({
@@ -387,14 +389,14 @@ def resolve_batch_spectrum_files(
 
 # -- Sample Config -----------------------------------------------------------
 
-_SAMPLE_CONFIG_DEFAULTS: Dict[str, Any] = {
+_SAMPLE_CONFIG_DEFAULTS: dict[str, Any] = {
     "active_index": 0,
     "spectra": [],
 }
 
 _SAMPLE_LOG_COMPONENT: str = "sample_config"
 
-def load_sample_config(file_path: Optional[str] = None) -> Dict[str, Any]:
+def load_sample_config(file_path: str | None = None) -> dict[str, Any]:
     """Load the persisted spectrum-sample configuration from JSON.
 
     Parameters
@@ -420,8 +422,8 @@ def load_sample_config(file_path: Optional[str] = None) -> Dict[str, Any]:
         return {"active_index": 0, "spectra": []}
 
     try:
-        with open(file_path, "r") as fh:
-            config: Dict[str, Any] = json.load(fh)
+        with open(file_path) as fh:
+            config: dict[str, Any] = json.load(fh)
     except (json.JSONDecodeError, OSError) as exc:
         debug_config.error(_SAMPLE_LOG_COMPONENT, f"Error reading config: {exc}")
         return {"active_index": 0, "spectra": []}
@@ -430,7 +432,7 @@ def load_sample_config(file_path: Optional[str] = None) -> Dict[str, Any]:
         config.setdefault(key, default)
 
     # Normalise entries and drop those whose spectrum file is gone
-    valid_entries: List[Dict[str, Any]] = []
+    valid_entries: list[dict[str, Any]] = []
     for entry in config.get("spectra", []):
         raw_file = entry.get("file")
         if not raw_file:
@@ -466,8 +468,8 @@ def load_sample_config(file_path: Optional[str] = None) -> Dict[str, Any]:
     return config
 
 def save_sample_config(
-    config: Dict[str, Any],
-    file_path: Optional[str] = None,
+    config: dict[str, Any],
+    file_path: str | None = None,
 ) -> str:
     """Persist a spectrum-sample configuration to JSON.
 
@@ -502,7 +504,7 @@ def read_from_csv(file_path=save_folder_path, file_name=molsave_file_name):
     file = os.path.join(file_path, file_name)
     if os.path.exists(file):
         try:
-            with open(file, 'r') as csvfile:
+            with open(file) as csvfile:
                 reader = csv.DictReader(csvfile)
                 return [row for row in reader]
         except FileNotFoundError:
@@ -513,19 +515,19 @@ def read_default_csv(file_path=defaults_file_path, file_name=defaults_file_name)
     file = os.path.join(file_path, file_name)
     if os.path.exists(file):
         try:
-            with open(file, 'r') as csvfile:
+            with open(file) as csvfile:
                 reader = csv.DictReader(csvfile)
                 return {row['Molecule Name']: row for row in reader if 'Molecule Name' in row}
         except FileNotFoundError:
             pass
     return MOLECULES_DATA
 
-def read_from_user_csv(file_path: str = save_folder_path, file_name: str = molecule_list_file_name, update_save_file_names: bool = False) -> Dict[str, Dict[str, Any]]:
+def read_from_user_csv(file_path: str = save_folder_path, file_name: str = molecule_list_file_name, update_save_file_names: bool = False) -> dict[str, dict[str, Any]]:
     file = os.path.join(file_path, file_name)
     defaults_file = os.path.join(defaults_file_path, defaults_file_name)
     if os.path.exists(file):
         try:
-            with open(file, 'r') as csvfile:
+            with open(file) as csvfile:
                 reader = csv.DictReader(csvfile)
                 rows = list(reader)  # Read all rows into memory first
                 
@@ -549,7 +551,7 @@ def read_from_user_csv(file_path: str = save_folder_path, file_name: str = molec
     #return MOLECULES_DATA
     elif os.path.exists(defaults_file):
         try:
-            with open(defaults_file, 'r') as csvfile:
+            with open(defaults_file) as csvfile:
                 reader = csv.DictReader(csvfile)
                 return {row['Molecule Name']: row for row in reader if 'Molecule Name' in row}
         except FileNotFoundError:
@@ -560,7 +562,7 @@ def read_full_molecule_parameters(file_path=config_file_path, file_name=default_
     read_default_molecule_parameters() updates the default molecule parameters from the DefaultMoleculeParameters.json file.
     """
     file = os.path.join(file_path, file_name)
-    with open(file, 'r') as f:
+    with open(file) as f:
         default_molecule_parameters = json.load(f)
     return default_molecule_parameters
 
@@ -569,7 +571,7 @@ def read_default_molecule_parameters(file_path=config_file_path, file_name=defau
     read_default_molecule_parameters() updates the default molecule parameters from the DefaultMoleculeParameters.json file.
     """
     file = os.path.join(file_path, file_name)
-    with open(file, 'r') as f:
+    with open(file) as f:
         default_molecule_parameters = json.load(f)["default_initial_params"]
     return default_molecule_parameters
 
@@ -578,7 +580,7 @@ def read_initial_molecule_parameters(file_path=config_file_path, file_name=defau
     read_initial_molecule_parameters() updates the initial molecule parameters from the DefaultMoleculeParameters.json file.
     """
     file = os.path.join(file_path, file_name)
-    with open(file, 'r') as f:
+    with open(file) as f:
         initial_molecule_parameters = json.load(f)["initial_parameters"]
     return initial_molecule_parameters
 
@@ -623,11 +625,11 @@ def read_HITRAN_data(file_path):
         return []
 
     try:
-        with open(file_path, 'r') as f:
+        with open(file_path) as f:
             lines = f.readlines()
         #print(f"Successfully read HITRAN data from {file_path}")
         return lines
-    except Exception as e:
+    except Exception:
         #print(f"Failed to read HITRAN file '{file_path}': {e}")
         return []
 
@@ -876,11 +878,11 @@ def read_spectral_data(file_path : str):
                 # check if it is a txt file and if it is check if the first line is % Object Names and Observation Date
                 # if this is the first line, assume spexodisks format and skip to the line % Primary Spectrum
                 if file_path.endswith('.txt'):
-                    with open(file_path, 'r') as f:
+                    with open(file_path) as f:
                         first_line = f.readline().strip()
                     if first_line.startswith('% Object Names'):
                         # now find the line number of % Primary Spectrum and read from there
-                        with open(file_path, 'r') as f:
+                        with open(file_path) as f:
                             lines = f.readlines()
                         for i, line in enumerate(lines):
                             if line.strip().startswith('% Primary Spectrum'):
@@ -943,60 +945,29 @@ def write_molecules_to_csv(molecules_dict, file_path=save_folder_path, file_name
     # Ensure the directory exists
     os.makedirs(file_path, exist_ok=True)
 
+    from iSLAT.Modules.DataTypes.ParameterSet import SAVE_COLUMNS, ParameterSet
+
     # Detect whether we received live Molecule objects or raw dicts
     first_value = next(iter(molecules_dict.values()), None) if molecules_dict else None
     is_raw_dict: bool = isinstance(first_value, dict)
 
+    if is_raw_dict:
+        # Raw dict-of-dicts path (batch fitting save data)
+        rows = [{**params, "Molecule Name": mol_name}
+                for mol_name, params in molecules_dict.items() if not mol_name.startswith("_")]
+    else:
+        # Live MoleculeDict path: the same rows a captured parameter set holds
+        rows = ParameterSet.capture(molecules_dict).rows()
+    # Missing values of raw rows (live rows have every column)
+    defaults = {"KeplerianFWHM": 0.0, "InstrumentalProfile": "constant"}
+
     try:
         with open(csv_filename, 'w', newline='') as csvfile:
             writer = csv.writer(csvfile)
-            header = ['Molecule Name', 'File Path', 'Molecule Label', 'Temp', 'Rad', 'N_Mol', 'Color', 'Vis', 'Dist', 'StellarRV', 'FWHM', 'KeplerianFWHM', 'InstrumentalProfile', 'Broad', 'RV Shift']
-            writer.writerow(header)
-
-            if is_raw_dict:
-                # Raw dict-of-dicts path (batch fitting save data)
-                for mol_name, params in molecules_dict.items():
-                    if mol_name.startswith("_"):
-                        continue
-                    row = [
-                        mol_name,
-                        params.get("File Path", ""),
-                        params.get("Molecule Label", mol_name),
-                        params.get("Temp", ""),
-                        params.get("Rad", ""),
-                        params.get("N_Mol", ""),
-                        params.get("Color", ""),
-                        params.get("Vis", ""),
-                        params.get("Dist", ""),
-                        params.get("StellarRV", ""),
-                        params.get("FWHM", ""),
-                        params.get("KeplerianFWHM", 0.0),
-                        params.get("InstrumentalProfile", "constant"),
-                        params.get("Broad", ""),
-                        params.get("RV Shift", ""),
-                    ]
-                    writer.writerow(row)
-            else:
-                # Live MoleculeDict path (original behaviour)
-                for mol_name, mol_obj in molecules_dict.items():
-                    row = [
-                        mol_name,
-                        getattr(mol_obj, 'filepath', getattr(mol_obj, 'hitran_data', '')),
-                        getattr(mol_obj, 'displaylabel', mol_name),
-                        getattr(mol_obj, 'temp', 600),
-                        getattr(mol_obj, 'radius', 0.5),
-                        getattr(mol_obj, 'n_mol', 1e17),
-                        getattr(mol_obj, 'color', '#FF0000'),
-                        getattr(mol_obj, 'is_visible', True),
-                        getattr(molecules_dict, '_global_dist', 140),
-                        getattr(molecules_dict, '_global_stellar_rv', 0),
-                        getattr(mol_obj, 'fwhm', 200),                              # Instrumental FWHM in km/s
-                        getattr(mol_obj, 'keplerian_fwhm', 0.0),                    # Keplerian FWHM in km/s
-                        getattr(mol_obj, 'instrumental_profile_key', 'constant'),  # Profile key
-                        getattr(mol_obj, 'broad', 2.5),                             # Default broadening
-                        getattr(mol_obj, 'rv_shift', 0),                            # Default RV shift
-                    ]
-                    writer.writerow(row)
+            writer.writerow(SAVE_COLUMNS)
+            for row in rows:
+                defaults["Molecule Label"] = row["Molecule Name"]
+                writer.writerow([row.get(column, defaults.get(column, "")) for column in SAVE_COLUMNS])
 
         return csv_filename
 
@@ -1165,7 +1136,7 @@ def load_control_panel_fields_config(file_path=None, file_name="ControlPanelFiel
     
     file = os.path.join(file_path, file_name)
     try:
-        with open(file, 'r') as f:
+        with open(file) as f:
             config = json.load(f)
         
         # Convert string datatype names to actual types
@@ -1189,7 +1160,7 @@ def load_control_panel_fields_config(file_path=None, file_name="ControlPanelFiel
         return {"global_fields": {}, "molecule_fields": {}}
 
 def _resolve_match_pixel_sampling(molecules_data: 'MoleculeDict',
-                                  match_pixel_sampling: Optional[bool]) -> bool:
+                                  match_pixel_sampling: bool | None) -> bool:
     """Resolve the effective matched-pixel-sampling state for model export.
 
     ``None`` (the default) follows the current GUI / MoleculeDict state
@@ -1231,7 +1202,7 @@ def _match_sampling_override(molecules_data: 'MoleculeDict', state: bool):
         if had_suppress:
             molecules_data._suppress_global_callbacks = old_suppress
 
-def _resolve_output_path(output_dir, file_name: Optional[str], default_name: str) -> str:
+def _resolve_output_path(output_dir, file_name: str | None, default_name: str) -> str:
     """Build the CSV output path, falling back to *default_name*.
 
     Any directory component of *file_name* is stripped (the destination
@@ -1244,11 +1215,69 @@ def _resolve_output_path(output_dir, file_name: Optional[str], default_name: str
         name += ".csv"
     return os.path.join(output_dir, name)
 
+def _molecule_export_columns(molecules_data: 'MoleculeDict', molecule: 'Molecule',
+                             wave_data, use_matched: bool, save_tau: bool):
+    """Compute the columns written to one molecule's spectrum CSV.
+
+    Returns ``(header, rows)`` where *rows* is a tuple of equal-length
+    arrays (wave, flux and, when *save_tau* is set, tau), or ``None`` when
+    the data could not be computed. Tau is evaluated on the same grid as
+    the flux so the columns line up for both native and matched sampling.
+    """
+    mol_name = molecule.name
+    if wave_data is None:
+        print(f"No wavelength data available for {mol_name}")
+        return None
+
+    target_wave = (_matched_sampling_target_wave(molecules_data, wave_data)
+                   if use_matched else wave_data)
+    try:
+        lambdas, fluxes = molecule.get_flux(
+            wavelength_array=target_wave,
+            return_wavelengths=True,
+            interpolate_to_input=use_matched,
+        )
+    except Exception as e:
+        print(f"Error getting flux data for {mol_name}: {e}")
+        return None
+
+    if (lambdas is None or fluxes is None or
+            len(lambdas) == 0 or len(fluxes) == 0 or
+            len(lambdas) != len(fluxes)):
+        print(f"Invalid data for {mol_name}")
+        return None
+
+    if not save_tau:
+        return ["wave", "flux"], (lambdas, fluxes)
+
+    try:
+        taus = molecule.get_tau(
+            wavelength_array=target_wave,
+            return_wavelengths=False,
+            interpolate_to_input=use_matched,
+        )
+    except Exception as e:
+        print(f"Error getting tau data for {mol_name}: {e}")
+        return None
+    if taus is None or len(taus) == 0 or len(taus) != len(lambdas):
+        print(f"Invalid tau data for {mol_name}")
+        return None
+    return ["wave", "flux", "tau"], (lambdas, fluxes, taus)
+
+def _write_columns_csv(csv_file_path: str, header, columns) -> None:
+    """Write equal-length *columns* under *header* to *csv_file_path*."""
+    with open(csv_file_path, "w", newline="") as csv_file:
+        csv_writer = csv.writer(csv_file)
+        csv_writer.writerow(header)
+        csv_writer.writerows(zip(*columns))
+
 def generate_all_csv(molecules_data: 'MoleculeDict', output_dir=models_folder_path, wave_data=None,
-                     match_pixel_sampling: Optional[bool] = None):
+                     match_pixel_sampling: bool | None = None,
+                     save_tau: bool = False,
+                     include_hidden: bool = False):
     """
     Generate CSV files for all molecules in the MoleculeDict.
-    
+
     Parameters:
     -----------
     molecules_data : MoleculeDict
@@ -1261,6 +1290,11 @@ def generate_all_csv(molecules_data: 'MoleculeDict', output_dir=models_folder_pa
         Whether to resample each model onto the observed *wave_data* grid
         (matched pixel sampling). ``None`` (default) follows the current
         ``molecules_data.match_spectral_sampling`` state.
+    save_tau : bool, default False
+        Add an optical depth (``tau``) column to each molecule's file.
+    include_hidden : bool, default False
+        Also export hidden molecules and include them in the summed
+        spectrum. By default only visible molecules are exported.
     """
     # Create output directory
     os.makedirs(output_dir, exist_ok=True)
@@ -1269,68 +1303,38 @@ def generate_all_csv(molecules_data: 'MoleculeDict', output_dir=models_folder_pa
 
     # Export individual molecule spectra
     for mol_name, molecule in molecules_data.items():
-        # Skip if molecule is not visible or doesn't have plot data
-        if not molecule.is_visible:
-            continue
-            
-        # Get wavelength and flux data from molecule using get_flux method
-        if wave_data is not None:
-            try:
-                if use_matched:
-                    target_wave = _matched_sampling_target_wave(molecules_data, wave_data)
-                    lambdas, fluxes = molecule.get_flux(
-                        wavelength_array=target_wave,
-                        return_wavelengths=True,
-                        interpolate_to_input=True
-                    )
-                else:
-                    lambdas, fluxes = molecule.get_flux(
-                        wavelength_array=wave_data,
-                        return_wavelengths=True,
-                        interpolate_to_input=False
-                    )
-            except Exception as e:
-                print(f"Error getting flux data for {mol_name}: {e}")
-                continue
-        else:
-            print(f"No wavelength data available for {mol_name}")
+        if not include_hidden and not molecule.is_visible:
             continue
 
-        # Check if we have valid data
-        if (lambdas is None or fluxes is None or 
-            len(lambdas) == 0 or len(fluxes) == 0 or 
-            len(lambdas) != len(fluxes)):
-            print(f"Invalid data for {mol_name}, skipping...")
+        result = _molecule_export_columns(molecules_data, molecule, wave_data,
+                                          use_matched, save_tau)
+        if result is None:
+            print(f"Skipping {mol_name}")
             continue
+        header, columns = result
 
-        # Write individual molecule CSV
         csv_file_path = os.path.join(output_dir, f"{mol_name}_spec_output.csv")
         try:
-            with open(csv_file_path, "w", newline="") as csv_file:
-                csv_writer = csv.writer(csv_file)
-                csv_writer.writerow(["wave", "flux"])
-                for wave, flux in zip(lambdas, fluxes):
-                    csv_writer.writerow([wave, flux])
+            _write_columns_csv(csv_file_path, header, columns)
             print(f"Exported {mol_name} spectrum to {csv_file_path}")
         except Exception as e:
             print(f"Error writing CSV for {mol_name}: {e}")
 
-    # Generate summed spectrum if we have visible molecules and wave data
-    visible_molecules = list(molecules_data.get_visible_molecules())
-    if visible_molecules and wave_data is not None:
+    # Generate the summed spectrum over the same set of molecules
+    summed_molecules = (list(molecules_data.keys()) if include_hidden
+                        else list(molecules_data.get_visible_molecules()))
+    if summed_molecules and wave_data is not None:
         try:
             # Get summed flux from MoleculeDict - now returns (wavelengths, flux)
             with _match_sampling_override(molecules_data, use_matched):
-                summed_wavelengths, summed_flux = molecules_data.get_summed_flux(wave_data, visible_only=True)
+                summed_wavelengths, summed_flux = molecules_data.get_summed_flux(
+                    wave_data, visible_only=not include_hidden)
             
             if summed_flux is not None and len(summed_flux) > 0:
                 # Write summed spectrum CSV using the combined wavelength grid
                 csv_file_path = os.path.join(output_dir, "SUM_spec_output.csv")
-                with open(csv_file_path, "w", newline="") as csv_file:
-                    csv_writer = csv.writer(csv_file)
-                    csv_writer.writerow(["wave", "flux"])
-                    for wave, flux in zip(summed_wavelengths, summed_flux):
-                        csv_writer.writerow([wave, flux])
+                _write_columns_csv(csv_file_path, ["wave", "flux"],
+                                   (summed_wavelengths, summed_flux))
                 print(f"Exported summed spectrum to {csv_file_path}")
             else:
                 print("No valid summed flux data to export")
@@ -1345,11 +1349,12 @@ def generate_csv(molecules_data: 'MoleculeDict',
                  output_dir=models_folder_path, 
                  wave_data=None,
                  save_tau: bool = True,
-                 match_pixel_sampling: Optional[bool] = None,
-                 file_name: Optional[str] = None):
+                 match_pixel_sampling: bool | None = None,
+                 file_name: str | None = None,
+                 include_hidden: bool = False):
     """
     Generate CSV file for a specific molecule or summed spectrum.
-    
+
     Parameters:
     -----------
     molecules_data : MoleculeDict
@@ -1360,6 +1365,13 @@ def generate_csv(molecules_data: 'MoleculeDict',
         Output directory path
     wave_data : np.ndarray, optional
         Wavelength array to use for flux calculation
+    save_tau : bool, default True
+        Add an optical depth (``tau``) column to single-molecule and
+        ``"ALL"`` exports. Ignored for ``"SUM"``, which has no single
+        optical depth.
+    include_hidden : bool, default False
+        For ``"SUM"`` and ``"ALL"``, also use hidden molecules. A molecule
+        named directly is always exported, hidden or not.
     match_pixel_sampling : bool, optional
         Whether to resample the exported model(s) onto the observed
         *wave_data* grid (matched pixel sampling). ``None`` (default)
@@ -1383,20 +1395,18 @@ def generate_csv(molecules_data: 'MoleculeDict',
             
         try:
             with _match_sampling_override(molecules_data, use_matched):
-                summed_wavelengths, summed_flux = molecules_data.get_summed_flux(wave_data, visible_only=True)
-            
+                summed_wavelengths, summed_flux = molecules_data.get_summed_flux(
+                    wave_data, visible_only=not include_hidden)
+
             if summed_flux is None or len(summed_flux) == 0:
-                print("No visible molecules or valid flux data for summed spectrum")
+                print("No molecules or valid flux data for summed spectrum")
                 return
 
             # Write summed spectrum CSV using the combined wavelength grid
             csv_file_path = _resolve_output_path(output_dir, file_name, "SUM_spec_output.csv")
-            with open(csv_file_path, "w", newline="") as csv_file:
-                csv_writer = csv.writer(csv_file)
-                csv_writer.writerow(["wave", "flux"])
-                for wave, flux in zip(summed_wavelengths, summed_flux):
-                    csv_writer.writerow([wave, flux])
-            
+            _write_columns_csv(csv_file_path, ["wave", "flux"],
+                               (summed_wavelengths, summed_flux))
+
             print(f'SUM model exported to {csv_file_path}')
             data_field.insert_text(f'SUM model exported to {csv_file_path}')
             
@@ -1407,7 +1417,9 @@ def generate_csv(molecules_data: 'MoleculeDict',
         try:
             # Generate all molecule CSVs
             generate_all_csv(molecules_data, output_dir, wave_data,
-                             match_pixel_sampling=use_matched)
+                             match_pixel_sampling=use_matched,
+                             save_tau=save_tau,
+                             include_hidden=include_hidden)
             print(f'All models exported to {output_dir}')
             data_field.insert_text(f'All models exported to {output_dir}')
         except Exception as e:
@@ -1421,60 +1433,17 @@ def generate_csv(molecules_data: 'MoleculeDict',
 
         molecule: Molecule = molecules_data[mol_name]
 
-        # Get wavelength and flux data from molecule using get_flux method
-        if wave_data is not None:
-            try:
-                if use_matched:
-                    target_wave = _matched_sampling_target_wave(molecules_data, wave_data)
-                    lambdas, fluxes = molecule.get_flux(
-                        wavelength_array=target_wave,
-                        return_wavelengths=True,
-                        interpolate_to_input=True
-                    )
-                else:
-                    target_wave = wave_data
-                    lambdas, fluxes = molecule.get_flux(
-                        wavelength_array=wave_data,
-                        return_wavelengths=True,
-                        interpolate_to_input=False
-                    )
-            except Exception as e:
-                print(f"Error getting flux data for {mol_name}: {e}")
-                return
-        else:
-            print(f"No wavelength data available for {mol_name}")
+        result = _molecule_export_columns(molecules_data, molecule, wave_data,
+                                          use_matched, save_tau)
+        if result is None:
             return
-
-        # Check if we have valid data
-        if (lambdas is None or fluxes is None or 
-            len(lambdas) == 0 or len(fluxes) == 0 or 
-            len(lambdas) != len(fluxes)):
-            print(f"Invalid data for {mol_name}")
-            return
-        if save_tau:
-            taus = molecule.get_tau(
-                wavelength_array=target_wave, 
-                return_wavelengths=False, 
-                interpolate_to_input=use_matched,
-            )
-            if taus is None or len(taus) == 0 or len(taus) != len(lambdas):
-                print(f"Invalid tau data for {mol_name}")
-                return
+        header, columns = result
 
         try:
             # Write spectrum CSV
             csv_file_path = _resolve_output_path(output_dir, file_name, f"{mol_name}_spec_output.csv")
-            with open(csv_file_path, "w", newline="") as csv_file:
-                csv_writer = csv.writer(csv_file)
-                if save_tau:
-                    csv_writer.writerow(["wave", "flux", "tau"])
-                    for wave, flux, tau in zip(lambdas, fluxes, taus):
-                        csv_writer.writerow([wave, flux, tau])
-                else:
-                    csv_writer.writerow(["wave", "flux"])
-                    for wave, flux in zip(lambdas, fluxes):
-                        csv_writer.writerow([wave, flux])
-            
+            _write_columns_csv(csv_file_path, header, columns)
+
             # Export line parameters if available
             if hasattr(molecule, 'intensity') and molecule.intensity is not None:
                 if hasattr(molecule.intensity, 'get_table'):

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for iSLAT.Modules.DataProcessing.LineIdentity.
 
 A LineRef is what the plots and the line list tables hand each other to say
@@ -19,7 +18,6 @@ from iSLAT.Modules.DataProcessing.LineIdentity import (
     LineRef,
     match_line,
 )
-
 
 # ---------------------------------------------------------------------------
 # Building a LineRef
@@ -71,7 +69,7 @@ def test_describe():
 
 
 def test_default_half_window_is_the_saved_line_default():
-    assert DEFAULT_HALF_WINDOW == pytest.approx(0.015)
+    assert pytest.approx(0.015) == DEFAULT_HALF_WINDOW
 
 
 # ---------------------------------------------------------------------------

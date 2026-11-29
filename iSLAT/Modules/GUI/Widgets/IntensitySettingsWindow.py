@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import tkinter as tk
 import tkinter.ttk as ttk
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 DEFAULT_METHOD = "curve_growth"
 
@@ -24,7 +24,7 @@ DEFAULT_METHOD = "curve_growth"
 # ----------------------------------------------------------------------
 # Logic (no Tk) - also used by the tests
 # ----------------------------------------------------------------------
-def available_methods() -> List[str]:
+def available_methods() -> list[str]:
     """The intensity calculation methods the user can choose from."""
     from iSLAT.Modules.DataTypes.Intensity import Intensity
     return Intensity.available_strategies()
@@ -101,15 +101,15 @@ class IntensitySettingsWindow:
     """Singleton popout window for choosing the intensity calculation method."""
 
     # Class-level registry: one window per (islat instance id)
-    _instances: Dict[int, "IntensitySettingsWindow"] = {}
+    _instances: dict[int, IntensitySettingsWindow] = {}
 
     @classmethod
     def open(
         cls,
         parent: tk.Widget,
         islat: Any,
-        theme: Optional[Dict[str, Any]] = None,
-    ) -> "IntensitySettingsWindow":
+        theme: dict[str, Any] | None = None,
+    ) -> IntensitySettingsWindow:
         """Open (or raise) the intensity settings window for *islat*."""
         key = id(islat)
         existing = cls._instances.get(key)
@@ -128,7 +128,7 @@ class IntensitySettingsWindow:
         cls._instances[key] = instance
         return instance
 
-    def __init__(self, parent: tk.Widget, islat: Any, theme: Dict[str, Any]) -> None:
+    def __init__(self, parent: tk.Widget, islat: Any, theme: dict[str, Any]) -> None:
         self._islat = islat
         self._theme = theme
 
@@ -153,7 +153,7 @@ class IntensitySettingsWindow:
 
         methods_frame = ttk.LabelFrame(content, text="Intensity calculation method")
         methods_frame.pack(fill="x")
-        self._method_buttons: Dict[str, ttk.Radiobutton] = {}
+        self._method_buttons: dict[str, ttk.Radiobutton] = {}
         row = 0
         for method in available_methods():
             name, description = describe_method(method)

@@ -20,14 +20,13 @@ Renders the optical-depth profile τ(λ) for one or more molecules on a single a
 Used both as a standalone single-panel plot and as the cell type created by :class:`OpticalDepthSpectrumPlot`.
 """
 import warnings
-from typing import Optional, List, Tuple, TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 from matplotlib.axes import Axes
 
-from .SpectralPanel import SpectralPanel, GapMode
-from .BasePlot import BasePlot
 from .ArtistTags import iter_tagged
+from .SpectralPanel import SpectralPanel
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.Molecule import Molecule
@@ -38,7 +37,7 @@ TOTAL_TAU_TAG = "_islat_total_tau"
 #: Attribute tagging the per-line τ stems drawn in ``"stem"`` mode.
 TAU_STEM_TAG = "_islat_tau_stem"
 #: Y limits of the ``"fraction"`` mode (shares lie in [0, 1]; a little headroom keeps the top edge visible).
-FRACTION_YLIM: Tuple[float, float] = (0.0, 1.05)
+FRACTION_YLIM: tuple[float, float] = (0.0, 1.05)
 #: Axis labels of the ``"fraction"`` mode (full and short, for stacked sub-panels).
 FRACTION_YLABEL = "Fraction of total τ"
 FRACTION_YLABEL_SHORT = r"$\tau_i/\tau$"
@@ -57,6 +56,27 @@ def tau_normalization(display_mode: str) -> str:
     for every other mode.
     """
     return "area" if display_mode == "density" else "peak"
+
+
+def tau_ylim(cache: list, xmin: float, xmax: float, *, stacked: bool = False,
+             log_scale: bool = False, tau_floor: float = 0.0) -> tuple[float, float]:
+    """Y limits for the ``(wave, tau, ...)`` traces of *cache* in [*xmin*, *xmax*].
+
+    The top follows the tallest trace, or the traces' sum when they are
+    drawn *stacked*.
+    """
+    segments = [tau[(lam >= xmin) & (lam <= xmax)] for lam, tau, *_ in cache]
+    segments = [seg for seg in segments if seg.size]
+    finite = [seg[np.isfinite(seg)] for seg in segments]
+    max_tau = max((float(seg.max()) for seg in finite if seg.size), default=0.0)
+    if stacked and len(segments) > 1:
+        total = np.sum([seg for seg in segments if len(seg) == len(segments[0])], axis=0)
+        total = total[np.isfinite(total)]
+        if total.size:
+            max_tau = float(total.max())
+    if max_tau <= 0:
+        max_tau = 1.0
+    return (tau_floor, max_tau * 2.0) if log_scale else (0.0, max_tau * 1.1)
 
 
 def tau_axis_label(display_mode: str, short: bool = False) -> str:
@@ -123,17 +143,17 @@ class OpticalDepthPanel(SpectralPanel):
         flux_data: np.ndarray,
         xmin: float,
         xmax: float,
-        error_data: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
         molecules: Optional["MoleculeDict"] = None,
         molecule: Optional["Molecule"] = None,
-        mol_tau_cache: Optional[List[tuple]] = None,
+        mol_tau_cache: list[tuple] | None = None,
         display_mode: str = "profile",
         log_scale: bool = False,
         show_total: bool = True,
         stacked_fill: bool = True,
         tau_floor: float = 1e-10,
         fraction_min_tau: float = 1e-6,
-        ax: Optional[Axes] = None,
+        ax: Axes | None = None,
         **kwargs,
     ):
         super().__init__(
@@ -146,8 +166,8 @@ class OpticalDepthPanel(SpectralPanel):
             ax=ax,
             **kwargs,
         )
-        self.molecule: Optional["Molecule"] = molecule
-        self.mol_tau_cache: List[tuple] = mol_tau_cache or []
+        self.molecule: Molecule | None = molecule
+        self.mol_tau_cache: list[tuple] = mol_tau_cache or []
         self.display_mode = display_mode
         self.log_scale = log_scale
         self.show_total = show_total
@@ -215,7 +235,7 @@ class OpticalDepthPanel(SpectralPanel):
     # ------------------------------------------------------------------
     # Profile and density modes
     # ------------------------------------------------------------------
-    def _render_profile(self, ax: Axes, xr: Tuple[float, float]) -> None:
+    def _render_profile(self, ax: Axes, xr: tuple[float, float]) -> None:
         """Render the cached profiles (τ, or τ per μm in ``"density"`` mode) with stacked fills."""
         entries = self.mol_tau_cache
         if not entries:
@@ -281,8 +301,8 @@ class OpticalDepthPanel(SpectralPanel):
     # ------------------------------------------------------------------
     def compute_fractional_shares(
         self,
-        xr: Optional[Tuple[float, float]] = None,
-    ) -> Tuple[np.ndarray, List[tuple]]:
+        xr: tuple[float, float] | None = None,
+    ) -> tuple[np.ndarray, list[tuple]]:
         """Return each molecule's share of the total convolved τ per pixel.
 
         The pixels are those of the first molecule's τ grid within *xr*
@@ -330,7 +350,7 @@ class OpticalDepthPanel(SpectralPanel):
         ]
         return lam, shares
 
-    def _render_fraction(self, ax: Axes, xr: Tuple[float, float]) -> None:
+    def _render_fraction(self, ax: Axes, xr: tuple[float, float]) -> None:
         """Render each molecule's share of the total τ (stacked to 1, or one line each)."""
         lam, shares = self.compute_fractional_shares(xr)
         if lam.size == 0:
@@ -358,7 +378,7 @@ class OpticalDepthPanel(SpectralPanel):
     # ------------------------------------------------------------------
     # Stem mode
     # ------------------------------------------------------------------
-    def _render_stem(self, ax: Axes, xr: Tuple[float, float]) -> None:
+    def _render_stem(self, ax: Axes, xr: tuple[float, float]) -> None:
         """Render per-line τ as vertical lines."""
         molecules_to_plot: list = []
 
@@ -416,23 +436,9 @@ class OpticalDepthPanel(SpectralPanel):
         return peak
 
     # ------------------------------------------------------------------
-    def compute_ylim(self, ymax_factor: float = 0.2) -> Tuple[float, float]:
-        """Compute appropriate y-limits for the optical-depth panel."""
+    def compute_ylim(self, ymax_factor: float = 0.2) -> tuple[float, float]:
+        """Compute appropriate y-limits for the optical-depth panel (see :func:`tau_ylim`)."""
         if self.display_mode == "fraction":
             return FRACTION_YLIM
-        max_tau = 0.0
-
-        for entry in self.mol_tau_cache:
-            m_lam, m_tau = entry[0], entry[1]
-            m_mask = (m_lam >= self.xlim[0]) & (m_lam <= self.xlim[1])
-            if np.any(m_mask):
-                finite = np.isfinite(m_tau[m_mask])
-                if np.any(finite):
-                    max_tau = max(max_tau, float(np.nanmax(m_tau[m_mask][finite])))
-
-        if max_tau <= 0:
-            max_tau = 1.0
-
-        if self.log_scale:
-            return (self.tau_floor, max_tau * 2.0)
-        return (0.0, max_tau * 1.1)
+        return tau_ylim(self.mol_tau_cache, *self.xlim, stacked=self.stacked_fill,
+                        log_scale=self.log_scale, tau_floor=self.tau_floor)

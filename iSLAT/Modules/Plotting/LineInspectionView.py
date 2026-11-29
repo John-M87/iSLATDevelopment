@@ -6,23 +6,23 @@ When no selection has been made yet the view displays a placeholder.
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, List, Optional, Tuple
-
-import matplotlib.pyplot as plt
+import math
+from typing import TYPE_CHECKING, Any
 
 from .ArtistTags import SUMMED_TAG, iter_tagged, remove_tagged
-from .SpectrumPanelView import SpectrumPanelView
-from .LineInspectionPlot import LineInspectionPlot
 from .LineInspectionContextMixin import LineInspectionContextMixin
+from .LineInspectionPlot import LineInspectionPlot
 from .PlotDebug import debug_config
 from .PlotView import notify_user
+from .SpectrumPanelView import SpectrumPanelView
 
 if TYPE_CHECKING:
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
+
     from iSLAT.Modules.DataProcessing.LineIdentity import LineRef
-    from typing import Dict
+    from iSLAT.Modules.DataTypes.Molecule import Molecule
+
+#: Control-panel key of the line-marker threshold entry.
+LINE_THRESHOLD_KEY = "line_threshold"
 
 class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
     """
@@ -44,83 +44,43 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
         super().__init__(plot_manager)
 
         # Inspection-specific state
-        self._plot: Optional[LineInspectionPlot] = None
-        self._current_selection: Optional[Tuple[float, float]] = None
+        self._plot: LineInspectionPlot | None = None
+        self._current_selection: tuple[float, float] | None = None
 
         # Active line vline entries: [vline, text, None, info_dict]
-        self.active_lines: List[Any] = []
-        self.selected_line: Optional[Any] = None
+        self.active_lines: list[Any] = []
+        self.selected_line: Any | None = None
 
         # matplotlib pick event connection id
-        self._pick_cid: Optional[int] = None
+        self._pick_cid: int | None = None
 
-    # ==================================================================
-    # Internal helpers
-    # ==================================================================
-    def _get_active_molecule(self) -> Optional["Molecule"]:
-        return getattr(self._islat, "active_molecule", None)
-
-    def _get_molecules(self) -> Optional["MoleculeDict"]:
-        return getattr(self._islat, "molecules_dict", None)
+        # Marker threshold for this view only (None: the shared user setting), and the one last drawn.
+        self._line_threshold: float | None = None
+        self._drawn_threshold: float | None = None
 
     def _build_plot(self) -> None:
-        """Draw the plot for the current selection into the owned figure.
-
-        The figure is created once and then cleared and redrawn, so the canvas
-        showing it is kept.  A new figure would need a new canvas widget, which
-        must wait for Tk to lay it out before its first draw.  Clearing the
-        figure and adding a new axes gives the same plot as a new figure:
-        ``Axes.clear()`` alone would keep state such as autoscaling switched
-        off by manual Y limits.
-        """
+        """Draw the plot for the current selection into the owned figure."""
         self._plot = None
-
-        # Clear active lines from any previous render
         self.active_lines.clear()
         self.selected_line = None
-
-        if self._fig is None:
-            self._fig = plt.Figure(figsize=(10, 5), constrained_layout=True)
-        else:
-            self._fig.clear()
-        ax = self._fig.add_subplot(111)
+        ax = self._fresh_axes((10, 5))
 
         sel = self._current_selection
-        if sel is None:
-            # No selection yet - draw a placeholder
-            ax.set_title("Line Inspection")
-            ax.set_xlabel("Wavelength (µm)")
-            ax.set_ylabel("Flux density (Jy)")
-            ax.text(
-                0.5, 0.5,
-                "Drag to select a wavelength range\nin the main spectrum",
-                ha="center", va="center",
-                transform=ax.transAxes,
-                color="gray", fontsize=12,
-            )
+        wave = getattr(self._islat, "wave_data", None)
+        flux = getattr(self._islat, "flux_data", None)
+        if sel is None or wave is None or flux is None or len(wave) == 0:
+            message = ("Drag to select a wavelength range\nin the main spectrum" if sel is None
+                       else "No spectral data available")
+            self._draw_placeholder(ax, "Line Inspection", "Wavelength (µm)", "Flux density (Jy)", message)
             return
 
         xmin, xmax = sel
-        wave = getattr(self._islat, "wave_data", None)
-        flux = getattr(self._islat, "flux_data", None)
-        if wave is None or flux is None or len(wave) == 0:
-            ax.set_title("Line Inspection")
-            ax.set_xlabel("Wavelength (µm)")
-            ax.set_ylabel("Flux density (Jy)")
-            ax.text(
-                0.5, 0.5, "No spectral data available",
-                ha="center", va="center",
-                transform=ax.transAxes,
-                color="gray", fontsize=12,
-            )
-            return
-
-        error = getattr(self._islat, "error_data", None)
+        error = getattr(self._islat, "err_data", None)
         mol = self._get_active_molecule()
         mols = self._get_molecules()
 
         # Gather line data for the active molecule (same helper used by ThreePanelView)
-        line_data: Optional[List] = None
+        line_data: list | None = None
         if mol is not None and hasattr(self._pm, "get_molecule_line_data"):
             try:
                 line_data = self._pm.get_molecule_line_data(mol, xmin, xmax)
@@ -131,6 +91,7 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
                 )
 
         try:
+            # No line_data: the markers come from render_active_lines below.
             self._plot = LineInspectionPlot(
                 wave_data=wave,
                 flux_data=flux,
@@ -139,7 +100,6 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
                 error_data=error,
                 molecule=mol,
                 molecules=mols,
-                line_data=line_data,
                 ax=ax,
                 render_all_visible=True,
                 theme=self._pm.theme,
@@ -151,21 +111,13 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
                 self._render_summed_overlay()
 
             # Render active line vline markers when line data is available
+            self._drawn_threshold = self._get_line_threshold()
             if line_data and mol is not None:
-                import numpy as np
-                data_mask = (wave >= xmin) & (wave <= xmax)
-                data_region_y = flux[data_mask]
-                max_y = (
-                    float(np.nanmax(data_region_y))
-                    if len(data_region_y) > 0
-                    else 1.0
-                )
-                threshold = getattr(self._pm, '_line_threshold', 0.0)
-                mol_color = getattr(mol, 'color', None) or 'green'
+                mol_color = self._molecule_line_color(mol)
                 self._plot.render_active_lines(
                     line_data, self.active_lines,
-                    max_y=max_y,
-                    threshold=threshold,
+                    max_y=self._marker_max_y(xmin, xmax),
+                    threshold=self._drawn_threshold,
                     color=mol_color,
                     molecule_name=getattr(mol, 'name', ''),
                     molecule_color=mol_color,
@@ -264,7 +216,7 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
     # ==================================================================
     # PlotView - display range sync
     # ==================================================================
-    def _get_display_range(self) -> Tuple[float, float]:
+    def _get_display_range(self) -> tuple[float, float]:
         """Return the current selection bounds for the Plot Start/Range controls."""
         if self._current_selection is not None:
             return self._current_selection
@@ -275,21 +227,46 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
         self.on_selection(float(start), float(end))
 
     def _register_control_fields(self) -> None:
-        """Register a :class:`DisplayRangeField` that routes the Plot Start / Plot Range controls in the control panel to this view's inspection window."""
+        """Route Plot Start / Plot Range to the inspection window and add the *Line Threshold* entry."""
         bus = getattr(self._pm, 'control_bus', None)
         if bus is None:
             return
-        from iSLAT.Modules.GUI.ControlField import DisplayRangeField
+        from iSLAT.Modules.GUI.ControlField import DisplayRangeField, EntryField
         bus.unregister_owner(self)
-        bus.register(
+        bus.register_many([
             DisplayRangeField(
                 "_liv_display_range",
                 getter=self._get_display_range,
                 setter=self._set_display_range,
                 owner=self,
             ),
-            "control_panel",
-        )
+            EntryField(
+                LINE_THRESHOLD_KEY, "Line Threshold:",
+                getter=self._get_line_threshold,
+                setter=self._set_line_threshold,
+                datatype="float", width=5, owner=self,
+                tip="Mark only lines at least this fraction (0-1) of the strongest line in range.\n"
+                    "Applies to this view only.",
+            ),
+        ], "control_panel")
+
+    def _get_line_threshold(self) -> float:
+        """This view's own threshold once set, else the shared user setting."""
+        if self._line_threshold is not None:
+            return self._line_threshold
+        return super()._get_line_threshold()
+
+    def _set_line_threshold(self, value: float) -> None:
+        """Set this view's threshold (not the user setting) and redraw; values outside 0-1 are refused."""
+        value = float(value)
+        if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+            notify_user(self._islat, "The line threshold must be a number from 0 to 1.")
+            return
+        changed = value != self._get_line_threshold()
+        self._line_threshold = value
+        if changed:
+            self._rebuild_and_show()
+            self.draw()
 
     # ==================================================================
     # Pick event - active line interaction
@@ -323,149 +300,32 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
     def _on_pick_line(self, event: Any) -> None:
         """Highlight the clicked active-line vline and display its info."""
         picked_artist = event.artist
-        picked_value = None
+        picked_value = next(
+            (value for vline, text_obj, _sc, value in self.active_lines
+             if picked_artist is vline or picked_artist is text_obj),
+            None,
+        )
+        self._recolor_active_lines(picked_value)
 
-        # Reset all vlines to their default color
-        for vline, text_obj, _sc, value in self.active_lines:
-            mol_color = (
-                value.get('molecule_color', 'green') if value else 'green'
-            )
-            if vline is not None:
-                vline.set_color(mol_color)
-            if text_obj is not None:
-                text_obj.set_color(mol_color)
-            if picked_artist is vline or picked_artist is text_obj:
-                picked_value = value
-
-        # Highlight the picked vline
         if picked_value is not None:
-            for vline, text_obj, _sc, value in self.active_lines:
-                if value is picked_value:
-                    if vline is not None:
-                        vline.set_color('orange')
-                    if text_obj is not None:
-                        text_obj.set_color('orange')
-
             self.selected_line = picked_value
             self._display_line_info(picked_value)
 
         if self._canvas is not None:
             self._canvas.draw_idle()
 
-    def _display_line_info(self, value: "Dict[str, Any]") -> None:
-        """Push line info for *value* to the GUI data field."""
-        islat = self._islat
-        from .LineInspectionPlot import LineInspectionPlot as _LIP
-        from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral, opacity_integral
-
-        data_flux = None
-        model_flux = None
-        opacity_in_range = None
-        sel = self._current_selection
-        if sel is not None:
-            xmin, xmax = sel
-            err_data = getattr(islat, 'err_data', None)
-            line_flux, _ = flux_integral(
-                lam=islat.wave_data, flux=islat.flux_data,
-                lam_min=xmin, lam_max=xmax, err=err_data,
-            )
-            data_flux = line_flux[0] if isinstance(line_flux, (list, tuple)) else line_flux
-            active_mol = getattr(islat, 'active_molecule', None)
-            if active_mol is not None:
-                mol_wave, mol_flux_arr = active_mol.get_flux(return_wavelengths=True)
-                model_flux, _ = flux_integral(
-                    lam=mol_wave, flux=mol_flux_arr,
-                    lam_min=xmin, lam_max=xmax, err=None,
-                )
-                tau_wave, tau_profile = active_mol.get_tau(
-                    return_wavelengths=True, normalization="area",  # 1/um: integrates to the summed tau
-                )
-                opacity_in_range = opacity_integral(
-                    lam=tau_wave, tau=tau_profile, lam_min=xmin, lam_max=xmax,
-                )
-
-        class _L:
-            pass
-        _l = _L()
-        _l.lam      = value.get('lam')
-        _l.e_up     = value.get('e_up',     value.get('e'))
-        _l.e_low    = value.get('e_low')
-        _l.a_stein  = value.get('a_stein',  value.get('a'))
-        _l.g_up     = value.get('g_up',     value.get('g'))
-        _l.g_low    = value.get('g_low')
-        _l.lev_up   = value.get('up_lev')
-        _l.lev_low  = value.get('low_lev')
-
-        info = _LIP.get_line_info(
-            _l,
-            intensity=value.get('intensity', value.get('inten', 0)),
-            tau=value.get('tau'),
-            data_flux_in_range=data_flux,
-            model_flux_in_range=model_flux,
-            opacity_in_range=opacity_in_range,
-            molecule=getattr(islat, 'active_molecule', None),
-        )
-        info_str = _LIP.format_line_info(info)
-        notify_user(islat, info_str, clear_after=True)
-
     # ==================================================================
     # PlotView - lifecycle
     # ==================================================================
-    def activate(self, parent_frame: Any) -> None:
-        """Pack the line-inspection canvas into *parent_frame*."""
-        self._parent_frame = parent_frame
-
-        # Sync selection from the controller's shared state
+    def _before_activate(self) -> None:
+        """Follow the controller's selection and the shared threshold, and listen for marker clicks again."""
         ctrl_sel = self._pm.toggle_state.get("current_selection")
         if ctrl_sel != self._current_selection:
             self._current_selection = ctrl_sel
             self._needs_refresh = True
-
-        if self._initialised and self._shown_frame_is_current():
-            # Unchanged while hidden: re-pack the canvas (it keeps its last frame) without redrawing.
-            self._register_control_fields()
-            self._connect_pick_event()
-            self._show_canvas()
-            self._repaint_shown_frame()
-            return
-
-        rebuilt_on = None
-        if not self._initialised or self._needs_refresh:
-            rebuilt_on = self._canvas
-            self._build_plot()
-            self._initialised = True
-            self._needs_refresh = False
-
-        self._ensure_canvas()
-        if rebuilt_on is not None and self._canvas is rebuilt_on:
-            # New content on the kept canvas: its zoom history no longer applies.
-            self._notify_canvas_changed()
-        self.apply_theme(self._pm.theme)
-        self.sync_toggle_state(self._pm.toggle_state)
-        self._register_control_fields()
+        if self._plot is not None and self._drawn_threshold != self._get_line_threshold():
+            self._needs_refresh = True
         self._connect_pick_event()
-        self._show_canvas()
-        self.draw()
-
-    def _rebuild_and_show(self) -> None:
-        """Redraw the plot (once the view has been shown) on its canvas, themed.
-
-        Before the first activation the view is only marked stale; the
-        next :meth:`activate` builds it.  The canvas is kept, so the main
-        toolbar is told the content changed: zoom history from the previous
-        selection no longer applies, and the new axes need its pan / zoom mode.
-        """
-        self._needs_refresh = True
-        if not self._initialised:
-            return
-        canvas = self._canvas
-        self._build_plot()
-        self._needs_refresh = False
-        self._show_canvas()
-        self.apply_theme(self._pm.theme)
-        if canvas is not None and self._canvas is canvas:
-            # A new canvas has already told the toolbar (_ensure_canvas).
-            self._notify_canvas_changed()
 
     # ==================================================================
     # PlotView - interaction context
@@ -479,7 +339,6 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
 
     def deactivate(self) -> None:
         """Disconnect the pick event, then unregister controls and unpack the canvas."""
-        self._remember_shown_frame()
         self._disconnect_pick_event()
         super().deactivate()
 
@@ -490,20 +349,6 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
         else:
             self.active_lines.clear()
         self.selected_line = None
-
-    # ==================================================================
-    # PlotView - core rendering
-    # ==================================================================
-    def update_model_plot(
-        self,
-        wave_data: Any = None,
-        flux_data: Any = None,
-        molecules_dict: "MoleculeDict" = None,
-        error_data: Optional[Any] = None,
-        **kwargs: Any,
-    ) -> None:
-        """Rebuild the inspection plot from current iSLAT data."""
-        self._rebuild_and_show()
 
     # ==================================================================
     # PlotView - selection (override base no-ops)
@@ -523,19 +368,19 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
     # ==================================================================
     def on_active_molecule_changed(
         self,
-        new_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        new_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """Rebuild for the newly selected active molecule."""
         if current_selection is not None:
             self._current_selection = current_selection
         self.update_model_plot()
 
-    def get_selected_line(self) -> Optional[Any]:
+    def get_selected_line(self) -> Any | None:
         """No persistent selected-line state in this view."""
         return None
 
-    def select_line(self, ref: "LineRef") -> bool:
+    def select_line(self, ref: LineRef) -> bool:
         """Select the line marker *ref* describes, as clicking it does.
 
         Returns ``False`` when *ref* is not one of the marked lines.

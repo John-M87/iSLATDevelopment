@@ -19,16 +19,18 @@ Usage
 from __future__ import annotations
 
 import os
+import platform
 import tkinter as tk
 import tkinter.ttk as ttk
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any
 
 from iSLAT.Modules.GUI.Tooltips import CreateToolTip
+from iSLAT.Modules.GUI.TrackpadNavigation import bind_touchpad_scroll
 
 if TYPE_CHECKING:
     pass
 
-def load_global_override_fields() -> Dict[str, Dict[str, Any]]:
+def load_global_override_fields() -> dict[str, dict[str, Any]]:
     """Return the overridable global fields from ControlPanelFields.json.
 
     Only entries that define a ``property`` (the attribute name on
@@ -48,7 +50,7 @@ def load_global_override_fields() -> Dict[str, Dict[str, Any]]:
         if not key.startswith("_") and isinstance(cfg, dict) and cfg.get("property")
     }
 
-def parse_override_value(text: str) -> Tuple[Optional[float], bool]:
+def parse_override_value(text: str) -> tuple[float | None, bool]:
     """Parse an override entry string.
 
     Returns ``(value, valid)``.  A blank string means "no override" and
@@ -72,7 +74,7 @@ def format_override_value(value: Any, fmt: str = "{:.6g}") -> str:
 class SampleManagerWindow:
     """Singleton popout window that manages the spectrum sample."""
     # Class-level registry: one window per (islat instance id)
-    _instances: Dict[int, "SampleManagerWindow"] = {}
+    _instances: dict[int, SampleManagerWindow] = {}
     # ------------------------------------------------------------------
     # Public factory
     # ------------------------------------------------------------------
@@ -81,8 +83,8 @@ class SampleManagerWindow:
         cls,
         parent: tk.Widget,
         islat: Any,
-        theme: Optional[Dict[str, Any]] = None,
-    ) -> "SampleManagerWindow":
+        theme: dict[str, Any] | None = None,
+    ) -> SampleManagerWindow:
         """Open (or raise) the sample manager for *islat*.
 
         Parameters
@@ -117,7 +119,7 @@ class SampleManagerWindow:
         self,
         parent: tk.Widget,
         islat: Any,
-        theme: Dict[str, Any],
+        theme: dict[str, Any],
     ) -> None:
         self._islat = islat
         self._theme = theme
@@ -133,10 +135,12 @@ class SampleManagerWindow:
             value=int(getattr(islat, "sample_spectra_index", 0))
         )
 
-        self._row_widgets: List[tk.Frame] = []
-        self._expanded: Set[str] = set()  # spectrum paths with open override editor
-        self._ovr_buttons: Dict[str, ttk.Button] = {}
-        self._fields: Dict[str, Dict[str, Any]] = load_global_override_fields()
+        # Per row: (outer frame, top row, name label, radio button, their normal bg).
+        self._row_widgets: list[tuple[tk.Frame, tk.Frame, tk.Label, tk.Radiobutton, str]] = []
+        self._sized = False  # the window is sized to its rows once, then left to the user
+        self._expanded: set[str] = set()  # spectrum paths with open override editor
+        self._ovr_buttons: dict[str, ttk.Button] = {}
+        self._fields: dict[str, dict[str, Any]] = load_global_override_fields()
 
         self._build_ui()
         self._rebuild_rows()
@@ -159,6 +163,24 @@ class SampleManagerWindow:
         )
 
         ttk.Separator(win, orient="horizontal").pack(fill="x", padx=8, pady=2)
+
+        # Bottom button bar: packed before the rows area (from the bottom) so
+        # a short window shrinks the rows area, not the buttons.
+        btn_bar = tk.Frame(win)
+        btn_bar.pack(side="bottom", fill="x", padx=8, pady=(2, 8))
+        ttk.Separator(win, orient="horizontal").pack(
+            side="bottom", fill="x", padx=8, pady=(4, 2)
+        )
+
+        ttk.Button(
+            btn_bar, text="Add Spectra\u2026", command=self._add_spectra
+        ).pack(side="left", padx=(0, 4))
+        ttk.Button(btn_bar, text="Clear All", command=self._clear_all).pack(
+            side="left", padx=4
+        )
+        ttk.Button(btn_bar, text="Close", command=self._win.destroy).pack(
+            side="right"
+        )
 
         # Scrollable rows area
         container = tk.Frame(win)
@@ -185,34 +207,18 @@ class SampleManagerWindow:
             ),
         )
 
-        # Bottom button bar
-        ttk.Separator(win, orient="horizontal").pack(
-            fill="x", padx=8, pady=(4, 2)
-        )
-        btn_bar = tk.Frame(win)
-        btn_bar.pack(fill="x", padx=8, pady=(2, 8))
-
-        ttk.Button(
-            btn_bar, text="Add Spectra\u2026", command=self._add_spectra
-        ).pack(side="left", padx=(0, 4))
-        ttk.Button(btn_bar, text="Clear All", command=self._clear_all).pack(
-            side="left", padx=4
-        )
-        ttk.Button(btn_bar, text="Close", command=self._win.destroy).pack(
-            side="right"
-        )
-
     # ------------------------------------------------------------------
     # Row management
     # ------------------------------------------------------------------
     def _rebuild_rows(self) -> None:
-        """Destroy and recreate all spectrum rows."""
+        """Destroy and recreate all spectrum rows, keeping the scroll position."""
+        scroll_top = self._canvas.yview()[0]
         for w in self._rows_frame.winfo_children():
             w.destroy()
         self._row_widgets.clear()
 
         islat = self._islat
-        sample: List[str] = list(getattr(islat, "sample_spectra", []))
+        sample: list[str] = list(getattr(islat, "sample_spectra", []))
         cur_idx: int = int(getattr(islat, "sample_spectra_index", 0))
         params: dict = getattr(islat, "sample_spectra_params", {})
         overrides_map: dict = getattr(islat, "sample_spectra_overrides", {})
@@ -221,12 +227,9 @@ class SampleManagerWindow:
         # Drop stale expansion state for removed spectra
         self._expanded &= set(sample)
 
-        is_dark = "dark" in str(self._theme).lower()
-        hl_bg = "#2a5a8a" if is_dark else "#cce0f5"
-
         for idx, path in enumerate(sample):
             name = os.path.basename(path)
-            param_path: Optional[str] = params.get(path)
+            param_path: str | None = params.get(path)
 
             # outer container for this spectrum entry
             outer = tk.Frame(self._rows_frame)
@@ -257,11 +260,7 @@ class SampleManagerWindow:
                 command=lambda i=idx: self._remove(i),
             ).pack(side="right", padx=(0, 2))
 
-            if idx == cur_idx:
-                for w in (outer, top_row):
-                    w.configure(bg=hl_bg)
-                lbl.configure(bg=hl_bg, font=("TkDefaultFont", 9, "bold"))
-                rb.configure(bg=hl_bg, activebackground=hl_bg)
+            self._row_widgets.append((outer, top_row, lbl, rb, outer.cget("bg")))
 
             # bottom row: param file indicator + Browse + Clear
             param_row = tk.Frame(outer)
@@ -299,7 +298,7 @@ class SampleManagerWindow:
             clear_btn.pack(side="right", padx=(2, 0))
 
             # overrides row: toggle button + summary + optional inline editor
-            ovr: Dict[str, Any] = overrides_map.get(path, {}) or {}
+            ovr: dict[str, Any] = overrides_map.get(path, {}) or {}
             ovr_row = tk.Frame(outer)
             ovr_row.pack(fill="x", padx=(28, 2), pady=(0, 2))
 
@@ -345,20 +344,35 @@ class SampleManagerWindow:
                 fill="x", padx=4, pady=1
             )
 
-            self._row_widgets.append(outer)
-
+        self._highlight_active(cur_idx)
         self._bind_scroll(self._rows_frame)
         self._canvas.configure(scrollregion=self._canvas.bbox("all"))
+        # Back to where the list was (once the new rows have their size).
+        self._canvas.after_idle(lambda: self._canvas.yview_moveto(scroll_top))
 
-        # Resize window to fit content (clamped at 600 px)
-        n = max(len(sample), 1)
-        extra = sum(
-            len(self._fields) * 26 + 8 for p in sample if p in self._expanded
-        )
-        self._win.geometry(f"680x{min(120 + n * 75 + extra, 600)}")
+        # Size the window to its content once (clamped at 600 px); after that
+        # it keeps whatever size the user gives it.
+        if not self._sized:
+            self._sized = True
+            n = max(len(sample), 1)
+            extra = sum(
+                len(self._fields) * 26 + 8 for p in sample if p in self._expanded
+            )
+            self._win.geometry(f"680x{min(120 + n * 75 + extra, 600)}")
+
+    def _highlight_active(self, active_idx: int) -> None:
+        """Highlight the row of the active spectrum (and only that row)."""
+        is_dark = "dark" in str(self._theme).lower()
+        hl_bg = "#2a5a8a" if is_dark else "#cce0f5"
+        for idx, (outer, top_row, lbl, rb, normal_bg) in enumerate(self._row_widgets):
+            bg = hl_bg if idx == active_idx else normal_bg
+            for w in (outer, top_row):
+                w.configure(bg=bg)
+            lbl.configure(bg=bg, font=("TkDefaultFont", 9, "bold" if idx == active_idx else "normal"))
+            rb.configure(bg=bg, activebackground=bg)
 
     def _build_override_editor(
-        self, parent: tk.Frame, path: str, ovr: Dict[str, Any]
+        self, parent: tk.Frame, path: str, ovr: dict[str, Any]
     ) -> None:
         """Create one labelled entry per global field inside *parent*."""
         for key, cfg in self._fields.items():
@@ -406,10 +420,12 @@ class SampleManagerWindow:
         """Switch the active spectrum to *idx*."""
         try:
             self._islat.switch_to_spectrum(idx)
-            self._active_var.set(idx)
         except Exception as exc:
-            print(f"[SampleManagerWindow] switch error: {exc}")
-        self._rebuild_rows()
+            self._report(f"Could not switch to spectrum {idx + 1}: {exc}")
+        # Only the highlight changes: no need to rebuild the rows.
+        active = int(getattr(self._islat, "sample_spectra_index", idx))
+        self._active_var.set(active)
+        self._highlight_active(active)
         self._refresh_file_pane()
 
     def _remove(self, idx: int) -> None:
@@ -419,7 +435,7 @@ class SampleManagerWindow:
             islat.remove_sample_spectrum(idx)
         else:
             # Fallback for older iSLAT instances
-            sample: List[str] = list(getattr(islat, "sample_spectra", []))
+            sample: list[str] = list(getattr(islat, "sample_spectra", []))
             if not sample or idx >= len(sample):
                 return
             removed = sample.pop(idx)
@@ -438,8 +454,8 @@ class SampleManagerWindow:
 
     def _browse_param_file(self, idx: int, spectrum_path: str) -> None:
         """Open a file dialog and assign a parameter CSV to *spectrum_path*."""
-        from iSLAT.Modules.GUI import GUI as GUIModule
         from iSLAT.Modules.FileHandling.iSLATFileHandling import save_folder_path
+        from iSLAT.Modules.GUI import GUI as GUIModule
 
         chosen = GUIModule.file_selector(
             title="Select Parameter File",
@@ -494,7 +510,7 @@ class SampleManagerWindow:
 
         islat = self._islat
         overrides_map: dict = getattr(islat, "sample_spectra_overrides", {})
-        ovr: Dict[str, Any] = overrides_map.get(spectrum_path, {})
+        ovr: dict[str, Any] = overrides_map.get(spectrum_path, {})
 
         changed = False
         if value is None:
@@ -522,7 +538,7 @@ class SampleManagerWindow:
                 try:
                     setattr(islat.molecules_dict, prop, value)
                 except Exception as exc:
-                    print(f"[SampleManagerWindow] apply error: {exc}")
+                    self._report(f"Could not apply override {prop}: {exc}")
 
         self._save_state()
         self._update_override_button(spectrum_path, len(ovr))
@@ -530,7 +546,7 @@ class SampleManagerWindow:
     def _is_active_path(self, spectrum_path: str) -> bool:
         """Return True when *spectrum_path* is the active sample entry."""
         islat = self._islat
-        sample: List[str] = list(getattr(islat, "sample_spectra", []))
+        sample: list[str] = list(getattr(islat, "sample_spectra", []))
         cur: int = int(getattr(islat, "sample_spectra_index", 0))
         return bool(sample) and 0 <= cur < len(sample) and sample[cur] == spectrum_path
 
@@ -553,14 +569,14 @@ class SampleManagerWindow:
             try:
                 save()
             except Exception as exc:
-                print(f"[SampleManagerWindow] save error: {exc}")
+                self._report(f"Could not save the sample: {exc}")
 
     def _add_spectra(self) -> None:
         """Open a file dialog and add selected files to the sample."""
-        from iSLAT.Modules.GUI import GUI as GUIModule
         from iSLAT.Modules.FileHandling.iSLATFileHandling import (
             example_data_folder_path,
         )
+        from iSLAT.Modules.GUI import GUI as GUIModule
 
         paths = GUIModule.file_selector(
             title="Add Spectra to Sample",
@@ -583,6 +599,16 @@ class SampleManagerWindow:
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+    def _report(self, message: str) -> None:
+        """Show *message* in iSLAT's message pane (and the terminal)."""
+        print(f"[SampleManagerWindow] {message}")
+        data_field = getattr(getattr(self._islat, "GUI", None), "data_field", None)
+        if data_field is not None:
+            try:
+                data_field.insert_text(message)
+            except Exception:
+                pass
+
     def _refresh_file_pane(self) -> None:
         """Sync the FileInteractionPane label if the GUI is available."""
         try:
@@ -602,13 +628,20 @@ class SampleManagerWindow:
             self._rows_frame_id, width=self._canvas.winfo_width()
         )
 
+    def _on_mouse_wheel(self, event: Any) -> None:
+        """Scroll the rows; Windows reports 120 per wheel step, macOS small steps (±1...)."""
+        step = event.delta if platform.system() == "Darwin" else event.delta / 120
+        units = int(-step) or (-1 if step > 0 else 1 if step < 0 else 0)
+        if units:
+            self._canvas.yview_scroll(units, "units")
+
     def _bind_scroll(self, widget: tk.Widget) -> None:
         """Recursively bind mouse-wheel scrolling to *widget* and children."""
 
-        def _on_scroll(event: Any) -> None:
-            self._canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-
-        widget.bind("<MouseWheel>", _on_scroll)
+        widget.bind("<MouseWheel>", self._on_mouse_wheel)
+        # Tk 9 sends the trackpad as <TouchpadScroll>, not <MouseWheel>.  Replace
+        # rather than add: the rows frame is rebound on every rebuild.
+        bind_touchpad_scroll(widget, self._canvas, add=False)
         for child in widget.winfo_children():
             self._bind_scroll(child)
 

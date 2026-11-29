@@ -1,20 +1,21 @@
-# -*- coding: utf-8 -*-
 """Tests for DisplayConfig — centralised high-DPI / rendering configuration."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import platform
+
 import pytest
 
 from iSLAT.Modules.GUI.DisplayConfig import (
-    _DisplayConfig,
     _build_config,
+    _detect_linux_scale_factor,
+    _detect_macos_scale_factor,
+    _DisplayConfig,
     apply_matplotlib_defaults,
     detect_scale_factor,
     display_config,
-    _detect_macos_scale_factor,
-    _detect_linux_scale_factor,
 )
 
 

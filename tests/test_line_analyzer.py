@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Unit tests for iSLAT.Modules.DataProcessing.LineAnalyzer.
 
@@ -6,12 +5,10 @@ Tests line detection, characterization, flux integration,
 and rotation diagram calculations.
 """
 
-import pytest
 import numpy as np
+import pytest
 
-import iSLAT.Constants as c
 from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
-
 
 # ============================================================================
 # Construction

@@ -21,9 +21,10 @@ directory, like molecule line-list paths.
 from __future__ import annotations
 
 import os
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Any, Union
 
 import numpy as np
 import pandas as pd
@@ -49,7 +50,7 @@ __all__ = [
 PathLike = Union[str, os.PathLike]
 
 #: File extensions that can be searched.
-SEARCHABLE_EXTENSIONS: Tuple[str, ...] = (".par", ".csv")
+SEARCHABLE_EXTENSIONS: tuple[str, ...] = (".par", ".csv")
 
 #: Result column holding the name of the file each line came from.
 FILE_COLUMN = "file"
@@ -57,14 +58,14 @@ FILE_COLUMN = "file"
 #: Line columns that lead the results, in the iSLAT CSV line-list order (so
 #: exported results read back as an input line list).  ``.par`` results have
 #: exactly these; CSV results keep their other columns after them.
-LINE_COLUMNS: Tuple[str, ...] = (
+LINE_COLUMNS: tuple[str, ...] = (
     "species", "lev_up", "lev_low", "lam",
     "a_stein", "e_up", "e_low", "g_up", "g_low",
 )
 
 #: CSV column names accepted for the wavelength (in microns), in order of
 #: preference.  Matched case-insensitively; the result column is ``lam``.
-WAVELENGTH_COLUMNS: Tuple[str, ...] = ("lam", "wave", "wavelength")
+WAVELENGTH_COLUMNS: tuple[str, ...] = ("lam", "wave", "wavelength")
 
 #: Older saved-line column names, renamed when the new name is not present.
 _COLUMN_ALIASES = {"up_lev": "lev_up", "low_lev": "lev_low"}
@@ -108,8 +109,8 @@ class LineSearchResult:
     lam_min: float
     lam_max: float
     lines: pd.DataFrame
-    files_searched: List[str] = field(default_factory=list)
-    errors: Dict[str, str] = field(default_factory=dict)
+    files_searched: list[str] = field(default_factory=list)
+    errors: dict[str, str] = field(default_factory=dict)
     cancelled: bool = False
 
     @property
@@ -117,7 +118,7 @@ class LineSearchResult:
         """Number of lines found."""
         return len(self.lines)
 
-    def counts_by_file(self) -> Dict[str, int]:
+    def counts_by_file(self) -> dict[str, int]:
         """``{file name: number of lines found}`` for every searched file."""
         counts = {os.path.basename(path): 0 for path in self.files_searched}
         if self.n_lines:
@@ -148,7 +149,7 @@ def format_wavelength(value: float) -> str:
 # ---------------------------------------------------------------------------
 # Inputs
 # ---------------------------------------------------------------------------
-def normalize_range(lam_min: Any, lam_max: Any) -> Tuple[float, float]:
+def normalize_range(lam_min: Any, lam_max: Any) -> tuple[float, float]:
     """``(low, high)`` from two wavelength bounds in microns, given in either order.
 
     The bounds may be numbers or numeric strings (as typed in the GUI).
@@ -178,7 +179,7 @@ def is_searchable(path: PathLike) -> bool:
     return Path(path).suffix.lower() in SEARCHABLE_EXTENSIONS
 
 
-def wavelength_column(columns: Iterable[Any]) -> Optional[str]:
+def wavelength_column(columns: Iterable[Any]) -> str | None:
     """The column of *columns* holding the wavelength (see :data:`WAVELENGTH_COLUMNS`)."""
     names = [str(c).strip() for c in columns]
     for wanted in WAVELENGTH_COLUMNS:
@@ -188,19 +189,19 @@ def wavelength_column(columns: Iterable[Any]) -> Optional[str]:
     return None
 
 
-def _csv_header(path: PathLike) -> List[str]:
-    with open(path, "r", encoding="utf-8-sig", errors="replace") as fh:
+def _csv_header(path: PathLike) -> list[str]:
+    with open(path, encoding="utf-8-sig", errors="replace") as fh:
         return [h.strip() for h in fh.readline().split(",")]
 
 
-def find_line_list_files(folder: PathLike, recursive: bool = True) -> List[str]:
+def find_line_list_files(folder: PathLike, recursive: bool = True) -> list[str]:
     """The searchable line lists in *folder*, sorted by path.
 
     ``.par`` files are always included; CSV files only when their header has
     a wavelength column, so other CSVs (molecule saves, settings, ...) are
     left out.  ``cache`` folders are skipped.
     """
-    found: List[str] = []
+    found: list[str] = []
     for dirpath, dirnames, filenames in os.walk(folder):
         dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
         for name in filenames:
@@ -228,7 +229,7 @@ def _resolve(path: PathLike) -> str:
     return os.path.abspath(existing)
 
 
-def molecule_line_list_files(molecules: Any) -> List[str]:
+def molecule_line_list_files(molecules: Any) -> list[str]:
     """Absolute paths of the line-list files used by *molecules*, without repeats.
 
     *molecules* is a ``MoleculeDict`` (or any mapping / iterable of
@@ -238,7 +239,7 @@ def molecule_line_list_files(molecules: Any) -> List[str]:
     if molecules is None:
         return []
     items = molecules.values() if hasattr(molecules, "values") else molecules
-    paths: List[str] = []
+    paths: list[str] = []
     seen = set()
     for mol in items:
         filepath = getattr(mol, "filepath", None)
@@ -338,7 +339,7 @@ def lines_in_range(path: PathLike, lam_min: float, lam_max: float) -> pd.DataFra
 # ---------------------------------------------------------------------------
 # Searching several files
 # ---------------------------------------------------------------------------
-def _combine(frames: List[pd.DataFrame]) -> pd.DataFrame:
+def _combine(frames: list[pd.DataFrame]) -> pd.DataFrame:
     """Concatenate per-file results with the leading columns first, sorted by wavelength."""
     leading = [FILE_COLUMN, *LINE_COLUMNS]
     if not frames:
@@ -354,8 +355,8 @@ def search_line_lists(
     paths: Iterable[PathLike],
     lam_min: Any,
     lam_max: Any,
-    progress: Optional[Callable[[int, int, str], None]] = None,
-    should_stop: Optional[Callable[[], bool]] = None,
+    progress: Callable[[int, int, str], None] | None = None,
+    should_stop: Callable[[], bool] | None = None,
 ) -> LineSearchResult:
     """Find the lines of every file in *paths* with ``lam_min <= lam <= lam_max``.
 
@@ -386,7 +387,7 @@ def search_line_lists(
     """
     low, high = normalize_range(lam_min, lam_max)
 
-    unique: List[str] = []
+    unique: list[str] = []
     seen = set()
     for path in paths:
         text = os.fspath(path)
@@ -395,9 +396,9 @@ def search_line_lists(
             seen.add(key)
             unique.append(text)
 
-    frames: List[pd.DataFrame] = []
-    searched: List[str] = []
-    errors: Dict[str, str] = {}
+    frames: list[pd.DataFrame] = []
+    searched: list[str] = []
+    errors: dict[str, str] = {}
     cancelled = False
     for index, path in enumerate(unique):
         if should_stop is not None and should_stop():

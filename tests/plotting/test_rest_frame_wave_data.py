@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Three Panel refreshes keep ``islat.wave_data`` when the rest-frame wavelengths are unchanged.
 
 With a non-zero stellar RV, ``MoleculeDict.apply_stellar_rv`` returns a new
@@ -8,13 +7,14 @@ equal array made each of them redraw when shown again.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
-import numpy as np
 from types import SimpleNamespace
 
-from iSLAT.Modules.Plotting.ThreePanelView import _rest_frame_wave_data
+import numpy as np
 
+from iSLAT.Modules.Plotting.ThreePanelView import _rest_frame_wave_data
 from tests.plotting.test_view_reactivation import _round_trip, fs  # noqa: F401  (fixture)
 
 SPEED_OF_LIGHT_KMS = 299792.458

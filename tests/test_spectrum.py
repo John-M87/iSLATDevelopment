@@ -1,9 +1,8 @@
-# -*- coding: utf-8 -*-
 """Unit tests for the Spectrum class."""
 
-import pytest
 import numpy as np
 import pandas as pd
+import pytest
 
 
 class TestSpectrum:

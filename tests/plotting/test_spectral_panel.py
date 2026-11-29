@@ -1,19 +1,16 @@
-# -*- coding: utf-8 -*-
 """Tests for the SpectralPanel ABC (via ConcreteSpectralPanel stub)."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pytest
 from matplotlib.axes import Axes
 
 from iSLAT.Modules.Plotting import GapMode, XScaling
-
 from tests.plotting import (
     ConcreteSpectralPanel,
-    make_wave_flux,
     make_atomic_lines,
     make_line_list,
 )

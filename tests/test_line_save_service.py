@@ -1,13 +1,13 @@
-# -*- coding: utf-8 -*-
 """
 Unit tests for iSLAT.Modules.DataProcessing.LineSaveService.
 
 Tests line info creation, formatting, and selection bounds logic.
 """
 
-import pytest
-import numpy as np
 from unittest.mock import MagicMock
+
+import numpy as np
+import pytest
 
 from iSLAT.Modules.DataProcessing.LineSaveService import LineSaveService
 

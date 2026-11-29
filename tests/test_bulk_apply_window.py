@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for the BulkApplyPropertiesWindow helper logic."""
 from iSLAT.Modules.GUI.Widgets.BulkApplyWindow import (
     MODE_ADD,
@@ -12,6 +11,7 @@ from iSLAT.Modules.GUI.Widgets.BulkApplyWindow import (
     resolve_molecule_parameters,
     resolve_target_names,
 )
+
 
 class _Mol:
     def __init__(self, **kwargs):

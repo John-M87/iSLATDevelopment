@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*-
 """Full-spectrum export: GUI toggle-state sync and figure-size overrides."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import importlib
@@ -12,7 +12,6 @@ import numpy as np
 import pytest
 
 from iSLAT.Modules.Plotting import FullSpectrumPlot, ResidualSpectrumPlot
-from iSLAT.Modules.Plotting.SpectralPanel import XScaling
 from iSLAT.Modules.Plotting.FullSpectrumView import (
     DEFAULT_EXPORT_HEIGHT,
     DEFAULT_EXPORT_WIDTH,
@@ -30,7 +29,7 @@ from iSLAT.Modules.Plotting.FullSpectrumView import (
     toggle_state_display_kwargs,
     validate_page_ranges,
 )
-
+from iSLAT.Modules.Plotting.SpectralPanel import XScaling
 from tests.plotting import make_atomic_lines
 
 # The package re-exports the FullSpectrumView *class* under the submodule's name.
@@ -118,7 +117,7 @@ class TestFullSpectrumPlotDisplayOptions:
         plot.generate_plot()
         for ax in plot.subplots.values():
             x0, x1 = ax.get_xlim()
-            sel = (WAVE >= x0) & (WAVE <= x1)
+            sel = (x0 <= WAVE) & (x1 >= WAVE)
             assert ax.get_ylim()[1] == pytest.approx(MODEL[sel].max() * (1 + 1 / 8), rel=1e-6)
         plot.close()
 
@@ -128,7 +127,7 @@ class TestFullSpectrumPlotDisplayOptions:
         # No visible model: the data rule (min .. max + max/8) applies.
         for ax in plot.subplots.values():
             x0, x1 = ax.get_xlim()
-            in_range = FLUX[(WAVE >= x0) & (WAVE <= x1)]
+            in_range = FLUX[(x0 <= WAVE) & (x1 >= WAVE)]
             assert ax.get_ylim() == pytest.approx((in_range.min(), in_range.max() * (1 + 1 / 8)))
         plot.close()
 
@@ -160,7 +159,7 @@ class TestFullSpectrumPlotDisplayOptions:
         assert lims[1] == pytest.approx((1.0, 4.0))
         assert lims[2] == pytest.approx((3.8, 4.2))
         plot.update_panels_inplace()               # in-place model updates keep it
-        assert [plot.subplots[i].get_ylim() for i in sorted(plot.subplots)] == pytest.approx(lims)
+        assert np.asarray([plot.subplots[i].get_ylim() for i in sorted(plot.subplots)]) == pytest.approx(np.asarray(lims))
         plot.close()
 
     def test_data_sync_wins_over_model_but_not_manual(self):

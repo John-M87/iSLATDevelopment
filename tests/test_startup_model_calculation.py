@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The startup model calculation runs while the window is built, so the first draw shows the models.
 
 * iSLAT.init_gui starts GUI.start_model_calculation (the visible molecules'
@@ -43,6 +42,7 @@ def _result_queue(*results):
 def started_threads(monkeypatch):
     """Record the targets of threads the GUI module starts (the threads do not run)."""
     import sys
+
     import iSLAT.Modules.GUI.GUI  # noqa: F401  (the package attribute is the class, not the module)
     gui_module = sys.modules["iSLAT.Modules.GUI.GUI"]
     targets = []

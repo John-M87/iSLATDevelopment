@@ -12,35 +12,37 @@ from __future__ import annotations
 
 import re
 import weakref
+from collections.abc import Sequence
 from typing import (
-    Optional, Tuple, List, Dict, Any, Sequence, Union, TYPE_CHECKING,
+    TYPE_CHECKING,
+    Any,
 )
+
+import matplotlib
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure
-from matplotlib.colors import Normalize, LogNorm
-import matplotlib
+from matplotlib.colors import LogNorm, Normalize
 
-from .BasePlot import BasePlot
 import iSLAT.Constants as c
-from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine as _MoleculeLine
 from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisRegistry as _AxisReg
 
+from .BasePlot import BasePlot
+
 if TYPE_CHECKING:
+    from iSLAT.Modules.DataTypes.Intensity import Intensity
     from iSLAT.Modules.DataTypes.Molecule import Molecule
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.Intensity import Intensity
     from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
 # Default color cycle used when the caller does not supply colors.
-_DEFAULT_COLORS: List[str] = [
+_DEFAULT_COLORS: list[str] = [
     "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd",
     "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf",
 ]
 
 # Marker cycle for shape-by encoding
-_DEFAULT_MARKERS: List[str] = ["o", "s", "^", "D", "v", "<", ">", "p", "h", "*"]
+_DEFAULT_MARKERS: list[str] = ["o", "s", "^", "D", "v", "<", ">", "p", "h", "*"]
 
 #: Label shown for a categorical value that is missing / unparsed.
 _MISSING_LABEL = "(none)"
@@ -59,7 +61,7 @@ def _is_missing_label(value: Any) -> bool:
     return text == "" or text.lower() in ("nan", "none")
 
 
-def _natural_key(label: str) -> List[Tuple[int, Any]]:
+def _natural_key(label: str) -> list[tuple[int, Any]]:
     """Sort key ordering embedded numbers numerically ("v2-1" < "v10-0")."""
     return [(1, float(tok)) if tok[0].isdigit() else (0, tok.lower())
             for tok in re.split(r"(\d+(?:\.\d+)?)", str(label)) if tok]
@@ -123,19 +125,17 @@ class PopulationDiagramPlot(BasePlot):
     """
     def __init__(
         self,
-        molecule: Optional["Molecule"] = None,
+        molecule: Molecule | None = None,
         *,
-        molecules: Optional[Union[Sequence["Molecule"], "MoleculeDict"]] = None,
-        intensity: Optional["Intensity"] = None,
-        name: Optional[str] = None,
-        color: Optional[str] = None,
-        radius: Optional[float] = None,
-        distance: Optional[float] = None,
-        highlight_lines: Optional[
-            List[Tuple["MoleculeLine", float, Optional[float]]]
-        ] = None,
-        figsize: Optional[Tuple[float, float]] = None,
-        ax: Optional[Axes] = None,
+        molecules: Sequence[Molecule] | MoleculeDict | None = None,
+        intensity: Intensity | None = None,
+        name: str | None = None,
+        color: str | None = None,
+        radius: float | None = None,
+        distance: float | None = None,
+        highlight_lines: list[tuple[MoleculeLine, float, float | None]] | None = None,
+        figsize: tuple[float, float] | None = None,
+        ax: Axes | None = None,
         **kwargs,
     ):
         super().__init__(figsize=figsize or (6, 5), **kwargs)
@@ -156,9 +156,9 @@ class PopulationDiagramPlot(BasePlot):
         self._molecules_input = molecules
 
         # Bare-intensity path
-        self._intensity_obj: Optional["Intensity"] = intensity
+        self._intensity_obj: Intensity | None = intensity
         self._intensity_name: str = name or "Unknown"
-        self._intensity_color: Optional[str] = color
+        self._intensity_color: str | None = color
         self._intensity_radius: float = radius if radius is not None else 1.0
         self._intensity_distance: float = (
             distance if distance is not None else 160.0
@@ -168,10 +168,10 @@ class PopulationDiagramPlot(BasePlot):
         self._external_ax = ax
 
         # Cached per-component data (populated by generate_plot)
-        self._component_data: List[Dict[str, Any]] = []
+        self._component_data: list[dict[str, Any]] = []
 
         # Active color-map state (set by color_by / clear_color_mapping)
-        self._color_mapping: Optional[Dict[str, Any]] = None
+        self._color_mapping: dict[str, Any] | None = None
         # Tracked colorbar so it can be removed on the next regeneration
         self._colorbar = None
         # Axis configuration
@@ -187,19 +187,21 @@ class PopulationDiagramPlot(BasePlot):
         self._comparison_change_cb = None  # registered callback handle
         # Cache for the last render_active_lines call so active scatter can
         # be restored after generate_plot clears the axes.
-        self._active_lines_cache: Optional[Dict[str, Any]] = None
+        self._active_lines_cache: dict[str, Any] | None = None
         # Marker-shape mapping (set by shape_by / clear_shape_mapping)
-        self._shape_mapping: Optional[Dict[str, Any]] = None
+        self._shape_mapping: dict[str, Any] | None = None
         # Fixed marker size override (None = use per-mode default)
-        self._marker_size: Optional[float] = None
+        self._marker_size: float | None = None
         # Marker-size mapping (set by size_by / clear_size_mapping) and the
         # value range / categories it scales over (set per render)
-        self._size_mapping: Optional[Dict[str, Any]] = None
-        self._size_scale: Optional[Dict[str, Any]] = None
+        self._size_mapping: dict[str, Any] | None = None
+        self._size_scale: dict[str, Any] | None = None
         # Category order of each categorical X / Y property (set per render)
-        self._axis_categories: Dict[str, List[str]] = {}
-        self._axis_category_index: Dict[str, Dict[str, int]] = {}
-        self._encoded_axis_cache: Dict[Tuple[int, str], np.ndarray] = {}
+        self._axis_categories: dict[str, list[str]] = {}
+        self._axis_category_index: dict[str, dict[str, int]] = {}
+        self._encoded_axis_cache: dict[tuple[int, str], np.ndarray] = {}
+        # What the last successful generate_plot drew from (see refresh)
+        self._drawn_key: tuple | None = None
 
     # ------------------------------------------------------------------
     # Public properties
@@ -209,7 +211,7 @@ class PopulationDiagramPlot(BasePlot):
         return self._ax
 
     @property
-    def component_data(self) -> List[Dict[str, Any]]:
+    def component_data(self) -> list[dict[str, Any]]:
         """Per-component data computed during the last ``generate_plot`` call.
 
         Each element is a dict with keys: ``'name'``, ``'color'``,
@@ -224,10 +226,10 @@ class PopulationDiagramPlot(BasePlot):
     # ------------------------------------------------------------------
     def render_active_lines(
         self,
-        line_data: List[Tuple["MoleculeLine", float, Any]],
-        active_lines: List[Any],
+        line_data: list[tuple[MoleculeLine, float, Any]],
+        active_lines: list[Any],
         *,
-        molecule: Optional["Molecule"] = None,
+        molecule: Molecule | None = None,
         threshold: float = 0.0,
         color: str = "green",
         **kwargs,
@@ -273,25 +275,25 @@ class PopulationDiagramPlot(BasePlot):
         dist = distance * c.PARSEC_CM
         beam_s = area / dist ** 2
 
-        x_vals: List[float] = []
-        y_vals: List[float] = []
+        x_vals: list[float] = []
+        y_vals: list[float] = []
         # Each entry: (info_dict, al_idx) where al_idx is the index of the
         # matching vline entry in active_lines, or None when no vline exists.
-        value_data_list: List[Tuple[Dict[str, Any], Optional[int]]] = []
+        value_data_list: list[tuple[dict[str, Any], int | None]] = []
 
         from iSLAT.Modules.DataTypes.Intensity import Intensity as _Intensity
 
         mol_name = getattr(molecule, "name", "") if molecule else ""
 
         # Resolve molecule_id once for quantum-field axis lookups.
-        _mol_id: Optional[str] = self._molecule_id_of(molecule)
+        _mol_id: str | None = self._molecule_id_of(molecule)
 
         # Index the existing active_lines entries that belong to *this*
         # molecule by transition identity.  Positional matching is not safe:
         # active_lines is shared across molecules (the primary molecule's
         # entries come first) and LineInspectionPlot skips lines whose
         # lineheight rounds to zero, so both offsets and gaps occur.
-        pending_by_key: Dict[Tuple[Any, Any, Any], List[int]] = {}
+        pending_by_key: dict[tuple[Any, Any, Any], list[int]] = {}
         for entry_idx, entry in enumerate(active_lines):
             entry_info = entry[3] if len(entry) > 3 else None
             if not isinstance(entry_info, dict):
@@ -388,26 +390,9 @@ class PopulationDiagramPlot(BasePlot):
 
         return sc
 
-    def clear_active_lines(self, active_lines: List[Any]) -> None:
-        """Remove scatter artists from *active_lines* and clear the list.
-
-        Parameters
-        ----------
-        active_lines : list
-            Mutable list of ``[vline, text, scatter, info]`` entries.
-        """
-        seen_scatter = set()
-        for entry in active_lines:
-            sc = entry[2] if len(entry) > 2 else None
-            if sc is not None and id(sc) not in seen_scatter:
-                seen_scatter.add(id(sc))
-                if getattr(sc, 'axes', None) is not None:
-                    try:
-                        sc.remove()
-                    except (ValueError, AttributeError):
-                        pass
-        active_lines.clear()
-        # Clear the cache so generate_plot won't re-render stale scatter.
+    def clear_active_lines(self, active_lines: list[Any]) -> None:
+        """Remove the active-line artists and drop the cache, so :meth:`generate_plot` does not redraw them."""
+        super().clear_active_lines(active_lines)
         self._active_lines_cache = None
 
     # ------------------------------------------------------------------
@@ -415,6 +400,76 @@ class PopulationDiagramPlot(BasePlot):
     # ------------------------------------------------------------------
     def generate_plot(self, **kwargs) -> None:
         """Generate the population diagram."""
+        key = self._render_key()
+        self._drawn_key = None  # a draw that raises is retried by refresh()
+        self._draw(**kwargs)
+        self._drawn_key = key
+
+    def refresh(self, force: bool = False) -> bool:
+        """Redraw the diagram unless nothing it depends on changed since the last draw.
+
+        Tracks what can change without this plot being told: the parameters
+        and line data of the plotted molecules (see
+        :meth:`Molecule.line_flux_inputs`), their names and colors, which
+        molecules are plotted, the theme and the target axes.  Display
+        settings (axes, color / size / shape mappings) are changed through
+        this plot's own methods, which redraw it themselves.
+
+        Parameters
+        ----------
+        force : bool
+            Redraw even when nothing changed.
+
+        Returns
+        -------
+        bool
+            Whether the diagram was redrawn.
+        """
+        if not force and self._drawn_key is not None:
+            try:
+                unchanged = bool(self._drawn_key == self._render_key())
+            except (TypeError, ValueError):
+                unchanged = False  # values that cannot be compared count as changed
+            if unchanged:
+                return False
+        self.generate_plot()
+        return True
+
+    def _render_key(self) -> tuple:
+        """What the diagram drawn now would depend on, for :meth:`refresh`.
+
+        Molecules are compared by identity.  A molecule without
+        ``line_flux_inputs`` gets a fresh object, so it always redraws.
+        """
+        molecules = self._input_molecules()
+        if molecules:
+            sources = tuple(
+                (
+                    mol,
+                    BasePlot.get_molecule_display_name(mol),
+                    BasePlot.get_molecule_color(mol),
+                    mol.line_flux_inputs() if hasattr(mol, "line_flux_inputs") else object(),
+                )
+                for mol in molecules
+            )
+        elif self._intensity_obj is not None:
+            inten = self._intensity_obj
+            sources = ((
+                inten,
+                getattr(inten, "t_kin", None),
+                getattr(inten, "n_mol", None),
+                getattr(inten, "dv", None),
+                getattr(inten, "_method", None),
+                self._intensity_radius,
+                self._intensity_distance,
+            ),)
+        else:
+            sources = ()
+        theme = dict(self.theme) if isinstance(self.theme, dict) else self.theme
+        return (sources, self._external_ax, theme)
+
+    def _draw(self, **kwargs) -> None:
+        """Draw the population diagram (the body of :meth:`generate_plot`)."""
         # Remove any existing colorbar before (re-)drawing so stale
         # colorbar axes don't accumulate on the figure.
         if self._colorbar is not None:
@@ -457,8 +512,8 @@ class PopulationDiagramPlot(BasePlot):
         # The size scale spans every component, so it is set before any is drawn.
         self._update_size_scale()
 
-        all_valid_x: List[np.ndarray] = []
-        all_valid_y: List[np.ndarray] = []
+        all_valid_x: list[np.ndarray] = []
+        all_valid_y: list[np.ndarray] = []
         for cdata in self._component_data:
             mask = cdata["valid_mask"]
             x_arr = self._get_axis_array(cdata, self._x_prop)
@@ -642,7 +697,7 @@ class PopulationDiagramPlot(BasePlot):
     # Component resolution
     # ------------------------------------------------------------------
     @staticmethod
-    def _molecule_id_of(molecule: Optional["Molecule"]) -> Optional[str]:
+    def _molecule_id_of(molecule: Molecule | None) -> str | None:
         """Return the species id used for quantum-schema lookups.
 
         Prefers the line list's ``molecule_id`` (the key HITRAN schemas are
@@ -657,7 +712,7 @@ class PopulationDiagramPlot(BasePlot):
             mol_id = getattr(molecule, "molecule_id", None)
         return mol_id
 
-    def _input_molecules(self) -> List["Molecule"]:
+    def _input_molecules(self) -> list[Molecule]:
         """Return the molecules currently driving this diagram, in plot order.
 
         Resolves the single-molecule, list and :class:`MoleculeDict` input
@@ -679,7 +734,7 @@ class PopulationDiagramPlot(BasePlot):
             mol_seq = mol_seq.values()
         return list(mol_seq)
 
-    def _plots_molecule(self, molecule: Optional["Molecule"]) -> bool:
+    def _plots_molecule(self, molecule: Molecule | None) -> bool:
         """Whether *molecule* is one of the molecules this diagram plots (matched by name)."""
         if molecule is None:
             return False
@@ -689,7 +744,7 @@ class PopulationDiagramPlot(BasePlot):
             for mol in self._input_molecules()
         )
 
-    def get_molecule_ids(self) -> List[str]:
+    def get_molecule_ids(self) -> list[str]:
         """Return the distinct species ids of the molecules on this diagram.
 
         GUI dialogs pass this to
@@ -697,20 +752,20 @@ class PopulationDiagramPlot(BasePlot):
         so only quantum numbers these species actually define are offered.
         Molecules with no resolvable id are skipped.
         """
-        ids: List[str] = []
+        ids: list[str] = []
         for mol in self._input_molecules():
             mid = self._molecule_id_of(mol)
             if mid is not None and mid not in ids:
                 ids.append(mid)
         return ids
 
-    def _resolve_components(self) -> List[Dict[str, Any]]:
+    def _resolve_components(self) -> list[dict[str, Any]]:
         """Normalise the various input modes into a list of component dicts.
 
         Each dict has keys: ``'molecule'``, ``'intensity'``, ``'name'``,
         ``'color'``, ``'radius'``, ``'distance'``.
         """
-        components: List[Dict[str, Any]] = []
+        components: list[dict[str, Any]] = []
 
         # --- One or more Molecules (single, list or MoleculeDict) ---
         molecules = self._input_molecules()
@@ -741,10 +796,10 @@ class PopulationDiagramPlot(BasePlot):
         return components
 
     @staticmethod
-    def _deduplicate_colors(components: List[Dict[str, Any]]) -> None:
+    def _deduplicate_colors(components: list[dict[str, Any]]) -> None:
         """Assign distinct colors from the default cycle when components
         would otherwise share the same color."""
-        seen: Dict[str, int] = {}
+        seen: dict[str, int] = {}
         has_duplicates = False
         for comp in components:
             c = comp["color"]
@@ -758,7 +813,7 @@ class PopulationDiagramPlot(BasePlot):
                 ]
 
     @staticmethod
-    def _mol_to_component(mol: "Molecule", idx: int = 0) -> Dict[str, Any]:
+    def _mol_to_component(mol: Molecule, idx: int = 0) -> dict[str, Any]:
         """Convert a single Molecule into a component dict."""
         name = BasePlot.get_molecule_display_name(mol)
         color = BasePlot.get_molecule_color(mol)
@@ -776,8 +831,8 @@ class PopulationDiagramPlot(BasePlot):
     # Per-component computation
     # ------------------------------------------------------------------
     def _compute_component(
-        self, comp: Dict[str, Any]
-    ) -> Optional[Dict[str, Any]]:
+        self, comp: dict[str, Any]
+    ) -> dict[str, Any] | None:
         """Compute population-diagram values for a single component.
 
         Delegates all physics to
@@ -787,7 +842,6 @@ class PopulationDiagramPlot(BasePlot):
 
         Returns a data dict or ``None`` if no valid data is available.
         """
-        from iSLAT.Modules.DataTypes.Intensity import Intensity as _Intensity
 
         mol          = comp.get("molecule")
         intensity_obj = comp.get("intensity")
@@ -856,7 +910,7 @@ class PopulationDiagramPlot(BasePlot):
         that the user can visually distinguish them.
         """
         single = len(self._component_data) == 1
-        all_shape_results: List[Tuple[Any, str, str]] = []
+        all_shape_results: list[tuple[Any, str, str]] = []
 
         for cdata in self._component_data:
             color = (
@@ -933,10 +987,10 @@ class PopulationDiagramPlot(BasePlot):
         prop: str,
         *,
         cmap: str = "viridis",
-        vmin: Optional[float] = None,
-        vmax: Optional[float] = None,
-        pmin: Optional[float] = None,
-        pmax: Optional[float] = None,
+        vmin: float | None = None,
+        vmax: float | None = None,
+        pmin: float | None = None,
+        pmax: float | None = None,
         log_scale: bool = False,
         all_lines: bool = False,
         regenerate: bool = True,
@@ -1092,11 +1146,11 @@ class PopulationDiagramPlot(BasePlot):
         *,
         min_size: float = 2.0,
         max_size: float = 40.0,
-        vmin: Optional[float] = None,
-        vmax: Optional[float] = None,
+        vmin: float | None = None,
+        vmax: float | None = None,
         log_scale: bool = False,
         legend: bool = True,
-        legend_loc: Optional[str] = None,
+        legend_loc: str | None = None,
         regenerate: bool = True,
     ) -> None:
         """Vary the scatter marker size by a molecular property.
@@ -1170,7 +1224,7 @@ class PopulationDiagramPlot(BasePlot):
     # ------------------------------------------------------------------
     # Size-mapping helpers
     # ------------------------------------------------------------------
-    def _size_values(self, cdata: Dict[str, Any]) -> Optional[np.ndarray]:
+    def _size_values(self, cdata: dict[str, Any]) -> np.ndarray | None:
         """The size property of every line of *cdata* as floats (category index for a categorical one)."""
         mapping = self._size_mapping
         scale = self._size_scale
@@ -1232,8 +1286,8 @@ class PopulationDiagramPlot(BasePlot):
         return mapping["min_size"] + t * (mapping["max_size"] - mapping["min_size"])
 
     def _sizes_for(
-        self, cdata: Dict[str, Any], mask: Optional[np.ndarray], default: float,
-    ) -> Union[float, np.ndarray]:
+        self, cdata: dict[str, Any], mask: np.ndarray | None, default: float,
+    ) -> float | np.ndarray:
         """Marker size(s) for the lines of *cdata* that are drawn (*mask*, or all).
 
         One number without a size mapping (:meth:`_get_marker_size` of
@@ -1304,7 +1358,7 @@ class PopulationDiagramPlot(BasePlot):
     # ------------------------------------------------------------------
     def _resolve_shape_indices(
         self, shape_vals: np.ndarray
-    ) -> Tuple[np.ndarray, List[str], List[str]]:
+    ) -> tuple[np.ndarray, list[str], list[str]]:
         """Return *(idx_arr, group_labels, markers)* for *shape_vals*.
 
         *idx_arr* has the same length as *shape_vals*; each element is an
@@ -1317,7 +1371,7 @@ class PopulationDiagramPlot(BasePlot):
 
         if kind == "categorical":
             str_vals = _label_strings(shape_vals)
-            unique_labels: List[str] = sorted(set(str_vals), key=_natural_key)
+            unique_labels: list[str] = sorted(set(str_vals), key=_natural_key)
             label_to_idx = {lbl: i for i, lbl in enumerate(unique_labels)}
             idx_arr = np.array(
                 [label_to_idx[str(v)] for v in str_vals], dtype=int
@@ -1369,28 +1423,28 @@ class PopulationDiagramPlot(BasePlot):
         y_arr: np.ndarray,
         shape_vals: np.ndarray,
         *,
-        s: Union[float, np.ndarray] = 5,
+        s: float | np.ndarray = 5,
         alpha: float = 0.8,
         picker: bool = True,
         color=None,
-        c: Optional[np.ndarray] = None,
+        c: np.ndarray | None = None,
         norm=None,
         cmap=None,
-        wav_arr: Optional[np.ndarray] = None,
-    ) -> List[Tuple[Any, str, str]]:
+        wav_arr: np.ndarray | None = None,
+    ) -> list[tuple[Any, str, str]]:
         """Scatter with marker shape varying per group.
 
         Returns a list of *(artist, group_label, marker)* tuples for
         building a shape legend.
         """
         idx_arr, group_labels, markers = self._resolve_shape_indices(shape_vals)
-        results: List[Tuple[Any, str, str]] = []
+        results: list[tuple[Any, str, str]] = []
         for _gi, (label, marker) in enumerate(zip(group_labels, markers)):
             gmask = idx_arr == _gi
             if not np.any(gmask):
                 continue
             gx, gy = x_arr[gmask], y_arr[gmask]
-            kw: Dict[str, Any] = dict(
+            kw: dict[str, Any] = dict(
                 s=np.asarray(s)[gmask] if np.ndim(s) else s,  # per-point sizes from size_by
                 alpha=alpha, picker=picker, marker=marker,
             )
@@ -1409,7 +1463,7 @@ class PopulationDiagramPlot(BasePlot):
         return results
 
     def _add_shape_legend(
-        self, ax: Axes, results: List[Tuple[Any, str, str]]
+        self, ax: Axes, results: list[tuple[Any, str, str]]
     ) -> None:
         """Add a legend for the marker-shape groups at lower-left."""
         from matplotlib.lines import Line2D
@@ -1440,14 +1494,14 @@ class PopulationDiagramPlot(BasePlot):
             )
 
     # ------------------------------------------------------------------
-    def _color_mask(self, cdata: Dict[str, Any]) -> Optional[np.ndarray]:
+    def _color_mask(self, cdata: dict[str, Any]) -> np.ndarray | None:
         """The lines a color-mapped render draws: ``valid_mask``, or ``None`` (every line) with ``all_lines``."""
         if self._color_mapping is not None and self._color_mapping.get("all_lines"):
             return None
         return cdata.get("valid_mask")
 
-    def _concatenated_sizes(self, sizes: List[Union[float, np.ndarray]], counts: List[int],
-                            default: float) -> Union[float, np.ndarray]:
+    def _concatenated_sizes(self, sizes: list[float | np.ndarray], counts: list[int],
+                            default: float) -> float | np.ndarray:
         """One size array for points concatenated from several components (one number without size_by)."""
         if self._size_mapping is None or not sizes:
             return self._get_marker_size(default)
@@ -1481,12 +1535,12 @@ class PopulationDiagramPlot(BasePlot):
             return
 
         # ---- Continuous (includes quantum fields via resolve_array) --
-        all_x: List[np.ndarray] = []
-        all_y: List[np.ndarray] = []
-        all_vals: List[np.ndarray] = []
-        all_wav: List[np.ndarray] = []
-        all_shape_vals: List[np.ndarray] = []
-        all_sizes: List[Union[float, np.ndarray]] = []
+        all_x: list[np.ndarray] = []
+        all_y: list[np.ndarray] = []
+        all_vals: list[np.ndarray] = []
+        all_wav: list[np.ndarray] = []
+        all_shape_vals: list[np.ndarray] = []
+        all_sizes: list[float | np.ndarray] = []
 
         for cdata in self._component_data:
             vals_arr = _AxisReg.resolve_array(internal_key, cdata)
@@ -1607,11 +1661,11 @@ class PopulationDiagramPlot(BasePlot):
         labels, vibrational band, molecule, text quantum numbers) works.
         """
         prop = _AxisReg.canonical_key(prop)
-        all_x: List[np.ndarray] = []
-        all_y: List[np.ndarray] = []
-        all_labels: List[np.ndarray] = []
-        all_shape_vals: List[np.ndarray] = []
-        all_sizes: List[Union[float, np.ndarray]] = []
+        all_x: list[np.ndarray] = []
+        all_y: list[np.ndarray] = []
+        all_labels: list[np.ndarray] = []
+        all_shape_vals: list[np.ndarray] = []
+        all_sizes: list[float | np.ndarray] = []
 
         for cdata in self._component_data:
             x_arr = self._get_axis_array(cdata, self._x_prop)
@@ -1739,7 +1793,7 @@ class PopulationDiagramPlot(BasePlot):
         return _AxisReg.get_axis_label(prop)
 
     @classmethod
-    def _get_all_axis_labels(cls) -> Dict[str, str]:
+    def _get_all_axis_labels(cls) -> dict[str, str]:
         """Return all axis-option labels sourced from the registry."""
         return {e.key: e.label for e in _AxisReg.get_axis_options()}
 
@@ -1752,8 +1806,8 @@ class PopulationDiagramPlot(BasePlot):
         return _AxisReg.get_axis_label(prop)
 
     def _get_axis_array(
-        self, cdata: Dict[str, Any], prop: str
-    ) -> Optional[np.ndarray]:
+        self, cdata: dict[str, Any], prop: str
+    ) -> np.ndarray | None:
         """Return the X / Y positions of *cdata*'s points for *prop*.
 
         Continuous properties come straight from the registry.  Categorical
@@ -1782,7 +1836,7 @@ class PopulationDiagramPlot(BasePlot):
     # ------------------------------------------------------------------
     # Category axes
     # ------------------------------------------------------------------
-    def _categories_for(self, prop: str) -> Optional[List[str]]:
+    def _categories_for(self, prop: str) -> list[str] | None:
         """Category order of *prop* when it is drawn as a category axis, else ``None``."""
         return self._axis_categories.get(_AxisReg.canonical_key(prop))
 
@@ -1803,7 +1857,7 @@ class PopulationDiagramPlot(BasePlot):
             self._axis_categories[key] = ordered
             self._axis_category_index[key] = {lbl: i for i, lbl in enumerate(ordered)}
 
-    def _category_code(self, prop: str, label: Any) -> Optional[float]:
+    def _category_code(self, prop: str, label: Any) -> float | None:
         """Position of *label* on *prop*'s category axis, or ``None``."""
         index = self._axis_category_index.get(_AxisReg.canonical_key(prop))
         if index is None or _is_missing_label(label):
@@ -1812,13 +1866,13 @@ class PopulationDiagramPlot(BasePlot):
         return None if code is None else float(code)
 
     @staticmethod
-    def _apply_category_axis(ax: Axes, axis: str, categories: List[str]) -> None:
+    def _apply_category_axis(ax: Axes, axis: str, categories: list[str]) -> None:
         """Put one tick per category (every n-th when crowded) on *axis*."""
         n = len(categories)
         step = max(1, int(np.ceil(n / _MAX_CATEGORY_TICKS)))
         positions = list(range(0, n, step))
         labels = [categories[i] for i in positions]
-        text_kw: Dict[str, Any] = {"fontsize": "x-small"} if n > 12 else {}
+        text_kw: dict[str, Any] = {"fontsize": "x-small"} if n > 12 else {}
         longest = max((len(lbl) for lbl in labels), default=0)
         if axis == "x":
             ax.set_xlim(-0.5, max(n, 1) - 0.5)
@@ -1831,8 +1885,8 @@ class PopulationDiagramPlot(BasePlot):
             ax.set_yticklabels(labels, **text_kw)
 
     def _rendered_axis_value(
-        self, prop: str, lam: Optional[float], mol_name: Optional[str],
-    ) -> Optional[float]:
+        self, prop: str, lam: float | None, mol_name: str | None,
+    ) -> float | None:
         """Axis position of the plotted point for the line at wavelength *lam*.
 
         Used for properties a single line cannot provide on its own (e.g. the
@@ -1861,10 +1915,10 @@ class PopulationDiagramPlot(BasePlot):
         self,
         prop: str,
         line: Any,
-        mol_id: Optional[str],
-        mol_name: Optional[str],
-        line_map: Dict[str, Any],
-    ) -> Optional[float]:
+        mol_id: str | None,
+        mol_name: str | None,
+        line_map: dict[str, Any],
+    ) -> float | None:
         """Axis position of a single *line* (active / highlighted lines).
 
         *line_map* holds values already computed for this line.  Categorical
@@ -1948,8 +2002,8 @@ class PopulationDiagramPlot(BasePlot):
 
         from iSLAT.Modules.DataTypes.Intensity import Intensity as _Intensity
 
-        x_vals: List[float] = []
-        y_vals: List[float] = []
+        x_vals: list[float] = []
+        y_vals: list[float] = []
 
         for line_obj, intensity, tau in self.highlight_lines:
             if any(
@@ -1979,7 +2033,7 @@ class PopulationDiagramPlot(BasePlot):
             _hl_info = _Intensity.get_line_info(line_obj, intensity, tau, molecule=_hl_mol)
 
             # Resolve molecule_id for quantum-field axis lookups.
-            _hl_mol_id: Optional[str] = self._molecule_id_of(_hl_mol)
+            _hl_mol_id: str | None = self._molecule_id_of(_hl_mol)
             _hl_mol_name = getattr(_hl_mol, "name", None)
 
             _LINE_MAP = {
@@ -2011,7 +2065,7 @@ class PopulationDiagramPlot(BasePlot):
     # ------------------------------------------------------------------
     # Bare-intensity table builder
     # ------------------------------------------------------------------
-    def _build_table_from_intensity(self) -> Optional[pd.DataFrame]:
+    def _build_table_from_intensity(self) -> pd.DataFrame | None:
         """Build an intensity table from the stored bare Intensity object.
 
         Backward-compatible wrapper around
@@ -2021,8 +2075,8 @@ class PopulationDiagramPlot(BasePlot):
 
     @staticmethod
     def _build_table_from_intensity_obj(
-        intensity_obj: Optional["Intensity"],
-    ) -> Optional[pd.DataFrame]:
+        intensity_obj: Intensity | None,
+    ) -> pd.DataFrame | None:
         """Build an intensity table from an arbitrary Intensity object."""
         if intensity_obj is None:
             return None
@@ -2037,7 +2091,7 @@ class PopulationDiagramPlot(BasePlot):
     # ------------------------------------------------------------------
     # Public mutators (backward-compatible)
     # ------------------------------------------------------------------
-    def set_molecule(self, molecule: "Molecule") -> None:
+    def set_molecule(self, molecule: Molecule) -> None:
         """Switch to a single molecule and regenerate."""
         self._exit_all_molecules_mode()
         self.molecule = molecule
@@ -2047,7 +2101,7 @@ class PopulationDiagramPlot(BasePlot):
         self.generate_plot()
 
     def set_molecules(
-        self, molecules: Union[Sequence["Molecule"], "MoleculeDict"],
+        self, molecules: Sequence[Molecule] | MoleculeDict,
     ) -> None:
         """Switch to multiple molecules and regenerate.
 
@@ -2064,14 +2118,16 @@ class PopulationDiagramPlot(BasePlot):
         self.molecule = None
         self._molecules_input = molecules
         self._intensity_obj = None
-        self.generate_plot()
 
-        # If we were handed a MoleculeDict, enter persistent all-molecules mode
+        # If we were handed a MoleculeDict, enter persistent all-molecules
+        # mode.  This is done before drawing, so the first draw already shows
+        # the mode's molecules (the active set) and its color mapping.
         if hasattr(molecules, 'add_active_molecule_change_callback'):
             self._enter_all_molecules_mode(molecules)
         else:
             # Plain list - not persistent, clear any prior mode
             self._exit_all_molecules_mode()
+        self.generate_plot()
 
     # ------------------------------------------------------------------
     # All-molecules mode helpers
@@ -2173,12 +2229,12 @@ class PopulationDiagramPlot(BasePlot):
 
     def set_intensity(
         self,
-        intensity: "Intensity",
+        intensity: Intensity,
         *,
-        name: Optional[str] = None,
-        color: Optional[str] = None,
-        radius: Optional[float] = None,
-        distance: Optional[float] = None,
+        name: str | None = None,
+        color: str | None = None,
+        radius: float | None = None,
+        distance: float | None = None,
     ) -> None:
         """Switch to a bare :class:`Intensity` object and regenerate.
 
@@ -2204,13 +2260,13 @@ class PopulationDiagramPlot(BasePlot):
         self._color_mapping = None
         self.generate_plot()
 
-    def add_molecule(self, molecule: "Molecule") -> None:
+    def add_molecule(self, molecule: Molecule) -> None:
         """Add a molecule to an existing multi-molecule diagram.
 
         If the diagram currently shows a single molecule, it is
         converted to multi-molecule mode automatically.
         """
-        existing: List["Molecule"] = []
+        existing: list[Molecule] = []
         if self.molecule is not None:
             existing.append(self.molecule)
             self.molecule = None

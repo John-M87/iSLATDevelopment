@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Regression tests for pixel-sampling bugs.
 
 Bug 1: Changing ``model_pixel_res`` (e.g. via the GUI "Pixel res." box) must
@@ -20,7 +19,6 @@ import numpy as np
 import pytest
 
 import iSLAT.Constants as c_mod
-
 
 # ---------------------------------------------------------------------------
 # Helpers

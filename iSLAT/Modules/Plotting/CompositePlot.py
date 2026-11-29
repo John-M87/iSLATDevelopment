@@ -24,7 +24,8 @@ directly - the shared child-panel registry and helper methods remain
 available regardless.
 """
 from abc import abstractmethod
-from typing import Any, Dict, Iterator, List, Optional, TYPE_CHECKING
+from collections.abc import Iterator
+from typing import TYPE_CHECKING, Any, Optional
 
 from matplotlib.axes import Axes
 
@@ -51,7 +52,7 @@ class CompositePlot(BasePlot):
         super().__init__(**kwargs)
         #: Ordered mapping of ``name -> panel`` for every child panel
         #: registered by :meth:`_register_panel`.
-        self.child_panels: Dict[str, "BasePlot"] = {}
+        self.child_panels: dict[str, BasePlot] = {}
 
     # ------------------------------------------------------------------
     # Abstract interface (subclasses must implement)
@@ -170,7 +171,7 @@ class CompositePlot(BasePlot):
         """Iterate over all registered child panels in insertion order."""
         return iter(self.child_panels.values())
 
-    def get_axes(self) -> List[Axes]:
+    def get_axes(self) -> list[Axes]:
         """Return a flat list of all axes held by registered child panels.
 
         Checks for a ``.ax`` property (as defined by
@@ -180,7 +181,7 @@ class CompositePlot(BasePlot):
         preserving insertion order.
         """
         seen: set = set()
-        axes: List[Axes] = []
+        axes: list[Axes] = []
         for panel in self.child_panels.values():
             ax = getattr(panel, "ax", None) or getattr(panel, "_external_ax", None)
             if ax is not None and id(ax) not in seen:

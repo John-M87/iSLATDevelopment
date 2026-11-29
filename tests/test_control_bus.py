@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Dedicated unit tests for ControlField, ControlSurface, and ControlBus.
 
 All tests are fully headless — no Tk display is required.  The tests exercise
@@ -6,21 +5,21 @@ the pure-Python registration, routing, and state logic without constructing
 any Tk widgets.
 """
 
+from unittest.mock import MagicMock
+
 import pytest
-from unittest.mock import MagicMock, call
 
 from iSLAT.Modules.GUI.ControlField import (
     ActionField,
     ControlField,
-    ToggleField,
-    EntryField,
     DisplayRangeField,
     DropdownField,
+    EntryField,
     LabelField,
     RenderContext,
+    ToggleField,
 )
 from iSLAT.Modules.GUI.ControlSurface import ControlBus, ControlSurface
-
 
 # ======================================================================
 # Headless surface stub

@@ -1,48 +1,66 @@
 import os
-import platform
-import traceback
 import tkinter as tk
 import tkinter.ttk as ttk
-from tkinter import messagebox, filedialog
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+import traceback
+from tkinter import filedialog, messagebox
+from typing import TYPE_CHECKING, Any
 
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
-import iSLAT.Constants as c
-from ..GUIFunctions import create_button, create_menu_btn
-from ..KeyBindings import shortcut_text
-from ..Tooltips import CreateToolTip, MenuToolTip
-from ..YAxisDataSync import (
-    Y_DATA_SYNC_MENU_LABEL, Y_DATA_SYNC_MENU_TIP, Y_DATA_SYNC_OFF,
-    add_y_data_range_controls, add_y_data_sync_menu, y_data_sync_var_value,
-)
-from .ResizableFrame import ResizableFrame
-from iSLAT.Modules.GUI.Widgets.ChartWindow import MoleculeSelector
-from iSLAT.Modules.GUI.Widgets.SampleManagerWindow import SampleManagerWindow
-from iSLAT.Modules.GUI.Widgets.SortMoleculesWindow import SortMoleculesWindow
-from iSLAT.Modules.GUI.Widgets.BulkApplyWindow import BulkApplyPropertiesWindow
-from iSLAT.Modules.GUI.Widgets.IntensitySettingsWindow import IntensitySettingsWindow
-from iSLAT.Modules.GUI.Widgets.LineSearchWindow import LineSearchWindow
-from iSLAT.Modules.GUI.PlotGridWindow import PlotGridWindow
-from iSLAT.Modules.GUI.FullSpectrumWindow import FullSpectrumWindow
-from iSLAT.Modules.GUI.PanelRanges import parse_panel_ranges, DATA_START_KEYWORD, DATA_END_KEYWORD
-from iSLAT.Modules.FileHandling.iSLATFileHandling import (
-    write_molecules_to_csv, generate_csv, line_saves_file_path,
-    line_saves_file_name, example_data_folder_path, read_from_user_csv
-)
-from iSLAT.Modules.FileHandling import save_folder_path, models_folder_path
-from iSLAT.Modules.Plotting.FullSpectrumView import (
-    output_full_spectrum, get_export_settings, set_export_settings,
-    get_export_fonts, set_export_fonts,
-    DEFAULT_EXPORT_WIDTH, DEFAULT_EXPORT_HEIGHT, DEFAULT_ROWS_PER_PAGE,
-    output_full_spectrum_pages, get_page_settings, set_page_settings,
-    rows_per_page_list, validate_page_ranges, observed_wavelength_bounds, live_panel_count,
-)
-from iSLAT.Modules.Plotting.FigureFonts import validate_font_sizes
-from iSLAT.Modules.DataProcessing.Slabfit import SlabModel
 from iSLAT.Modules.DataProcessing.BatchFittingService import BatchFittingService
 from iSLAT.Modules.DataProcessing.DeblendingService import DeblendingService
 from iSLAT.Modules.DataProcessing.LineSaveService import LineSaveService
+from iSLAT.Modules.DataProcessing.Slabfit import SlabModel
+from iSLAT.Modules.DataTypes.ParameterSet import ParameterSet
+from iSLAT.Modules.FileHandling import models_folder_path, save_folder_path
+from iSLAT.Modules.FileHandling.iSLATFileHandling import (
+    example_data_folder_path,
+    generate_csv,
+    line_saves_file_name,
+    line_saves_file_path,
+    read_from_user_csv,
+)
 from iSLAT.Modules.GUI.ControlSurface import ControlSurface
+from iSLAT.Modules.GUI.FullSpectrumWindow import FullSpectrumWindow
+from iSLAT.Modules.GUI.PanelRanges import DATA_END_KEYWORD, DATA_START_KEYWORD, parse_panel_ranges
+from iSLAT.Modules.GUI.PlotGridWindow import PlotGridWindow
+from iSLAT.Modules.GUI.Widgets.BulkApplyWindow import BulkApplyPropertiesWindow
+from iSLAT.Modules.GUI.Widgets.ChartWindow import MoleculeSelector
+from iSLAT.Modules.GUI.Widgets.IntensitySettingsWindow import IntensitySettingsWindow
+from iSLAT.Modules.GUI.Widgets.LineSearchWindow import LineSearchWindow
+from iSLAT.Modules.GUI.Widgets.SampleManagerWindow import SampleManagerWindow
+from iSLAT.Modules.GUI.Widgets.SortMoleculesWindow import SortMoleculesWindow
+from iSLAT.Modules.Plotting.FigureFonts import validate_font_sizes
+from iSLAT.Modules.Plotting.FullSpectrumView import (
+    DEFAULT_EXPORT_HEIGHT,
+    DEFAULT_EXPORT_WIDTH,
+    DEFAULT_ROWS_PER_PAGE,
+    get_export_fonts,
+    get_export_settings,
+    get_page_settings,
+    live_panel_count,
+    observed_wavelength_bounds,
+    output_full_spectrum,
+    output_full_spectrum_pages,
+    rows_per_page_list,
+    set_export_fonts,
+    set_export_settings,
+    set_page_settings,
+    validate_page_ranges,
+)
+
+from ..GUIFunctions import create_button, create_menu_btn
+from ..KeyBindings import action_description, action_tooltip, shortcut_text, with_shortcut
+from ..Tooltips import CreateToolTip, MenuToolTip
+from ..YAxisDataSync import (
+    Y_DATA_SYNC_MENU_LABEL,
+    Y_DATA_SYNC_MENU_TIP,
+    Y_DATA_SYNC_OFF,
+    add_y_data_range_controls,
+    add_y_data_sync_menu,
+    y_data_sync_var_value,
+)
+from .ParameterSetMenu import ParameterSetMenu
+from .ResizableFrame import ResizableFrame
 
 if TYPE_CHECKING:
     from iSLAT.Modules.Plotting.MainPlot import iSLATPlot
@@ -118,7 +136,7 @@ class ViewsMenuSurface(ControlSurface):
         The label -> tooltip dict of the menu's :class:`MenuToolTip`.  The
         fields' tips are added to it while they are shown.
     """
-    def __init__(self, menu: tk.Menu, tips: Optional[Dict[str, str]] = None) -> None:
+    def __init__(self, menu: tk.Menu, tips: dict[str, str] | None = None) -> None:
         super().__init__()
         self._menu = menu
         self._tips = tips if tips is not None else {}
@@ -126,7 +144,7 @@ class ViewsMenuSurface(ControlSurface):
         # Submenus of cascade entries (e.g. a DropdownField) are widgets of
         # their own; tracked here because unregistering drops a field's refs
         # before the rebuild that removes its entry.
-        self._submenus: List[tk.Menu] = []
+        self._submenus: list[tk.Menu] = []
         end = menu.index("end")
         self._start = 0 if end is None else end + 1
 
@@ -182,11 +200,11 @@ class TopBar(ResizableFrame):
         self, 
         master: tk.Widget, 
         islat: Any, 
-        theme: Dict[str, Any], 
+        theme: dict[str, Any], 
         main_plot: 'iSLATPlot', 
         data_field: Any, 
         control_panel: Any,
-        config: Dict[str, Any]
+        config: dict[str, Any]
     ) -> None:
         # Initialize the ResizableFrame with theme
         super().__init__(master, theme=theme, borderwidth=1, relief="groove")
@@ -239,11 +257,13 @@ class TopBar(ResizableFrame):
         )
         molecule_menu.add_command(label="HITRAN Query", command=self.hitran_query)
         molecule_menu.add_command(label="Default Molecules", command=self.default_molecules)
-        molecule_menu.add_command(label="Add Molecules", command=self.add_molecule)
+        add_molecule_label = f"Add Molecules ({shortcut_text('add_molecule')})"
+        molecule_menu.add_command(label=add_molecule_label, command=self.add_molecule)
         molecule_menu.add_command(label="Sort Molecules", command=self.sort_molecules)
         molecule_menu.add_command(label="Bulk Apply Properties", command=self.bulk_apply_properties)
         molecule_menu.add_command(label="Intensity Settings", command=self.intensity_settings)
-        molecule_menu.add_command(label="Export Models", command=self.export_models)
+        export_models_label = f"Export Models ({shortcut_text('export_models')})"
+        molecule_menu.add_command(label=export_models_label, command=self.export_models)
         molecule_menu.add_separator()
         save_params_label = f"Save Parameters ({shortcut_text('save_parameters')})"
         load_params_label = f"Load Parameters ({shortcut_text('load_parameters')})"
@@ -254,20 +274,22 @@ class TopBar(ResizableFrame):
         molecule_menu.add_command(label=load_params_file_label, command=self.load_parameters_from_file)
         molecule_menu.add_command(label="Import Parameters From File", command=self.import_parameters_from_file)
         molecule_menu.add_command(label=save_params_file_label, command=self.save_parameters_to_file)
+        molecule_menu.add_command(label="Revert Parameters", command=self.revert_parameters)
         molecule_drpdwn.config(menu=molecule_menu)
         MenuToolTip(molecule_menu, {
             "HITRAN Query":                        "Open the HITRAN molecule selector\nto query and add molecules by species.",
             "Default Molecules":                   "Load the default set of molecules\nfor the current spectrum.",
-            "Add Molecules":                       "Add a molecule from the available\nHITRAN files.",
+            add_molecule_label:                    action_description("add_molecule"),
             "Sort Molecules":                      "Sort the molecules in the control panel\nby a chosen property (temperature, radius,\ncolumn density, …), ascending or descending.",
             "Bulk Apply Properties":               "Set one or more properties on many molecules\nat once, optionally only the visible ones.",
             "Intensity Settings":                  "Choose how line intensities are calculated\nfrom the optical depth: curve of growth\n(with or without line overlap) or RADEX.\nApplies to all molecules and is saved\nas the default.",
-            "Export Models":                       "Export current model spectra\nto CSV files for external use.",
-            save_params_label:                     "Save current molecule parameters\nto the default save file\nfor this spectrum.",
-            load_params_label:                     "Load molecule parameters from\nthe default save file\nfor this spectrum.",
-            load_params_file_label:                "Load molecule parameters from\na user-selected CSV save file,\nreplacing existing molecules.",
+            export_models_label:                   action_description("export_models"),
+            save_params_label:                     action_description("save_parameters"),
+            load_params_label:                     action_description("load_parameters"),
+            load_params_file_label:                action_description("load_parameters_from_file"),
             "Import Parameters From File":         "Load molecules from a CSV save file\nand add them to the existing set\nwithout replacing current molecules.",
-            save_params_file_label:                "Save current molecule parameters\nto a user-selected CSV file.",
+            save_params_file_label:                action_description("save_parameters_to_file"),
+            "Revert Parameters":                   action_description("revert_parameters"),
         })
 
         spec_functions_drpwn = create_menu_btn(self.button_frame, self.theme, "Spectral Functions", 0, 1)
@@ -277,13 +299,16 @@ class TopBar(ResizableFrame):
             activebackground=btn_theme.get("active_background", "gray"),
             activeforeground=self.theme.get("foreground", "#F0F0F0"),
         )
-        spec_functions_menu.add_command(label="Save Line", command=self.save_line)
-        spec_functions_menu.add_command(label="Fit Line", command=self.fit_selected_line)
+        save_line_label = f"Save Line ({shortcut_text('save_line')})"
+        fit_line_label = f"Fit Line ({shortcut_text('fit_line')})"
+        slab_fit_label = f"Single Slab Fit ({shortcut_text('single_slab_fit')})"
+        spec_functions_menu.add_command(label=save_line_label, command=self.save_line)
+        spec_functions_menu.add_command(label=fit_line_label, command=self.fit_selected_line)
         spec_functions_menu.add_command(label="Fit Saved Lines", command=self.fit_saved_lines)
         spec_functions_menu.add_command(label="Fit Saved Lines To Sample", command=self.fit_saved_lines_to_sample)
         #spec_functions_menu.add_command(label="Fit from Batch Config", command=self.fit_from_batch_config)
         #spec_functions_menu.add_command(label="Find Single Lines", command=self.find_single_lines)
-        spec_functions_menu.add_command(label="Single Slab Fit", command=self.single_slab_fit)
+        spec_functions_menu.add_command(label=slab_fit_label, command=self.single_slab_fit)
         spec_functions_menu.add_command(label="Line de-Blender", command=lambda: self.fit_selected_line(deblend=True))
         spec_functions_menu.add_separator()
         spec_functions_menu.add_command(label="Subtract Models from Data", command=self.subtract_models_from_data)
@@ -300,23 +325,24 @@ class TopBar(ResizableFrame):
         spec_functions_menu.add_command(label=mark_wavelengths_label, command=self.open_wavelength_marker_dialog)
         spec_functions_menu.add_command(label="Find Lines in Range\u2026", command=self.find_lines_in_range)
         spec_functions_menu.add_separator()
-        spec_functions_menu.add_command(label="Manage Sample\u2026", command=self.manage_sample)
+        manage_sample_label = f"Manage Sample\u2026 ({shortcut_text('open_sample_manager')})"
+        spec_functions_menu.add_command(label=manage_sample_label, command=self.manage_sample)
         
         spec_functions_drpwn.config(menu=spec_functions_menu)
         MenuToolTip(spec_functions_menu, {
-            "Save Line":                        "Save the currently selected line\nto the output line measurements file.",
-            "Fit Line":                         "Fit a Gaussian to the currently\nselected spectral line.",
+            save_line_label:                    action_description("save_line"),
+            fit_line_label:                     action_description("fit_line"),
             "Fit Saved Lines":                  "Fit Gaussians to all lines\nin the saved line list.",
             "Fit Saved Lines To Sample":        "Fit saved lines across a sample\nof spectrum files.",
-            "Single Slab Fit":                  "Run a single-slab LTE model fit\nusing the saved line measurements.",
+            slab_fit_label:                     action_description("single_slab_fit"),
             "Line de-Blender":                  "Fit and de-blend overlapping\nspectral lines in the selection.",
             "Subtract Models from Data":        "Subtract all visible molecule models\nfrom the observed spectrum.",
-            output_fs_label: "Save the full combined model spectrum\nto a file, matching the current overlay,\nobserved-data and Y-axis settings.",
+            output_fs_label:                    action_description("output_full_spectrum"),
             "Full Spectrum Export Settings\u2026": "Set the exported full-spectrum figure\nwidth, per-panel height and font sizes,\nand export a multi-page PDF (one page\nper range). Remembered for this session.",
-            display_fs_label:                   "Open the full combined model spectrum\nin a separate window.",
-            "Manage Sample\u2026":              "Open the sample manager to add,\nremove, and switch between spectra.",
-            center_view_label:                  "Reposition the plot window: center + range,\ncenter + number of data points,\nor an exact start / end.\nOptionally mark the center wavelength.\nKeybind: " + shortcut_text("open_center_view_dialog"),
-            mark_wavelengths_label:             "Mark a wavelength (line) or a range\n(shaded band) on the spectrum plots,\nwith an optional label (left / center /\nright of the mark), line and label\ncolors (color pickers) and line style.\nMarks are included in full-spectrum output.\nKeybind: " + shortcut_text("open_wavelength_marker_dialog"),
+            display_fs_label:                   action_description("open_full_spectrum_window"),
+            manage_sample_label:                action_description("open_sample_manager"),
+            center_view_label:                  action_tooltip("open_center_view_dialog"),
+            mark_wavelengths_label:             action_tooltip("open_wavelength_marker_dialog"),
             "Find Lines in Range\u2026":       "List every line in a wavelength range\n(typed in or selected on the plot)\nfrom a chosen set of .par files and\nCSV line lists, in a sortable table\nthat can be exported to CSV.",
         })
 
@@ -328,9 +354,15 @@ class TopBar(ResizableFrame):
             activebackground=btn_theme.get("active_background", "gray"),
             activeforeground=self.theme.get("foreground", "#F0F0F0"),
         )
-        for _view_name in self.main_plot.views:
+        # Views with a key that switches to them show it in their label.
+        view_shortcuts = {"Three Panel": "toggle_three_panel", "Full Spectrum": "toggle_full_spectrum"}
+        view_labels = {
+            name: with_shortcut(name, view_shortcuts[name]) if name in view_shortcuts else name
+            for name in self.main_plot.views
+        }
+        for _view_name, _view_label in view_labels.items():
             views_menu.add_command(
-                label=_view_name,
+                label=_view_label,
                 command=lambda n=_view_name: self.main_plot.switch_view(n),
             )
 
@@ -340,8 +372,9 @@ class TopBar(ResizableFrame):
         views_menu.add_separator()
         self._y_autoscale_var = tk.BooleanVar(value=True)
         self._observed_var = tk.BooleanVar(value=True)
+        y_autoscale_label = with_shortcut("Auto-scale Y Axis", "toggle_y_autoscale")
         views_menu.add_checkbutton(
-            label="Auto-scale Y Axis",
+            label=y_autoscale_label,
             variable=self._y_autoscale_var,
             command=lambda: self.main_plot.set_y_autoscale(self._y_autoscale_var.get()),
         )
@@ -360,11 +393,27 @@ class TopBar(ResizableFrame):
             activebackground=btn_theme.get("active_background", "gray"),
             activeforeground=self.theme.get("foreground", "#F0F0F0"),
         )
-        views_menu.add_command(label="Set Y Limits\u2026", command=self.open_y_limits_dialog)
+        y_limits_label = f"Set Y Limits\u2026 ({shortcut_text('open_y_limits_dialog')})"
+        views_menu.add_command(label=y_limits_label, command=self.open_y_limits_dialog)
+        observed_label = with_shortcut("Show Observed Data", "toggle_observed_data")
         views_menu.add_checkbutton(
-            label="Show Observed Data",
+            label=observed_label,
             variable=self._observed_var,
             command=lambda: self.main_plot.toggle_observed_data(self._observed_var.get()),
+        )
+        self._summed_var = tk.BooleanVar(value=True)
+        summed_label = with_shortcut("Show Total Model", "toggle_summed_spectrum")
+        views_menu.add_checkbutton(
+            label=summed_label,
+            variable=self._summed_var,
+            command=lambda: self.set_summed_spectrum_visible(self._summed_var.get()),
+        )
+        self._legend_var = tk.BooleanVar(value=True)
+        legend_label = with_shortcut("Show Legend", "toggle_legend")
+        views_menu.add_checkbutton(
+            label=legend_label,
+            variable=self._legend_var,
+            command=lambda: self.set_legend_visible(self._legend_var.get()),
         )
         views_menu.add_separator()
         self._saved_labels_var = tk.BooleanVar(value=True)
@@ -378,17 +427,22 @@ class TopBar(ResizableFrame):
         views_menu.configure(postcommand=self._sync_plot_option_vars)
 
         views_drpwn.config(menu=views_menu)
-        self._views_menu_tips = {
+        view_tips = {
             "Three Panel":        "Standard 3-panel layout:\nfull spectrum, line inspection,\nand population diagram.",
             "Full Spectrum":      "Multi-panel full-spectrum view\nshowing the entire wavelength range.",
             "Optical Depth":      "Multi-panel optical depth τ(λ)\nof the visible molecules over\nthe entire wavelength range.",
             "Population Diagram": "Standalone Boltzmann / rotation\ndiagram for the active molecule.",
             "Line Grid":          "Grid of individual line fits\nfrom the most recent fit run.",
-            "Auto-scale Y Axis":  "ON: the main plot's Y axis follows\nthe data in view.\nOFF: it stays at the current / set limits.",
+        }
+        self._views_menu_tips = {
+            **{view_labels.get(name, name): tip for name, tip in view_tips.items()},
+            y_autoscale_label:    action_description("toggle_y_autoscale"),
             "Auto-scale Y to Model Flux": "When auto-scaling, fit the Y axis to the\nplotted model (molecule lines and sum)\ninstead of the observed data.",
             Y_DATA_SYNC_MENU_LABEL: Y_DATA_SYNC_MENU_TIP,
-            "Set Y Limits\u2026":  "Pin the main plot's Y axis to\nspecific values (turns auto-scale off).",
-            "Show Observed Data": "Show / hide the observed spectrum\non the main plot.",
+            y_limits_label:       action_description("open_y_limits_dialog"),
+            observed_label:       action_description("toggle_observed_data"),
+            summed_label:         action_description("toggle_summed_spectrum"),
+            legend_label:         action_description("toggle_legend"),
             "Show Saved Line Labels": "Show / hide the saved-line labels\nin the current view (each view\nremembers its own setting).",
             "Saved Line Labels\u2026": "Choose which column of the input\nline list labels the saved lines,\nwith an optional prefix / suffix,\nand the views that show labels.",
         }
@@ -399,31 +453,38 @@ class TopBar(ResizableFrame):
         self._views_menu_surface = ViewsMenuSurface(views_menu, self._views_menu_tips)
         # ──────────────────────────────────────────────────────────────
 
-        saved_lines_tip = f"Show saved lines\nfrom the 'Input Line List'\nKeybind: {shortcut_text('toggle_saved_lines')}"
-        atomic_lines_tip = f"Show atomic lines\nusing separation threshold\nset in the 'Line Separ.\nKeybind: {shortcut_text('toggle_atomic_lines')}"
+        saved_lines_tip = action_tooltip("toggle_saved_lines")
+        atomic_lines_tip = action_tooltip("toggle_atomic_lines")
         #export_model_tip = "Export current\nmodels into csv files"
-        toggle_legend_tip = f"Turn legend on/off\nKeybind: {shortcut_text('toggle_legend')}"
         toggle_full_spectrum_tip = (
-            f"Toggle full spectrum view on/off\nKeybind: {shortcut_text('toggle_full_spectrum')}"
-            f"\n\nOpen in new window: {shortcut_text('open_full_spectrum_window')}"
+            action_tooltip("toggle_full_spectrum")
+            + f"\n\nOpen in new window: {shortcut_text('open_full_spectrum_window')}"
         )
-        toggle_summed_tip = f"Toggle summed model flux on/off\n(gray fill in plot)\nKeybind: {shortcut_text('toggle_summed_spectrum')}"
         create_button(self.button_frame, self.theme, "Saved Lines", self.toggle_saved_lines, 0, 3, tip_text=saved_lines_tip)
         create_button(self.button_frame, self.theme, "Atomic Lines", self.toggle_atomic_lines, 0, 4, tip_text=atomic_lines_tip)
         create_button(self.button_frame, self.theme, "Full Spectrum", self.toggle_full_spectrum, 0, 5, tip_text=toggle_full_spectrum_tip)
-        create_button(self.button_frame, self.theme, "Total Model", self.toggle_summed_spectrum, 0, 6, tip_text=toggle_summed_tip)
-        create_button(self.button_frame, self.theme, "Legend", self.main_plot.toggle_legend, 0, 7, tip_text=toggle_legend_tip)
+
+        # Parameter sets: which one is shown, and switching between them
+        self.parameter_set_menu = ParameterSetMenu(
+            self.button_frame, self.theme, self.islat, 0, 6,
+            menu_options=dict(
+                bg=btn_theme.get("background", "lightgray"),
+                fg=self.theme.get("foreground", "#F0F0F0"),
+                activebackground=btn_theme.get("active_background", "gray"),
+                activeforeground=self.theme.get("foreground", "#F0F0F0"),
+            ),
+        )
         
         # Navigate buttons - compact with minimal padding
-        retreat_tip = f"Retreat the plot start\nby the current range value\nShortcut: {shortcut_text('retreat_plot_start')}"
-        advance_tip = f"Advance the plot start\nby the current range value\nShortcut: {shortcut_text('advance_plot_start')}"
+        retreat_tip = action_tooltip("retreat_plot_start")
+        advance_tip = action_tooltip("advance_plot_start")
         
         self._retreat_btn = ttk.Button(self.button_frame, text="<", command=self.retreat_plot_start, width=2)
-        self._retreat_btn.grid(row=0, column=9, padx=(4, 0), pady=2, sticky="nsew")
+        self._retreat_btn.grid(row=0, column=7, padx=(4, 0), pady=2, sticky="nsew")
         CreateToolTip(self._retreat_btn, retreat_tip)
         
         self._advance_btn = ttk.Button(self.button_frame, text=">", command=self.advance_plot_start, width=2)
-        self._advance_btn.grid(row=0, column=10, padx=(0, 1), pady=2, sticky="nsew")
+        self._advance_btn.grid(row=0, column=8, padx=(0, 1), pady=2, sticky="nsew")
         CreateToolTip(self._advance_btn, advance_tip)
 
     def save_line(self, save_type="selected"):
@@ -549,7 +610,6 @@ class TopBar(ResizableFrame):
         xmin, xmax = pm.current_selection
 
         try:
-            import numpy as np
             fit_mask = (pm.islat.wave_data >= xmin) & (pm.islat.wave_data <= xmax)
             x_fit = pm.islat.wave_data[fit_mask]
             y_fit = pm.islat.flux_data[fit_mask]
@@ -664,7 +724,7 @@ class TopBar(ResizableFrame):
             self.main_plot.save_fig(figpath, dpi=300)
             
             if saved_count > 0:
-                self.data_field.insert_text(f"\nDe-blended line saved in /LINESAVES!", clear_after=False)
+                self.data_field.insert_text("\nDe-blended line saved in /LINESAVES!", clear_after=False)
 
     def _display_single_gaussian_results(self, line_params):
         """Display single Gaussian fit results."""
@@ -1017,7 +1077,7 @@ class TopBar(ResizableFrame):
         try:
             result = self.islat.subtract_models_from_data(visible_only=True)
             if result:
-                self.data_field.insert_text(f"Model subtraction complete.\n", clear_after=False)
+                self.data_field.insert_text("Model subtraction complete.\n", clear_after=False)
             else:
                 self.data_field.insert_text("Model subtraction failed. Check console for details.\n", clear_after=False)
         except Exception as e:
@@ -1168,27 +1228,52 @@ class TopBar(ResizableFrame):
         )
         match_check.grid(row=2, column=0, sticky="w")
 
+        # Optical depth column (not available for the summed model)
+        save_tau_var = tk.BooleanVar(value=True)
+        tau_check = ttk.Checkbutton(
+            export_window,
+            text="Include optical depth (tau) column",
+            variable=save_tau_var,
+        )
+        tau_check.grid(row=3, column=0, sticky="w")
+
+        # Hidden molecules (only meaningful for SUM and ALL)
+        include_hidden_var = tk.BooleanVar(value=False)
+        hidden_check = ttk.Checkbutton(
+            export_window,
+            text="Include hidden molecules (SUM / ALL)",
+            variable=include_hidden_var,
+        )
+        hidden_check.grid(row=4, column=0, sticky="w")
+
         # --- Save location -------------------------------------------------
         dir_var = tk.StringVar(value=str(models_folder_path))
         name_var = tk.StringVar(value=f"{dropdown_var.get()}_spec_output.csv")
 
-        tk.Label(export_window, text="Save folder:").grid(row=3, column=0, sticky="w")
+        tk.Label(export_window, text="Save folder:").grid(row=5, column=0, sticky="w")
         dir_entry = ttk.Entry(export_window, textvariable=dir_var, width=40)
-        dir_entry.grid(row=4, column=0, sticky="we")
+        dir_entry.grid(row=6, column=0, sticky="we")
         ttk.Button(
             export_window,
             text="Browse\u2026",
             command=lambda: self._browse_export_dir(export_window, dir_var),
-        ).grid(row=4, column=1, padx=4)
+        ).grid(row=6, column=1, padx=4)
 
         name_label = tk.Label(export_window, text="File name:")
-        name_label.grid(row=5, column=0, sticky="w")
+        name_label.grid(row=7, column=0, sticky="w")
         name_entry = ttk.Entry(export_window, textvariable=name_var, width=40)
-        name_entry.grid(row=6, column=0, sticky="we")
+        name_entry.grid(row=8, column=0, sticky="we")
+
+        def _update_option_states(selection):
+            """Enable only the options that apply to the current selection."""
+            is_group = selection in ("SUM", "ALL")
+            tau_check.state(["disabled"] if selection == "SUM" else ["!disabled"])
+            hidden_check.state(["!disabled"] if is_group else ["disabled"])
 
         def _on_selection_changed(*_args):
             """Keep the default file name in sync; ALL writes one file per molecule."""
             selection = dropdown_var.get()
+            _update_option_states(selection)
             if selection == "ALL":
                 name_var.set("")
                 name_entry.state(["disabled"])
@@ -1198,6 +1283,7 @@ class TopBar(ResizableFrame):
                 name_label.config(text="File name:")
                 name_var.set(f"{selection}_spec_output.csv")
 
+        _update_option_states(dropdown_var.get())
         dropdown_var.trace_add("write", _on_selection_changed)
         export_window.columnconfigure(0, weight=1)
 
@@ -1213,6 +1299,8 @@ class TopBar(ResizableFrame):
                 wave_data=self.islat.wave_data_original,
                 match_pixel_sampling=match_sampling_var.get(),
                 file_name=name_var.get().strip() or None,
+                save_tau=save_tau_var.get(),
+                include_hidden=include_hidden_var.get(),
             ),
         )
         button.grid(row=1, column=1)
@@ -1314,65 +1402,56 @@ class TopBar(ResizableFrame):
         LineSearchWindow.open(self.master, self.islat, self.theme, self.main_plot)
 
     def save_parameters(self, file_path = None, auto = False):
-        """
-        Save current molecule parameters to CSV file.
-        """
-        # Display confirmation dialog
-        confirmed = messagebox.askquestion(
-            "Confirmation",
-            "Sure you want to save? This will overwrite any previous save for this spectrum file."
-        )
-        if confirmed == "no":
-            return
-        
-        # Get the loaded spectrum name for filename
-        spectrum_name = getattr(self.islat, 'loaded_spectrum_name', 'unknown')
-        
-        from iSLAT.Modules.FileHandling import molsave_file_name
+        """Save the molecule parameters to the loaded spectrum's save file (Ctrl/Cmd+S).
 
+        Asks first only when that file holds a different parameter set than
+        the one being edited.
+        """
+        target = file_path or self.islat.spectrum_parameter_file()
+        store = self.islat.parameter_sets
+        editing_target = store.active is not None and store.find(target) == store.active
+        if (not auto and os.path.exists(target) and not editing_target
+                and messagebox.askquestion(
+                    "Confirmation",
+                    f"Replace the saved parameters in {os.path.basename(target)} "
+                    "with the current ones?") == "no"):
+            return
+        self._save_parameters_to(target)
+
+    def _save_parameters_to(self, target):
         try:
-            # Save the current molecule parameters
-            saved_file = write_molecules_to_csv(
-                self.islat.molecules_dict, 
-                loaded_spectrum_name=spectrum_name,
-                file_name=molsave_file_name
-            )
-                
-            # Also save to the general molecules list for session persistence
-            #write_molecules_list_csv(self.islat.molecules_dict, loaded_spectrum_name=spectrum_name)
-            
-            if saved_file:
-                # Update the data field to show success message
-                if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'data_field'):
-                    self.islat.GUI.data_field.insert_text(
-                        f'Molecule parameters saved to: {saved_file}',
-                        clear_after=True
-                    )
-                print(f"Molecule parameters saved successfully to: {saved_file}")
-            else:
-                print("Failed to save molecule parameters")
-                
+            saved_file = self.islat.save_parameters_to(target)
+            message = (f'Molecule parameters saved to: {saved_file}' if saved_file
+                       else 'Failed to save molecule parameters')
         except Exception as e:
-            print(f"Error saving parameters: {e}")
-            if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'data_field'):
-                self.islat.GUI.data_field.insert_text(
-                    f'Error saving parameters: {str(e)}',
-                    clear_after=True
-                )
-    
+            message = f'Error saving parameters: {e}'
+        print(message)
+        self._show_message(message)
+
+    def _show_message(self, message, clear_after=True):
+        data_field = getattr(getattr(self.islat, 'GUI', None), 'data_field', None)
+        if data_field is not None:
+            data_field.insert_text(message, clear_after=clear_after)
+
+    def revert_parameters(self):
+        """Discard the unsaved changes to the active parameter set."""
+        store = self.islat.parameter_sets
+        if store.active is None or not store.is_modified(self.islat.molecules_dict):
+            self._show_message('No unsaved parameter changes to revert.')
+            return
+        if messagebox.askquestion(
+                "Revert Parameters",
+                f"Discard the unsaved changes to {store.active}?") == "no":
+            return
+        self.islat.revert_parameters()
+        self.islat._refresh_gui_after_parameter_change()
+        self._show_message(f'Reverted to the saved parameters of {store.active}.')
+
     def load_parameters(self):
         """
         Load molecule parameters from CSV file for the current spectrum.
         Uses the iSLAT class's _load_spectrum_parameters method.
         """
-        # Display confirmation dialog
-        confirmed = messagebox.askquestion(
-            "Confirmation",
-            "Are you sure you want to load parameters? Make sure to save any unsaved changes!"
-        )
-        if confirmed == "no":
-            return
-        
         # Show loading message
         if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'data_field'):
             self.islat.GUI.data_field.insert_text(
@@ -1405,14 +1484,6 @@ class TopBar(ResizableFrame):
         if not selected_file:
             return  # User cancelled
         
-        # Display confirmation dialog
-        confirmed = messagebox.askquestion(
-            "Confirmation",
-            f"Are you sure you want to load parameters from:\n{os.path.basename(selected_file)}?\n\nMake sure to save any unsaved changes!"
-        )
-        if confirmed == "no":
-            return
-        
         # Show loading message
         if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'data_field'):
             self.islat.GUI.data_field.insert_text(
@@ -1442,10 +1513,7 @@ class TopBar(ResizableFrame):
                     )
                 return
             
-            # Clear existing molecules and load from file
-            self.islat.molecules_dict.clear()
-            self.islat.init_molecules(mole_save_data)
-            self.islat._molecules_loaded = True
+            self.islat.open_parameter_set(ParameterSet(mole_save_data, name=file_name), path=selected_file)
             
             # Update GUI components
             if hasattr(self.islat, 'GUI'):
@@ -1569,40 +1637,14 @@ class TopBar(ResizableFrame):
         if not selected_file:
             return  # User cancelled
 
-        try:
-            file_dir = os.path.dirname(selected_file)
-            file_name = os.path.basename(selected_file)
+        self._save_parameters_to(selected_file)
 
-            saved_file = write_molecules_to_csv(
-                self.islat.molecules_dict,
-                file_path=file_dir,
-                file_name=file_name
-            )
-
-            if saved_file:
-                if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'data_field'):
-                    self.islat.GUI.data_field.insert_text(
-                        f'Molecule parameters saved to: {saved_file}',
-                        clear_after=True
-                    )
-                print(f"Molecule parameters saved successfully to: {saved_file}")
-            else:
-                print("Failed to save molecule parameters")
-
-        except Exception as e:
-            print(f"Error saving parameters to file: {e}")
-            if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'data_field'):
-                self.islat.GUI.data_field.insert_text(
-                    f'Error saving parameters: {str(e)}',
-                    clear_after=True
-                )
-
-    def retreat_plot_start(self, extra_amount: Optional[float] = None):
+    def retreat_plot_start(self, extra_amount: float | None = None):
         """Retreat the plot start by the current range value."""
         if self.control_panel:
             self.control_panel.retreat_plot_start(extra_amount=extra_amount)
     
-    def advance_plot_start(self, extra_amount: Optional[float] = None):
+    def advance_plot_start(self, extra_amount: float | None = None):
         """Advance the plot start by the current range value."""
         if self.control_panel:
             self.control_panel.advance_plot_start(extra_amount=extra_amount)
@@ -1638,6 +1680,8 @@ class TopBar(ResizableFrame):
             self._y_model_var.set(getattr(self.main_plot, 'y_autoscale_source', 'data') == 'model')
             self._y_data_sync_var.set(y_data_sync_var_value(getattr(self.main_plot, 'y_data_sync', None)))
             self._observed_var.set(bool(getattr(self.main_plot, 'observed_toggle', True)))
+            self._summed_var.set(bool(getattr(self.main_plot, 'summed_toggle', True)))
+            self._legend_var.set(bool(getattr(self.main_plot, 'legend_toggle', True)))
         except Exception:
             pass
         self._sync_saved_labels_var()
@@ -1658,10 +1702,20 @@ class TopBar(ResizableFrame):
         except Exception:
             pass
 
+    def set_summed_spectrum_visible(self, visible: bool) -> None:
+        """Show or hide the total (summed) model, as the Views-menu check mark asks."""
+        if bool(getattr(self.main_plot, 'summed_toggle', True)) != bool(visible):
+            self.toggle_summed_spectrum()
+
+    def set_legend_visible(self, visible: bool) -> None:
+        """Show or hide the plot legend, as the Views-menu check mark asks."""
+        if bool(getattr(self.main_plot, 'legend_toggle', True)) != bool(visible):
+            self.toggle_legend()
+
     def set_saved_line_labels_visible(self, visible: bool) -> None:
         """Show or hide the saved-line labels in the active view."""
-        from iSLAT.Modules.Plotting.SavedLineLabels import LABEL_VIEWS
         from iSLAT.Modules.GUI.Widgets.SavedLineLabelDialog import set_saved_line_label_view_visible
+        from iSLAT.Modules.Plotting.SavedLineLabels import LABEL_VIEWS
         view = getattr(self.main_plot, 'active_view_name', None)
         if view in LABEL_VIEWS:
             set_saved_line_label_view_visible(self.islat, view, bool(visible))
@@ -1773,7 +1827,7 @@ class TopBar(ResizableFrame):
         win.grab_set()
         pad = {"padx": 8, "pady": 4}
 
-        def _fmt(value: Optional[float]) -> str:
+        def _fmt(value: float | None) -> str:
             return "" if value is None else f"{value:g}"
 
         tk.Label(win, text="Figure width (in):").grid(row=0, column=0, sticky="w", **pad)
@@ -1793,8 +1847,8 @@ class TopBar(ResizableFrame):
         # --- Font sizes: one per kind of text (FigureFonts.FONT_SIZE_KINDS) ---
         fonts_frame = ttk.LabelFrame(win, text="Font sizes (pt)")
         fonts_frame.grid(row=2, column=0, columnspan=3, sticky="ew", **pad)
-        font_vars: Dict[str, tk.StringVar] = {}
-        font_entries: List[tk.Entry] = []
+        font_vars: dict[str, tk.StringVar] = {}
+        font_entries: list[tk.Entry] = []
         for row, (kind, text, hint) in enumerate((
             ("ticks", "Tick labels:", "blank = default (7 pt)"),
             ("labels", "Axis labels:", "blank = default (8\u201310 pt)"),

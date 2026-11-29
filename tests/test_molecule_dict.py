@@ -1,8 +1,7 @@
-# -*- coding: utf-8 -*-
 """Unit tests for MoleculeDict and its helper functions."""
 
-import pytest
 import numpy as np
+import pytest
 
 import iSLAT.Constants as c
 
@@ -600,7 +599,8 @@ class TestGetSummedFluxCanonicalGrid:
     def test_no_grid_mismatch_different_native_sizes(self):
         """Molecules with very different native grid sizes (80 vs 150 pts)
         must produce no 'Grid size mismatch' warning."""
-        import io, contextlib
+        import contextlib
+        import io
         md = self._make_dict(pixel_res=0.001, native_sizes=(80, 150))
         wave_obs = np.linspace(4.9, 5.1, 200)
 
@@ -615,7 +615,8 @@ class TestGetSummedFluxCanonicalGrid:
     def test_no_grid_mismatch_fine_pixel_res(self):
         """Fine pixel_res (smaller than some molecules' native step) must
         not trigger a grid size mismatch."""
-        import io, contextlib
+        import contextlib
+        import io
         md = self._make_dict(pixel_res=0.0003, native_sizes=(30, 200))
         wave_obs = np.linspace(4.9, 5.1, 300)
 
@@ -628,7 +629,8 @@ class TestGetSummedFluxCanonicalGrid:
 
     def test_no_grid_mismatch_coarse_pixel_res(self):
         """Coarse pixel_res must also work without mismatch errors."""
-        import io, contextlib
+        import contextlib
+        import io
         md = self._make_dict(pixel_res=0.05, native_sizes=(5, 300))
         wave_obs = np.linspace(4.9, 5.1, 50)
 
@@ -651,7 +653,6 @@ class TestGetSummedFluxCanonicalGrid:
     def test_sum_exceeds_single_molecule(self):
         """Summed flux should be greater than either molecule alone,
         confirming both contribute."""
-        from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
         md = self._make_dict(pixel_res=0.001, native_sizes=(80, 150))
         wave_obs = np.linspace(4.9, 5.1, 200)
 
@@ -756,7 +757,8 @@ class TestGetSummedFluxCanonicalGrid:
         """If a molecule's get_flux returns a different-sized grid after the
         canonical-grid logic runs, the accumulation must still succeed via
         the defensive spectres resample (no exception, no dropped molecule)."""
-        import io, contextlib
+        import contextlib
+        import io
 
         class _BadSizeMolecule(_FakeMolecule):
             """Always returns a hardcoded 77-point grid regardless of input."""

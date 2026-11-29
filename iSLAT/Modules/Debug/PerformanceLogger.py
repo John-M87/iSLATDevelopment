@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Performance logging utility for iSLAT startup profiling.
 
@@ -26,14 +25,15 @@ Usage:
     enable_memory_tracking(False)
 """
 
-import time
 import functools
 import os
-import tracemalloc
-from typing import Dict, List, Optional, Callable, Any, Tuple
-from contextlib import contextmanager
-from collections import defaultdict
 import threading
+import time
+import tracemalloc
+from collections import defaultdict
+from collections.abc import Callable
+from contextlib import contextmanager
+from typing import Any
 
 try:
     import resource  # Unix/macOS only
@@ -42,14 +42,14 @@ except ImportError:
     _has_resource = False
 
 # Global state for performance tracking
-_perf_data: Dict[str, List[float]] = defaultdict(list)
-_mem_data: Dict[str, List[Tuple[float, float]]] = defaultdict(list)  # (mem_before_MB, mem_after_MB)
+_perf_data: dict[str, list[float]] = defaultdict(list)
+_mem_data: dict[str, list[tuple[float, float]]] = defaultdict(list)  # (mem_before_MB, mem_after_MB)
 _perf_lock = threading.Lock()
 _enabled = False
 _track_memory = False
 _tracemalloc_started = False
-_start_time: Optional[float] = None
-_start_memory: Optional[float] = None  # RSS at startup in MB
+_start_time: float | None = None
+_start_memory: float | None = None  # RSS at startup in MB
 _log_threshold_ms = 1.0  # Only log operations taking longer than this (ms)
 
 def enable_performance_logging(enabled: bool = True) -> None:
@@ -284,7 +284,7 @@ def get_performance_summary(sort_by: str = "total", top_n: int = 20, print_outpu
     lines = [
         "",
         "=" * width,
-        "PERFORMANCE SUMMARY (sorted by {})".format(sort_by),
+        f"PERFORMANCE SUMMARY (sorted by {sort_by})",
         "=" * width,
         header,
         "-" * width
@@ -380,10 +380,10 @@ class PerformanceSection:
     
     def __init__(self, name: str):
         self.name = name
-        self._start_time: Optional[float] = None
+        self._start_time: float | None = None
         self._start_mem: float = 0.0
-        self._marks: List[tuple] = []  # (name, timestamp, mem_mb)
-        self._end_time: Optional[float] = None
+        self._marks: list[tuple] = []  # (name, timestamp, mem_mb)
+        self._end_time: float | None = None
     
     def start(self) -> 'PerformanceSection':
         _ensure_tracemalloc()

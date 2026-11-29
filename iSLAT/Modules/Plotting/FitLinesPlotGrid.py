@@ -1,32 +1,28 @@
-import numpy as np
 #import pandas as pd
+from typing import TYPE_CHECKING, Any
 
-from typing import Dict, List, Optional, Tuple, Callable, Any, Union, TYPE_CHECKING
+import numpy as np
 from matplotlib.ticker import MaxNLocator
 
-from .BasePlot import BasePlot
 from .CompositePlot import CompositePlot
 from .SpectrumPanel import SpectrumPanel
 
 if TYPE_CHECKING:
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
-    from matplotlib.axes import Axes
-    from matplotlib.figure import Figure
     from lmfit.model import ModelResult
+
 
 class FitLinesPlotGrid(CompositePlot):
     def __init__(self, #files : List[str], 
                  #molecules_dict: 'MoleculeDict', 
-                 fit_data: Dict[str, Any] = None,
+                 fit_data: dict[str, Any] = None,
                  rows: int = None, cols: int = 10, 
                  #figsize: Tuple[int, int] = (15, 15),
                  **kwargs
                  ):
         #self.files = files
         #self.molecules_dict = molecules_dict
-        self.fit_csv_dict: Dict[str, Any]
-        self.fit_data_tuple_list: List[Tuple[ModelResult, np.ndarray, np.ndarray]]
+        self.fit_csv_dict: dict[str, Any]
+        self.fit_data_tuple_list: list[tuple[ModelResult, np.ndarray, np.ndarray]]
         self.fit_csv_dict, self.fit_data_tuple_list = fit_data
         #self.gauss_fit, self.fitted_wave, self.fitted_flux = fit_data
         
@@ -50,12 +46,12 @@ class FitLinesPlotGrid(CompositePlot):
         super().__init__(figsize=self.figsize, **kwargs)
 
         self.plt_extra_range = kwargs.get('plt_extra_range', 0.015)  # extra range to plot for each line
-        self.wave_data = kwargs.get('wave_data', None)
-        self.flux_data = kwargs.get('flux_data', None)
-        self.err_data = kwargs.get('err_data', None)
+        self.wave_data = kwargs.get('wave_data')
+        self.flux_data = kwargs.get('flux_data')
+        self.err_data = kwargs.get('err_data')
         self.fit_line_uncertainty = kwargs.get('fit_line_uncertainty', 3.0)
         # axs is set by _build_layout when generate_plot is called
-        self.axs: Optional[np.ndarray] = None
+        self.axs: np.ndarray | None = None
 
     # ------------------------------------------------------------------
     # CompositePlot abstract-method implementations

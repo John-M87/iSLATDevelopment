@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for OpticalDepthView, the "Optical Depth" entry in the Views menu.
 
 The view is rendered headlessly (Agg, no Tk canvas) from real test molecules
@@ -6,12 +5,16 @@ so the τ profiles, stems and total-τ line are the ones the GUI would draw.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
+
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
-from unittest.mock import MagicMock
 
+from iSLAT.Modules.GUI.ControlField import ActionField, DisplayRangeField, EntryField, ToggleField
+from iSLAT.Modules.GUI.ControlSurface import ControlBus, ControlSurface
 from iSLAT.Modules.Plotting import (
     FullSpectrumView,
     OpticalDepthSpectrumPlot,
@@ -20,12 +23,8 @@ from iSLAT.Modules.Plotting import (
 from iSLAT.Modules.Plotting.OpticalDepthPanel import DENSITY_YLABEL, TAU_STEM_TAG, TOTAL_TAU_TAG
 from iSLAT.Modules.Plotting.OpticalDepthView import TAU_OPTION_DEFAULTS
 from iSLAT.Modules.Plotting.SavedLineLabels import LABEL_VIEWS
-from iSLAT.Modules.GUI.ControlField import ActionField, DisplayRangeField, EntryField, ToggleField
-from iSLAT.Modules.GUI.ControlSurface import ControlBus, ControlSurface
-
 from tests.plotting import make_line_list
 from tests.plotting.test_plot_views import _make_test_molecule
-
 
 # ======================================================================
 # Helpers
@@ -335,8 +334,7 @@ class TestControlsAndInteraction:
         view, pm, islat, _ = rendered
         pm.active_view = view
         view._on_span_select(12.0, 12.5, 0)
-        pm.switch_view.assert_called_once_with("Three Panel")
-        assert pm._pre_threepanel_view_name == "Optical Depth"
+        pm.open_three_panel.assert_called_once_with()
         islat.GUI.plot.onselect.assert_called_once_with(12.0, 12.5)
 
     def test_tiny_span_is_ignored(self, rendered):

@@ -23,11 +23,13 @@ mask.  Nothing is recalculated per keystroke.
 from __future__ import annotations
 
 import tkinter as tk
+from collections.abc import Callable, Sequence
 from tkinter import ttk
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
+from typing import Any
 
 import numpy as np
 
+from iSLAT.Modules.GUI.TrackpadNavigation import is_right_click
 from iSLAT.Modules.Plotting.PopulationDiagramContextMixin import (
     PopulationDiagramContextMixin,
 )
@@ -52,8 +54,8 @@ _STYLE_FIELDS: tuple = (
     "_color_mapping", "_shape_mapping", "_marker_size",
 )
 
-def subset_population_data(data: Optional[Dict[str, Any]],
-                           mask: Optional[Sequence[bool]]) -> Optional[Dict[str, Any]]:
+def subset_population_data(data: dict[str, Any] | None,
+                           mask: Sequence[bool] | None) -> dict[str, Any] | None:
     """Return *data* restricted to the rows selected by *mask*.
 
     ``data`` is a dict as returned by
@@ -82,7 +84,7 @@ def subset_population_data(data: Optional[Dict[str, Any]],
             f"population-diagram arrays ({length})."
         )
 
-    out: Dict[str, Any] = {}
+    out: dict[str, Any] = {}
     for key, value in data.items():
         if key in _PER_LINE_KEYS and _is_per_line(value, length):
             out[key] = np.asarray(value)[mask_arr]
@@ -91,7 +93,7 @@ def subset_population_data(data: Optional[Dict[str, Any]],
     out["valid_mask"] = _recompute_valid_mask(out)
     return out
 
-def _recompute_valid_mask(data: Dict[str, Any]) -> Any:
+def _recompute_valid_mask(data: dict[str, Any]) -> Any:
     """Rebuild ``valid_mask`` from the retained lines' own fluxes.
 
     Intensity defines it as "flux above 1% of the maximum flux", and the
@@ -113,7 +115,7 @@ def _recompute_valid_mask(data: Dict[str, Any]) -> Any:
     threshold = np.nanmax(values[positive]) / 100.0
     return values > threshold
 
-def _population_data_length(data: Dict[str, Any]) -> Optional[int]:
+def _population_data_length(data: dict[str, Any]) -> int | None:
     """Number of lines represented by a population-diagram data dict."""
     for key in _PER_LINE_KEYS:
         value = data.get(key)
@@ -121,13 +123,13 @@ def _population_data_length(data: Dict[str, Any]) -> Optional[int]:
             return int(np.shape(value)[0])
     return None
 
-def _is_per_line(value: Any, length: Optional[int]) -> bool:
+def _is_per_line(value: Any, length: int | None) -> bool:
     """True when *value* is an array of one entry per line."""
     if value is None or np.ndim(value) < 1:
         return False
     return length is None or int(np.shape(value)[0]) == length
 
-def capture_pdp_style(pdp: Any) -> Dict[str, Any]:
+def capture_pdp_style(pdp: Any) -> dict[str, Any]:
     """Snapshot the user-adjustable settings of a PopulationDiagramPlot.
 
     Read with ``getattr`` defaults throughout: ``_x_lim``/``_y_lim`` only come
@@ -138,7 +140,7 @@ def capture_pdp_style(pdp: Any) -> Dict[str, Any]:
         return {}
     return {field: getattr(pdp, field, None) for field in _STYLE_FIELDS}
 
-def apply_pdp_style(pdp: Any, style: Optional[Dict[str, Any]], *,
+def apply_pdp_style(pdp: Any, style: dict[str, Any] | None, *,
                     regenerate: bool = False) -> None:
     """Apply a :func:`capture_pdp_style` snapshot to *pdp*.
 
@@ -249,15 +251,15 @@ class _FrozenPopulationSource:
     recomputing the intensity physics on every filter keystroke.
     """
     __slots__ = ("_data",)
-    def __init__(self, data: Optional[Dict[str, Any]] = None) -> None:
+    def __init__(self, data: dict[str, Any] | None = None) -> None:
         self._data = data
 
-    def set_data(self, data: Optional[Dict[str, Any]]) -> None:
+    def set_data(self, data: dict[str, Any] | None) -> None:
         """Replace the served payload."""
         self._data = data
 
     def get_population_diagram_data(self, radius: float, distance: float,
-                                    **_kwargs) -> Optional[Dict[str, Any]]:
+                                    **_kwargs) -> dict[str, Any] | None:
         """Return the precomputed data dict (signature matches Intensity)."""
         return self._data
 
@@ -291,11 +293,11 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
         self._pdp = None
         self._right_click_cid = None
         self._source = _FrozenPopulationSource(None)
-        self._full_data: Optional[Dict[str, Any]] = None
-        self._base_length: Optional[int] = None
-        self._pending_mask: Optional[np.ndarray] = None
-        self._redraw_job: Optional[str] = None
-        self._sticky_message: Optional[str] = None
+        self._full_data: dict[str, Any] | None = None
+        self._base_length: int | None = None
+        self._pending_mask: np.ndarray | None = None
+        self._redraw_job: str | None = None
+        self._sticky_message: str | None = None
 
         mol_name = getattr(mol_obj, "name", "Molecule")
         self.title(self._window_title(mol_name))
@@ -312,7 +314,7 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
     def _window_title(self, mol_name: str) -> str:
         return f"Population Diagram (filtered): {mol_name}"
 
-    def _create_population_plot(self, color: Optional[str]) -> Any:
+    def _create_population_plot(self, color: str | None) -> Any:
         """Build the :class:`PopulationDiagramPlot` drawn into this window's figure.
 
         Served from the frozen source so filter changes only re-index arrays.
@@ -339,7 +341,7 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
         self.geometry(f"{w}x{h}+{max((sw - w) // 2, 0)}+{max((sh - h) // 2, 0)}")
         self.minsize(480, 400)
 
-    def _theme(self) -> Dict[str, Any]:
+    def _theme(self) -> dict[str, Any]:
         """The GUI's live theme dict, or an empty dict before the GUI exists."""
         plot_manager = getattr(getattr(self._islat, "GUI", None), "plot", None)
         theme = getattr(plot_manager, "theme", None)
@@ -348,10 +350,13 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
         return theme if isinstance(theme, dict) else {}
 
     def _build_ui(self) -> None:
-        from matplotlib.figure import Figure
         from matplotlib.backends.backend_tkagg import (
-            FigureCanvasTkAgg, NavigationToolbar2Tk,
+            FigureCanvasTkAgg,
+            NavigationToolbar2Tk,
         )
+        from matplotlib.figure import Figure
+
+        from iSLAT.Modules.GUI.TrackpadNavigation import attach_trackpad_navigation
         from iSLAT.Modules.Plotting.BasePlot import BasePlot
 
         outer = ttk.Frame(self)
@@ -375,6 +380,7 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
         self._canvas = FigureCanvasTkAgg(self._fig, master=outer)
         widget = self._canvas.get_tk_widget()
         widget.pack(fill=tk.BOTH, expand=True)
+        attach_trackpad_navigation(self._canvas)
         self._right_click_cid = self._canvas.mpl_connect(
             "button_press_event", self._on_canvas_button_press)
 
@@ -407,7 +413,7 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
     # Context menu (same dialogs as the main view)
     # ------------------------------------------------------------------
     def _on_canvas_button_press(self, event) -> None:
-        if getattr(event, "button", None) != 3:
+        if not is_right_click(event):
             return
         widget = self._canvas.get_tk_widget()
         menu = self.build_context_menu(event, widget)
@@ -467,7 +473,7 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
         """Suggested file name (without extension) for :meth:`save_figure`."""
         return f"{getattr(self.mol_obj, 'name', 'molecule')}_population_diagram_filtered"
 
-    def save_figure(self, save_path: Optional[str] = None, dpi: int = 300) -> Optional[str]:
+    def save_figure(self, save_path: str | None = None, dpi: int = 300) -> str | None:
         """Save the diagram as shown; the format follows the file extension (PDF, PNG, SVG, ...).
 
         Opens a file dialog when *save_path* is ``None``.  Returns the saved
@@ -554,7 +560,7 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
     # ------------------------------------------------------------------
     # Data
     # ------------------------------------------------------------------
-    def set_full_data(self, data: Optional[Dict[str, Any]]) -> None:
+    def set_full_data(self, data: dict[str, Any] | None) -> None:
         """Install the population-diagram arrays for the UNFILTERED line list.
 
         Every later mask is applied to these arrays, so the physics is computed
@@ -578,11 +584,11 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
             self._status_var.set(self._sticky_message)
 
     @property
-    def base_length(self) -> Optional[int]:
+    def base_length(self) -> int | None:
         """Row count the masks passed to :meth:`update_mask` must match."""
         return self._base_length
 
-    def update_mask(self, mask: Optional[Sequence[bool]], *,
+    def update_mask(self, mask: Sequence[bool] | None, *,
                     delay_ms: int = 120) -> None:
         """Redraw for the rows selected by *mask*, coalescing rapid calls.
 

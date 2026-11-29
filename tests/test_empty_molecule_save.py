@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Starting iSLAT with no molecules, e.g. after deleting them all and reopening.
 
 Deleting every molecule saves a molecules file with only the header row.  On
@@ -16,7 +15,6 @@ import os
 import pytest
 
 from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-
 from tests.plotting.test_plot_views import _make_test_molecule
 from tests.tk_events import pump_tk
 
@@ -117,6 +115,10 @@ def empty_start(tmp_path, monkeypatch):
     import tkinter as tk
     try:
         probe = tk.Tk()
+        # Withdraw before destroying: on macOS Tk 9.0.4, destroying a root that was
+        # never withdrawn or drawn leaves its "show window" idle task queued, and
+        # the next event loop then crashes (segfault) in Tk_MacOSXGetTkWindow.
+        probe.withdraw()
         probe.destroy()
     except tk.TclError:
         pytest.skip("Tk display not available (headless environment)")

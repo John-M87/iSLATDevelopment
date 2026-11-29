@@ -1,7 +1,9 @@
-from typing import ClassVar, Dict, NamedTuple, Any, Optional, Union
+from typing import Any, ClassVar, NamedTuple
+
 import numpy as np
 
 from ._pandas_import import get_pandas as _get_pandas
+
 
 class PropertyInfo(NamedTuple):
     """Holds both a LaTeX and a plain-text label for a MoleculeLine property."""
@@ -20,7 +22,7 @@ class MoleculeLine:
 
     # Class-level registry mapping property keys to PropertyInfo(latex, text).
     # Shared across all instances — zero per-instance memory cost.
-    PROPERTY_INFO: ClassVar[Dict[str, PropertyInfo]] = {
+    PROPERTY_INFO: ClassVar[dict[str, PropertyInfo]] = {
         "e_up":   PropertyInfo(latex=r"$E_{u}$ (K)",          text="Upper-level energy E_up (K)"),
         "e_low":  PropertyInfo(latex=r"$E_{low}$ (K)",        text="Lower-level energy E_low (K)"),
         "lam":    PropertyInfo(latex=r"$\lambda$ ($\mu m$)",   text="Wavelength (μm)"),
@@ -34,23 +36,23 @@ class MoleculeLine:
     }
 
     @classmethod
-    def get_latex(cls, key: str, fallback: Optional[str] = None) -> str:
+    def get_latex(cls, key: str, fallback: str | None = None) -> str:
         """Return the LaTeX label for *key*, or *fallback* (defaults to *key*)."""
         info = cls.PROPERTY_INFO.get(key)
         return info.latex if info is not None else (fallback if fallback is not None else key)
 
     @classmethod
-    def get_text(cls, key: str, fallback: Optional[str] = None) -> str:
+    def get_text(cls, key: str, fallback: str | None = None) -> str:
         """Return the plain-text label for *key*, or *fallback* (defaults to *key*)."""
         info = cls.PROPERTY_INFO.get(key)
         return info.text if info is not None else (fallback if fallback is not None else key)
 
     # Backward-compatible shim — returns latex labels as before
     @classmethod
-    def _property_labels_compat(cls) -> Dict[str, str]:
+    def _property_labels_compat(cls) -> dict[str, str]:
         return {k: v.latex for k, v in cls.PROPERTY_INFO.items()}
 
-    def __init__(self, molecule_id: str, line_data: Dict[str, Any], **kwargs):
+    def __init__(self, molecule_id: str, line_data: dict[str, Any], **kwargs):
         """
         Initialize a MoleculeLine object.
         
@@ -65,16 +67,16 @@ class MoleculeLine:
         
         # Direct attribute assignment for better performance
         # Using .get() with proper type conversion for robustness
-        self.nr: Optional[Union[int, float]] = line_data.get('nr', None)
-        self.lev_up: Optional[Union[int, float]] = line_data.get('lev_up', None)
-        self.lev_low: Optional[Union[int, float]] = line_data.get('lev_low', None)
-        self.lam: Optional[float] = line_data.get('lam', None)
-        self.freq: Optional[float] = line_data.get('freq', None)
-        self.a_stein: Optional[float] = line_data.get('a_stein', None)
-        self.e_up: Optional[float] = line_data.get('e_up', None)
-        self.e_low: Optional[float] = line_data.get('e_low', None)
-        self.g_up: Optional[Union[int, float]] = line_data.get('g_up', None)
-        self.g_low: Optional[Union[int, float]] = line_data.get('g_low', None)
+        self.nr: int | float | None = line_data.get('nr')
+        self.lev_up: int | float | None = line_data.get('lev_up')
+        self.lev_low: int | float | None = line_data.get('lev_low')
+        self.lam: float | None = line_data.get('lam')
+        self.freq: float | None = line_data.get('freq')
+        self.a_stein: float | None = line_data.get('a_stein')
+        self.e_up: float | None = line_data.get('e_up')
+        self.e_low: float | None = line_data.get('e_low')
+        self.g_up: int | float | None = line_data.get('g_up')
+        self.g_low: int | float | None = line_data.get('g_low')
 
     def get_ndarray(self) -> np.ndarray:
         """
@@ -111,7 +113,7 @@ class MoleculeLine:
             'g_low': [self.g_low]
         })
     
-    def get_dict(self) -> Dict[str, Any]:
+    def get_dict(self) -> dict[str, Any]:
         """
         Convert the line data to a dictionary.
 
@@ -160,6 +162,7 @@ class MoleculeLine:
         label: str = self.lev_up if state == 'upper' else self.lev_low
         if schema is None:
             import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401
+
             from .QuantumStateSchema import QuantumStateRegistry
             schema = QuantumStateRegistry.get_schema(self.molecule_id)
         return schema.parse_label(label or '')

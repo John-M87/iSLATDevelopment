@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests for the extra columns of iSLAT.Modules.GUI.Widgets.LineListViewWindow.
 
@@ -149,7 +148,7 @@ def test_velocity_separation_over_the_displayed_frame():
     src = LineListColumnSource()
     values, _ = src.compute(df, _specs(src, df, 'velocity_sep'))
     expected = nearest_neighbour_separation_kms(df['lam'].to_numpy())
-    assert values['velocity_sep'] == ['{:.6g}'.format(v) for v in expected]
+    assert values['velocity_sep'] == [f'{v:.6g}' for v in expected]
 
 
 def test_velocity_separation_is_measured_over_the_baseline():
@@ -160,8 +159,8 @@ def test_velocity_separation_is_measured_over_the_baseline():
     values, errors = src.compute(subset, _specs(src, subset, 'velocity_sep'))
     assert errors == {}
     full = nearest_neighbour_separation_kms(base['lam'].to_numpy())
-    assert values['velocity_sep'] == ['{:.6g}'.format(full[0]),
-                                      '{:.6g}'.format(full[2])]
+    assert values['velocity_sep'] == [f'{full[0]:.6g}',
+                                      f'{full[2]:.6g}']
 
 
 def test_reindexed_subset_is_refused_rather_than_misread():
@@ -448,7 +447,7 @@ def test_molecule_view_adds_model_quantities(tk_root, co_molecule):
     data = co_molecule.intensity.get_population_diagram_data(
         co_molecule.radius, co_molecule.distance, molecule=co_molecule,
         full_range=False)
-    expected = ['{:.6g}'.format(v) for v in np.asarray(data['intens'], float)]
+    expected = [f'{v:.6g}' for v in np.asarray(data['intens'], float)]
     idx = view._columns.index('Line intensity')
     assert [r[idx] for r in view._all_rows] == expected
     view.destroy()
@@ -472,8 +471,8 @@ def test_filter_companion_table_matches_filter_values(tk_root, co_molecule):
         tau_idx = table._columns.index('Optical depth (τ)')
         sep_idx = table._columns.index('Velocity sep. (km/s)')
         assert [r[tau_idx] for r in table._all_rows] == \
-            ['{:.6g}'.format(v) for v in tau]
+            [f'{v:.6g}' for v in tau]
         assert [r[sep_idx] for r in table._all_rows] == \
-            ['{:.6g}'.format(v) for v in sep]
+            [f'{v:.6g}' for v in sep]
     finally:
         win._on_close()

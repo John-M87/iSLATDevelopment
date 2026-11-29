@@ -8,27 +8,22 @@ Each cell in the stacked layout contains two sub-panels produced by :meth:`_crea
 
 Designed for best-fit comparison plots, works with any model flux array.
 """
-from typing import Optional, Tuple, List, Dict, Any, Union, TYPE_CHECKING
-from pathlib import Path
+from typing import TYPE_CHECKING, Any, Optional
 
 import numpy as np
 import pandas as pd
 from matplotlib.axes import Axes
-from matplotlib.figure import Figure
+from matplotlib.gridspec import GridSpecFromSubplotSpec
 from matplotlib.text import Text
-from matplotlib.ticker import MaxNLocator
-from matplotlib.gridspec import GridSpec, GridSpecFromSubplotSpec
 
 from .ErrorBars import fast_errorbar
 from .FullSpectrumPlot import FullSpectrumPlot
-from .SpectralPanel import SpectralPanel, GapMode
-from .SpectrumPanel import SpectrumPanel
-from .ResidualPanel import ResidualPanel
-from .BasePlot import BasePlot
+from .ResidualPanel import ResidualPanel, residual_ylim
+from .SpectralPanel import GapMode, SpectralPanel
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
+
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 class ResidualSpectrumPlot(FullSpectrumPlot):
@@ -128,25 +123,31 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
     figsize : tuple, optional
         Figure size.  Auto-scaled if *None*.
     """
+    #: Per-cell Y limits of the spectrum and residual sub-panels (set when rendering).
+    _spec_ylims: list[tuple[float, float]] | None = None
+    _res_ylims: list[tuple[float, float]] | None = None
+
     #: The global chi^2 box from :meth:`_render_global_chi2_annotation`, if drawn.
-    _global_chi2_text: Optional[Text] = None
+    _global_chi2_text: Text | None = None
+    default_fig_width = 14.0
+    legend_fontsize = 7
 
     def __init__(
         self,
         wave_data: np.ndarray,
         flux_data: np.ndarray,
         model_flux: np.ndarray,
-        error_data: Optional[np.ndarray] = None,
-        model_components: Optional[List[Dict[str, Any]]] = None,
+        error_data: np.ndarray | None = None,
+        model_components: list[dict[str, Any]] | None = None,
         molecules: Optional["MoleculeDict"] = None,
-        model_wave: Optional[np.ndarray] = None,
-        model_flux_hires: Optional[np.ndarray] = None,
+        model_wave: np.ndarray | None = None,
+        model_flux_hires: np.ndarray | None = None,
         match_pixel_sampling: bool = False,
-        line_list: Optional[pd.DataFrame] = None,
-        atomic_lines: Optional[pd.DataFrame] = None,
+        line_list: pd.DataFrame | None = None,
+        atomic_lines: pd.DataFrame | None = None,
         n_panels: int = 5,
-        step: Optional[float] = None,
-        xlim_range: Optional[Tuple[float, float]] = None,
+        step: float | None = None,
+        xlim_range: tuple[float, float] | None = None,
         ymax_factor: float = 0.2,
         residual_height_ratio: float = 0.3,
         uniform_ylim_spectra: bool = False,
@@ -154,12 +155,12 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         show_chi2_per_panel: bool = True,
         show_total_chi2: bool = True,
         n_free_params: int = 0,
-        excluded_ranges: Optional[List[Tuple[float, float]]] = None,
-        exclude_lines_half_width: Optional[float] = None,
-        noise_floor: Optional[float] = None,
-        continuum_c0: Optional[float] = None,
-        continuum_c1: Optional[float] = None,
-        lam_ref: Optional[float] = None,
+        excluded_ranges: list[tuple[float, float]] | None = None,
+        exclude_lines_half_width: float | None = None,
+        noise_floor: float | None = None,
+        continuum_c0: float | None = None,
+        continuum_c1: float | None = None,
+        lam_ref: float | None = None,
         **kwargs,
     ):
         # -- Initialise the FullSpectrumPlot base ---------------------
@@ -244,12 +245,10 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
             n = len(self._panel_edges)
             row_height = 2.0 + 2.0 * self.residual_height_ratio
             self._figsize = (
-                14,
+                self.default_fig_width,
                 row_height * n + (1.0 if self.show_total_chi2 else 0.0),
             )
-
-        # Subplot storage override: {panel_idx: (spectrum_ax, residual_ax)}
-        self.subplots: Dict[int, Tuple[Axes, Axes]] = {}
+        # self.subplots holds {panel_idx: (spectrum_ax, residual_ax)}.
 
     # ------------------------------------------------------------------
     # Helpers
@@ -283,10 +282,10 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         flux: np.ndarray,
         model_raw: np.ndarray,
         model_adj: np.ndarray,
-        error_raw: Optional[np.ndarray],
-        error_adj: Optional[np.ndarray],
+        error_raw: np.ndarray | None,
+        error_adj: np.ndarray | None,
         fit_mask: np.ndarray,
-    ) -> Tuple[float, float, int]:
+    ) -> tuple[float, float, int]:
         """Compute raw and adjusted chi^2 over the given fit mask.
 
         Parameters
@@ -357,41 +356,10 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         return f"$\\chi^2_\\nu = {chi2_adj / dof:.2f}$"
 
     # ------------------------------------------------------------------
-    def _residual_ylim_fn(self, mask: np.ndarray) -> Tuple[float, float]:
-        """Per-panel y-limit function for residual sub-panels.
-
-        Computes a symmetric ``(-pad, +pad)`` range based on the maximum absolute residual and (if available) the maximum adjusted error within the panel.
-
-        Parameters
-        ----------
-        mask : np.ndarray
-            Boolean mask into :attr:`wave_data` selecting the points that fall within the current panel.
-
-        Returns
-        -------
-        tuple[float, float]
-            ``(-pad, +pad)`` for the residual panel.
-        """
-        panel_flux = self.flux_data[mask]
-        panel_model = self._model_flux_adj[mask]
-        panel_err = (
-            self._error_adj[mask] if self._error_adj is not None else None
-        )
-        if len(panel_flux) > 0:
-            residuals = panel_flux - panel_model
-            finite = np.isfinite(residuals)
-            if np.any(finite):
-                res_abs_max = float(np.nanmax(np.abs(residuals[finite])))
-            else:
-                res_abs_max = 0.0
-            if panel_err is not None and len(panel_err) > 0:
-                finite_err = np.isfinite(panel_err)
-                if np.any(finite_err):
-                    err_max = float(np.nanmax(panel_err[finite_err]))
-                    res_abs_max = max(res_abs_max, err_max)
-            res_pad = res_abs_max * 1.3 if res_abs_max > 0 else 0.01
-            return (-res_pad, res_pad)
-        return (-0.01, 0.01)
+    def _residual_ylim_fn(self, mask: np.ndarray) -> tuple[float, float]:
+        """Residual sub-panel limits (see :func:`residual_ylim`)."""
+        error = self._error_adj[mask] if self._error_adj is not None else None
+        return residual_ylim(self.flux_data[mask], self._model_flux_adj[mask], error)
 
     # ------------------------------------------------------------------
     # StackedSpectralPanel factory (overrides FSP)
@@ -403,7 +371,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         xmax: float,
         gs_slot: "SubplotSpec",
         **kwargs,
-    ) -> List[SpectralPanel]:
+    ) -> list[SpectralPanel]:
         """Create a spectrum + residual panel pair for the given row.
 
         Uses a nested ``GridSpecFromSubplotSpec`` to split the allocated slot into two sub-rows with configurable height ratios.
@@ -434,30 +402,11 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
             summed_f = self._model_flux_adj
 
         # --- Spectrum panel (top) --------------------------------------
-        spectrum_panel = SpectrumPanel(
-            wave_data=self.wave_data,
-            flux_data=self.flux_data,
-            xmin=xmin,
-            xmax=xmax,
-            error_data=self.error_data,
-            molecules=self.molecules,
+        spectrum_panel = self._make_spectrum_panel(
+            xmin, xmax, ax_spec,
             mol_cache=kwargs.get("mol_cache", []),
             summed_wave=summed_w,
             summed_flux=summed_f,
-            line_list=self.line_list,
-            atomic_lines=self.atomic_lines,
-            wave_data_obs=getattr(self, "wave_data_obs", None),
-            ax=ax_spec,
-            gap_mode=self.gap_mode,
-            gap_threshold=self.gap_threshold,
-            x_scaling=self.x_scaling,
-        )
-        # Attach model_components for rendering in _post_render_cell
-        spectrum_panel._model_components = self.model_components
-        spectrum_panel._has_continuum = self._has_continuum
-        spectrum_panel._continuum_params = (
-            (self.continuum_c0, self.continuum_c1, self.lam_ref)
-            if self._has_continuum else None
         )
 
         # --- Residual panel (bottom) -----------------------------------
@@ -475,9 +424,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
             exclude_lines_half_width=self.exclude_lines_half_width,
             is_first_row=(idx == 0),
             ax=ax_res,
-            gap_mode=self.gap_mode,
-            gap_threshold=self.gap_threshold,
-            x_scaling=self.x_scaling,
+            **self._panel_kwargs(),
         )
 
         return [spectrum_panel, residual_panel]
@@ -594,113 +541,59 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         )
 
     # ------------------------------------------------------------------
-    def _post_render_cell(
-        self,
-        idx: int,
-        cell_panels: List[SpectralPanel],
-        is_last: bool,
-    ) -> None:
-        """Apply y-limits, tick formatting, model components, chi^2, and
-        excluded-range shading to the spectrum + residual pair."""
-        fg = self._get_theme_value("foreground", "black")
-        n = len(self._panel_edges)
-        xmin = self._panel_edges[idx]
-        xmax = self._panel_ends[idx]
-        xr = (xmin, xmax)
+    def _apply_cell_ylims(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
+        for panel, ylims in zip(cell_panels, (self._spec_ylims, self._res_ylims)):
+            if ylims is not None and idx < len(ylims):
+                panel.ax.set_ylim(*ylims[idx])
 
-        spectrum_panel = cell_panels[0]
-        residual_panel = cell_panels[1]
-        ax_spec = spectrum_panel.ax
-        ax_res = residual_panel.ax
+    def _style_cell(self, cell_panels: list[SpectralPanel], is_last: bool) -> None:
+        self._style_cell_axes(cell_panels[0].ax, is_bottom=False, is_last=is_last)
+        self._style_residual_axes(cell_panels[1].ax, is_last)
 
-        # --- Spectrum y-limits (pre-computed) --------------------------
-        spec_ylims = getattr(self, "_spec_ylims", None)
-        if spec_ylims is not None and idx < len(spec_ylims):
-            ax_spec.set_ylim(*spec_ylims[idx])
-
-        # --- Residual y-limits (pre-computed) --------------------------
-        res_ylims = getattr(self, "_res_ylims", None)
-        if res_ylims is not None and idx < len(res_ylims):
-            ax_res.set_ylim(*res_ylims[idx])
-
-        # --- Gap indicators (BEFORE annotations and shading so that xlim tightening is not undone by artists drawn in gap regions)
-        if self.gap_mode is GapMode.SKIP:
-            shared_gaps = spectrum_panel.detect_gaps()
-            for panel in cell_panels:
-                panel.draw_gap_indicators(gaps=shared_gaps)
-
-        # Re-read the (potentially tightened) x-limits for subsequent annotation and shading operations.
-        xr = tuple(ax_spec.get_xlim())
-
-        # --- Draw annotations AFTER gap indicators (use the tightened
-        #     xlim so annotations are clipped to the visible range) ------
+    def _draw_cell_gaps(self, cell_panels: list[SpectralPanel]) -> None:
+        """Both sub-panels mark the spectrum's gaps."""
+        shared_gaps = cell_panels[0].detect_gaps()
         for panel in cell_panels:
-            if hasattr(panel, "atomic_lines") and panel.atomic_lines is not None and len(panel.atomic_lines) > 0:
-                panel.plot_atomic_lines(panel.atomic_lines)
-            if hasattr(panel, "line_list") and panel.line_list is not None and len(panel.line_list) > 0:
-                panel.plot_saved_lines(panel.line_list, show_labels=self._saved_line_labels_shown())
+            panel.draw_gap_indicators(gaps=shared_gaps)
 
-        # --- Explicit model components on spectrum panel ---------------
-        model_components = getattr(spectrum_panel, "_model_components", None)
-        if model_components:
-            for comp in model_components:
-                c_wave = np.asarray(comp["wave"])
-                c_flux = np.asarray(comp["flux"])
-                c_mask = (c_wave >= xr[0]) & (c_wave <= xr[1])
-                if np.any(c_mask):
-                    ax_spec.plot(
-                        c_wave[c_mask],
-                        c_flux[c_mask],
-                        color=comp.get("color", "blue"),
-                        linewidth=comp.get("linewidth", 0.7),
-                        alpha=comp.get("alpha", 0.6),
-                        label=comp.get("label", ""),
-                        zorder=self._get_theme_value("zorder_model", 3),
-                    )
+    def _annotate_cell(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
+        """Line marks, model components, the continuum offset, exclusion shading and the panel's chi^2."""
+        super()._annotate_cell(idx, cell_panels)
+        fg = self._get_theme_value("foreground", "black")
+        spectrum_panel = cell_panels[0]
+        ax_spec = spectrum_panel.ax
+        xr = tuple(ax_spec.get_xlim())  # tightened by the gap indicators
 
-        # --- Continuum offset overlay ---------------------------------
-        continuum_params = getattr(spectrum_panel, "_continuum_params", None)
-        if continuum_params is not None:
-            c0, c1, lam_ref = continuum_params
-            mask = spectrum_panel.get_panel_mask()
-            panel_wave = self.wave_data[mask]
-            if len(panel_wave) > 0:
-                cont_panel = c0 + c1 * (panel_wave - lam_ref)
+        for comp in self.model_components or ():
+            c_wave = np.asarray(comp["wave"])
+            c_flux = np.asarray(comp["flux"])
+            c_mask = (c_wave >= xr[0]) & (c_wave <= xr[1])
+            if np.any(c_mask):
                 ax_spec.plot(
-                    panel_wave, cont_panel,
+                    c_wave[c_mask],
+                    c_flux[c_mask],
+                    color=comp.get("color", "blue"),
+                    linewidth=comp.get("linewidth", 0.7),
+                    alpha=comp.get("alpha", 0.6),
+                    label=comp.get("label", ""),
+                    zorder=self._get_theme_value("zorder_model", 3),
+                )
+
+        if self._has_continuum:
+            c0, c1, lam_ref = self.continuum_c0, self.continuum_c1, self.lam_ref
+            panel_wave = self.wave_data[spectrum_panel.get_panel_mask()]
+            if len(panel_wave) > 0:
+                ax_spec.plot(
+                    panel_wave, c0 + c1 * (panel_wave - lam_ref),
                     color="dimgray", ls="-.", lw=1.0, alpha=0.7,
                     label="Continuum offset" if idx == 0 else "",
                     zorder=self._get_theme_value("zorder_model", 3) - 1,
                 )
 
-        # --- Tick formatting -------------------------------------------
-        ax_spec.tick_params(axis="x", labelbottom=False, labelsize=7)
-        ax_spec.tick_params(axis="y", labelsize=7)
-        ax_spec.xaxis.set_major_locator(MaxNLocator(nbins=8, prune="both"))
-        ax_spec.yaxis.set_major_locator(MaxNLocator(nbins=6, prune="both"))
-
-        ax_res.tick_params(axis="x", labelbottom=True, labelsize=7)
-        ax_res.tick_params(axis="y", labelsize=7)
-        ax_res.xaxis.set_major_locator(MaxNLocator(nbins=8, prune="both"))
-        ax_res.yaxis.set_major_locator(MaxNLocator(nbins=4, prune="both"))
-
-        if is_last:
-            ax_res.set_xlabel("Wavelength (\u03bcm)", fontsize=8, color=fg)
-        else:
-            ax_res.set_xlabel("")
-
-        # --- Shade excluded ranges on BOTH sub-panels ------------------
+        # Excluded ranges (the residual panel shades its own) and atomic-line exclusion windows.
         for exc_lo, exc_hi in self.excluded_ranges:
             if exc_hi >= xr[0] and exc_lo <= xr[1]:
-                for _ax in (ax_spec, ax_res):
-                    _ax.axvspan(
-                        max(exc_lo, xr[0]),
-                        min(exc_hi, xr[1]),
-                        color="lightcoral",
-                        alpha=0.15,
-                    )
-
-        # Shade atomic-line exclusion windows on spectrum panel too
+                ax_spec.axvspan(max(exc_lo, xr[0]), min(exc_hi, xr[1]), color="lightcoral", alpha=0.15)
         if (
             self.exclude_lines_half_width is not None
             and self.atomic_lines is not None
@@ -711,15 +604,13 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
                 wl = arow["wave"]
                 a_lo, a_hi = wl - hw, wl + hw
                 if a_hi >= xr[0] and a_lo <= xr[1]:
-                    ax_spec.axvspan(
-                        max(a_lo, xr[0]),
-                        min(a_hi, xr[1]),
-                        color="lightsalmon",
-                        alpha=0.12,
-                    )
+                    ax_spec.axvspan(max(a_lo, xr[0]), min(a_hi, xr[1]), color="lightsalmon", alpha=0.12)
 
-        # --- Per-panel chi-squared -------------------------------------
         self._render_per_panel_chi2(ax_spec, xr[0], xr[1], fg)
+
+    def _style_residual_axes(self, ax_res: Axes, is_last: bool) -> None:
+        """Tick styling of a residual sub-panel, the bottom axes of its row."""
+        self._style_cell_axes(ax_res, is_last=is_last, y_nbins=4, xlabel_fontsize=8)
 
     # ------------------------------------------------------------------
     def update_panels_inplace(self) -> None:
@@ -832,13 +723,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
                     )
 
             # Restore tick formatting (cla() resets these)
-            is_last = idx == n - 1
-            ax_res.tick_params(axis="x", labelbottom=True, labelsize=7)
-            ax_res.tick_params(axis="y", labelsize=7)
-            ax_res.xaxis.set_major_locator(MaxNLocator(nbins=8, prune="both"))
-            ax_res.yaxis.set_major_locator(MaxNLocator(nbins=4, prune="both"))
-            if is_last:
-                ax_res.set_xlabel("Wavelength (\u03bcm)", fontsize=8, color=fg)
+            self._style_residual_axes(ax_res, is_last=(idx == n - 1))
 
         # --- 4. Update per-panel chi^2 annotations -------------------
         # Reset accumulators; remove stale text on each spectrum axes
@@ -866,15 +751,13 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         self._render_global_chi2_annotation(fg)
 
     # ------------------------------------------------------------------
-    def generate_plot(self, **kwargs) -> None:
-        """Build the multi-panel figure with residual rows.
+    # Render hooks
+    # ------------------------------------------------------------------
+    def _prepare_render(self) -> dict[str, Any]:
+        """Add the residual sub-panels' limits and reset the chi^2 accumulators.
 
-        Pre-computes y-limits for both spectrum and residual sub-panels,
-        then delegates to the parent chain (FSP -> SSP) for stacking.
+        The spectrum sub-panels share :class:`FullSpectrumPlot`'s cache and limits.
         """
-        # Reset backward-compat dict
-        self.subplots.clear()
-
         # Recompute _error_adj from current error_data so it stays in
         # sync with wave_data after a spectrum reload.
         if self._has_noise_floor and self.error_data is not None:
@@ -882,10 +765,10 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         else:
             self._error_adj = self.error_data
 
+        cell_kwargs = super()._prepare_render()
+
         # Pre-compute y-limits for both sub-panel types
-        self._spec_ylims = self._compute_panel_ylims(
-            ylim_fn=self._spectrum_ylim_fn,
-        )
+        self._spec_ylims = self._panel_ylims
         self._res_ylims = self._compute_panel_ylims(
             uniform=self.uniform_ylim_residuals,
             ylim_fn=self._residual_ylim_fn,
@@ -895,31 +778,20 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         self._total_chi2_raw = 0.0
         self._total_chi2_adj = 0.0
         self._total_n_points = 0
+        return cell_kwargs
 
-        # The parent FSP.generate_plot() handles:
-        #   - mol_cache, summed spectrum computation
-        #   - calling SSP.generate_plot() which iterates _create_cell
-        #   - _post_render_cell for each row
-        #   - legend on first panel
+    def _legend_entries(self) -> tuple[list[str], list[str]] | None:
+        """The molecules, or with none the labelled :attr:`model_components`."""
+        labels, colors = super()._legend_entries()
+        if not labels and self.model_components:
+            labelled = [c for c in self.model_components if c.get("label")]
+            labels = [c["label"] for c in labelled]
+            colors = [c.get("color", "blue") for c in labelled]
+        return labels, colors
+
+    def generate_plot(self, **kwargs) -> None:
+        """Build the multi-panel figure with residual rows, then the global chi^2 summary."""
         super().generate_plot(**kwargs)
-
-        # --- Override the legend to use model_components if needed ------
-        if 0 in self.subplots:
-            first_ax = self.subplots[0][0]  # spectrum axes of first row
-            mol_cache, mol_labels, mol_colors = self._build_mol_cache()
-            if mol_labels:
-                self.legend_strategy.build_legend(
-                    first_ax, self.fig, mol_labels, mol_colors,
-                    fontsize=7,
-                )
-            elif self.model_components:
-                comp_labels = [c.get("label", "") for c in self.model_components if c.get("label")]
-                comp_colors = [c.get("color", "blue") for c in self.model_components if c.get("label")]
-                if comp_labels:
-                    self.legend_strategy.build_legend(
-                        first_ax, self.fig, comp_labels, comp_colors,
-                        fontsize=7,
-                    )
 
         # --- Total chi-squared annotation at the bottom ----------------
         fg = self._get_theme_value("foreground", "black")
@@ -933,7 +805,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         self.model_flux = np.asarray(model_flux)
 
     def set_model_components(
-        self, components: List[Dict[str, Any]]
+        self, components: list[dict[str, Any]]
     ) -> None:
         """Replace the model component list.
 
@@ -945,8 +817,8 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         )
 
     def _resample_components_to_data_grid(
-        self, components: Optional[List[Dict[str, Any]]]
-    ) -> Optional[List[Dict[str, Any]]]:
+        self, components: list[dict[str, Any]] | None
+    ) -> list[dict[str, Any]] | None:
         """Resample model components onto :attr:`wave_data`.
 
         Returns *components* unchanged unless
@@ -962,7 +834,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
 
         from iSLAT.Modules.DataProcessing.spectral_utils import spectres
 
-        resampled: List[Dict[str, Any]] = []
+        resampled: list[dict[str, Any]] = []
         for comp in components:
             c_wave = np.asarray(comp["wave"], dtype=float)
             c_flux = np.asarray(comp["flux"], dtype=float)

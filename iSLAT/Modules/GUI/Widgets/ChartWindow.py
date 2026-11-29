@@ -1,8 +1,10 @@
 import os
 import tkinter as tk
-from tkinter import ttk, messagebox
-from iSLAT.Modules.Hitran_data import download_hitran_data
+from tkinter import messagebox, ttk
+
 from iSLAT.Modules.GUI.Tooltips import CreateToolTip
+from iSLAT.Modules.Hitran_data import download_hitran_data
+
 
 class MoleculeSelector:
     def __init__(self, master, data_field, user_settings=None, islat=None):

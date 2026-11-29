@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Partition function extension: data layer, molecule API and file output."""
 
 import numpy as np
@@ -192,7 +191,9 @@ class TestLineListAndMolecule:
 class TestFiles:
     def test_writer_keeps_one_decimal_for_whole_temperatures(self):
         import io
+
         import pandas as pd
+
         from iSLAT.Modules.FileHandling.partition_function_writer import write_partition_function
         fh = io.StringIO()
         write_partition_function(fh, pd.DataFrame({'temp': [1.0, 2.0], 'q': [1.5, 2.5]}))
@@ -201,7 +202,9 @@ class TestFiles:
 
     def test_writer_keeps_fractional_temperatures(self):
         import io
+
         import pandas as pd
+
         from iSLAT.Modules.FileHandling.partition_function_writer import write_partition_function
         fh = io.StringIO()
         write_partition_function(fh, pd.DataFrame({'temp': [1.0, 1.25], 'q': [1.0, 1.0]}))
@@ -222,6 +225,7 @@ class TestFiles:
 
     def test_csv_table(self, tmp_path):
         import pandas as pd
+
         from iSLAT.Modules.GUI.Widgets.PartitionFunctionWindow import write_partition_file
         ext = extend_partition_function(T, Q, t_high=2200.0, step=100.0)
         out = write_partition_file(_molecule(), ext, tmp_path / "q.csv")

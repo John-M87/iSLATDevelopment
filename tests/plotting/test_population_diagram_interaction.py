@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for PopulationDiagramPlot axis-change, color-by and active-line
 scatter behaviour.
 
@@ -16,6 +15,7 @@ Covers:
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
@@ -24,7 +24,6 @@ import pytest
 
 import iSLAT.Constants as c
 from iSLAT.Modules.Plotting import PopulationDiagramPlot
-
 
 # ---------------------------------------------------------------------------
 # Shared helpers

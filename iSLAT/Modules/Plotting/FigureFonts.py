@@ -20,7 +20,8 @@ and the gaps between panels fit the new sizes.
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, Mapping, Optional
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -30,10 +31,11 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
     from matplotlib.legend import Legend
+
     from .LegendStrategy import LegendStrategy
 
 #: The kinds of text, with the names the export settings dialog and errors use.
-FONT_SIZE_KINDS: Dict[str, str] = {
+FONT_SIZE_KINDS: dict[str, str] = {
     "ticks": "Tick label",
     "labels": "Axis label",
     "legend": "Legend",
@@ -44,12 +46,12 @@ FONT_SIZE_KINDS: Dict[str, str] = {
 MAX_FONT_SIZE: float = 72.0
 
 
-def default_font_sizes() -> Dict[str, Optional[float]]:
+def default_font_sizes() -> dict[str, float | None]:
     """Every kind ``None``: the text keeps the sizes the plot draws it with."""
     return {kind: None for kind in FONT_SIZE_KINDS}
 
 
-def validate_font_size(name: str, value: Any) -> Optional[float]:
+def validate_font_size(name: str, value: Any) -> float | None:
     """*value* as a size in ``(0, MAX_FONT_SIZE]`` points, or ``None`` for ``None`` / a blank string.
 
     *name* names the size in the error message.
@@ -74,7 +76,7 @@ def validate_font_size(name: str, value: Any) -> Optional[float]:
     return size
 
 
-def validate_font_sizes(sizes: Optional[Mapping[str, Any]]) -> Dict[str, Optional[float]]:
+def validate_font_sizes(sizes: Mapping[str, Any] | None) -> dict[str, float | None]:
     """A size (or ``None``) for every kind of :data:`FONT_SIZE_KINDS`; kinds left out of *sizes* are ``None``.
 
     Raises
@@ -94,9 +96,9 @@ def validate_font_sizes(sizes: Optional[Mapping[str, Any]]) -> Dict[str, Optiona
 
 
 def apply_figure_font_sizes(
-    fig: Optional["Figure"],
-    sizes: Optional[Mapping[str, Optional[float]]],
-    legend_strategy: Optional["LegendStrategy"] = None,
+    fig: Figure | None,
+    sizes: Mapping[str, float | None] | None,
+    legend_strategy: LegendStrategy | None = None,
 ) -> None:
     """Set the size of each kind of text in *fig* that *sizes* gives (points; ``None`` = leave it).
 
@@ -143,7 +145,7 @@ def apply_figure_font_sizes(
 
 
 def _resize_axes_legend(
-    fig: "Figure", ax: "Axes", size: float, legend_strategy: Optional["LegendStrategy"],
+    fig: Figure, ax: Axes, size: float, legend_strategy: LegendStrategy | None,
 ) -> None:
     leg = ax.get_legend()
     if leg is None:
@@ -162,7 +164,7 @@ def _resize_axes_legend(
     _set_legend_text_size(leg, size)
 
 
-def _set_legend_text_size(leg: "Legend", size: float) -> None:
+def _set_legend_text_size(leg: Legend, size: float) -> None:
     for artist in leg.get_texts():
         artist.set_fontsize(size)
     leg.get_title().set_fontsize(size)

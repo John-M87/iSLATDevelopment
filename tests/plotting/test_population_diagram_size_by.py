@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*-
 """PopulationDiagramPlot.size_by: marker size from a line property (e.g. the optical depth tau)."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt

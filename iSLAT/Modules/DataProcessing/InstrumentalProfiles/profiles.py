@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Instrumental line-spread-function (LSF) profile classes.
 
@@ -17,7 +16,9 @@ Adding a new profile
 from __future__ import annotations
 
 import numpy as np
+
 import iSLAT.Constants as c
+
 
 # ---------------------------------------------------------------------------
 # Abstract base
@@ -31,7 +32,7 @@ class InstrumentalProfile:
     #: Human-readable name shown in the GUI drop-down.
     display_name: str = "Unknown profile"
 
-    def get_R(self, wavelength_um: "np.ndarray | float") -> "np.ndarray | float":
+    def get_R(self, wavelength_um: np.ndarray | float) -> np.ndarray | float:
         """Return resolving power *R(λ)* at *wavelength_um* (µm).
 
         Parameters
@@ -46,7 +47,7 @@ class InstrumentalProfile:
         """
         raise NotImplementedError
 
-    def get_fwhm_kms(self, wavelength_um: "np.ndarray | float") -> "np.ndarray | float":
+    def get_fwhm_kms(self, wavelength_um: np.ndarray | float) -> np.ndarray | float:
         """Return FWHM in km/s:  ``c / R(λ)``."""
         return c.SPEED_OF_LIGHT_KMS / self.get_R(wavelength_um)
 
@@ -73,11 +74,11 @@ class ConstantProfile(InstrumentalProfile):
         # Pre-compute R so get_R is as cheap as possible
         self._R = c.SPEED_OF_LIGHT_KMS / self._fwhm_kms
 
-    def get_R(self, wavelength_um: "np.ndarray | float") -> "np.ndarray | float":  # noqa: ARG002
+    def get_R(self, wavelength_um: np.ndarray | float) -> np.ndarray | float:  # noqa: ARG002
         """Return the constant resolving power (wavelength is ignored)."""
         return self._R
 
-    def get_fwhm_kms(self, wavelength_um: "np.ndarray | float") -> "np.ndarray | float":  # noqa: ARG002
+    def get_fwhm_kms(self, wavelength_um: np.ndarray | float) -> np.ndarray | float:  # noqa: ARG002
         return self._fwhm_kms
 
 # ---------------------------------------------------------------------------
@@ -111,7 +112,7 @@ class MiriMrsProfile(InstrumentalProfile):
         (   -20, 650,  4.90,  5.74),
     ]
 
-    def get_R(self, wavelength_um: "np.ndarray | float") -> "np.ndarray | float":
+    def get_R(self, wavelength_um: np.ndarray | float) -> np.ndarray | float:
         """Return the MIRI MRS resolving power *R(λ)* at *wavelength_um* (µm).
 
         Parameters

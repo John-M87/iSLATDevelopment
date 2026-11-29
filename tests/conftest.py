@@ -1,12 +1,45 @@
-# -*- coding: utf-8 -*-
 """
 Shared fixtures for iSLAT DataTypes unit tests.
 """
 
-import pytest
-import numpy as np
+import functools
+import sys
+import time
+import tkinter
 
-import iSLAT.Constants as c
+import pytest
+
+# On some Windows setups tkinter.Tk() intermittently raises TclError
+# ("Can't find a usable tk.tcl") even though the Tk library files exist.
+# It is much more frequent under pytest-xdist. Retrying a couple of times
+# always succeeds, so patch Tk.__init__ here; conftest.py is imported by
+# every xdist worker before any test runs.
+_orig_tk_init = tkinter.Tk.__init__
+
+
+def _retrying_tk_init(self, *args, **kwargs):
+    for attempt in range(3):
+        try:
+            return _orig_tk_init(self, *args, **kwargs)
+        except tkinter.TclError:
+            if attempt == 2:
+                raise
+            time.sleep(0.05)
+
+
+tkinter.Tk.__init__ = _retrying_tk_init
+
+# VS Code's test runner passes every test id explicitly (even for "Run All").
+# On Windows pytest then falls back to samefile_nofollow() for each id against
+# each sibling file. The files do not change during collection, so cache the 
+# result per path pair. Private pytest API, so patch only if present.
+if sys.platform == "win32":
+    try:
+        import _pytest.main as _pytest_main
+    except ImportError:
+        _pytest_main = None
+    if _pytest_main is not None and hasattr(_pytest_main, "samefile_nofollow"):
+        _pytest_main.samefile_nofollow = functools.lru_cache(maxsize=None)(_pytest_main.samefile_nofollow)
 
 
 @pytest.fixture
@@ -74,3 +107,9 @@ def molecule_line_list_with_range(sample_lines_data):
         lines_data=sample_lines_data,
         wavelength_range=(10.0, 20.0),
     )
+
+
+@pytest.fixture(autouse=True)
+def _retina_plots_off(monkeypatch):
+    """Canvases draw through Tk in tests; whether the Retina layer applies depends on the screen."""
+    monkeypatch.setattr("iSLAT.Modules.Plotting.RetinaDisplay._enabled", False)

@@ -1,7 +1,7 @@
-# -*- coding: utf-8 -*-
 """Tests for BasePlot class methods and infrastructure."""
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
@@ -10,10 +10,9 @@ import pandas as pd
 import pytest
 from matplotlib.figure import Figure as MplFigure
 
-from iSLAT.Modules.Plotting import BasePlot, DEFAULT_THEME
+from iSLAT.Modules.Plotting import DEFAULT_THEME, BasePlot
 from iSLAT.Modules.Plotting.SpectrumPanel import SpectrumPanel
-
-from tests.plotting import ConcreteSpectralPanel, make_wave_flux, make_atomic_lines, make_line_list
+from tests.plotting import ConcreteSpectralPanel, make_atomic_lines, make_line_list, make_wave_flux
 
 
 class TestBasePlotTheme:

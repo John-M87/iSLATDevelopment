@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ThemeFonts: the GUI font sizes of a theme's ``"fonts"`` block.
 
 ``size`` sets the GUI text (``TkDefaultFont``) and scales the other Tk named
@@ -122,6 +121,7 @@ class TestApplyThemeFonts:
 
     def test_text_output_pane_uses_the_text_output_font(self, root):
         import tkinter as tk
+
         from iSLAT.Modules.GUI.Widgets.DataField import DataField
         host = tk.Frame(root)
         try:

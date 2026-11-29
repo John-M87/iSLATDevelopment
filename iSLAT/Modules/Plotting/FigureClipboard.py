@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from .FigureExport import save_figure_file
 
@@ -36,9 +36,9 @@ class ClipboardError(RuntimeError):
     """The image could not be put on the clipboard; the message says why."""
 
 def copy_figure_to_clipboard(
-    fig: "Figure",
+    fig: Figure,
     *,
-    dpi: Optional[int] = None,
+    dpi: int | None = None,
     rasterized: bool = False,
     **savefig_kwargs: Any,
 ) -> None:
@@ -72,7 +72,7 @@ def _copy_png_file(path: Path) -> None:
         _copy_unix(path.read_bytes())
 
 
-def _run_helper(args: list, *, input_bytes: Optional[bytes] = None) -> None:
+def _run_helper(args: list, *, input_bytes: bytes | None = None) -> None:
     """Run a clipboard helper program; raise :class:`ClipboardError` if it fails.
 
     stdout / stderr go to ``DEVNULL``: ``xclip`` and ``wl-copy`` keep a
@@ -114,6 +114,7 @@ def _copy_unix(png: bytes) -> None:
 def _png_to_dib(png: bytes) -> bytes:
     """The PNG *png* as a ``CF_DIB`` bitmap: a BMP file without its 14-byte file header."""
     import io
+
     from PIL import Image
 
     with Image.open(io.BytesIO(png)) as img:

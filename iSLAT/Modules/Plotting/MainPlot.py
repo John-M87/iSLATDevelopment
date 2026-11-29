@@ -1,40 +1,53 @@
 import matplotlib
+
 matplotlib.use("TkAgg")
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+import weakref
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
 import matplotlib.pyplot as plt
 import numpy as np
 
-from typing import Optional, List, Tuple, Any, TYPE_CHECKING
+from iSLAT.Modules.DataTypes.Molecule import Molecule
 
-import iSLAT.Constants as c
 from .CachedLayout import CachedConstrainedLayoutEngine
+from .FitLinesPlotGridView import FitLinesPlotGridView
+from .FullSpectrumView import SAMPLE_STACK_DEFAULTS, FullSpectrumView
 from .HoldableCanvas import HoldableFigureCanvasTkAgg
 from .LegendStrategy import StandardLegend
-from .MainPlotGrid import MainPlotGrid
-from .Theming import apply_canvas_theme, apply_figure_theme
-from .PlotView import (
-    PlotView, WavelengthMarkerStoreMixin, data_synced_y_limits, data_y_range,
-    fit_y_limits_to_data, normalize_y_data_sync, notify_user,
-)
-from .ThreePanelView import ThreePanelView
-from .FullSpectrumView import FullSpectrumView, SAMPLE_STACK_DEFAULTS
-from .PopulationDiagramView import PopulationDiagramView
 from .LineInspectionView import LineInspectionView
-from .FitLinesPlotGridView import FitLinesPlotGridView
-from .OpticalDepthView import OpticalDepthView, TAU_OPTION_DEFAULTS
-from iSLAT.Modules.DataTypes.Molecule import Molecule
-from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
-from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
-from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
+from .MainPlotGrid import MainPlotGrid
+from .OpticalDepthView import TAU_OPTION_DEFAULTS, OpticalDepthView
+from .PlotView import (
+    PlotView,
+    WavelengthMarkerStoreMixin,
+    data_synced_y_limits,
+    data_y_range,
+    fit_y_limits_to_data,
+    normalize_y_data_sync,
+    notify_user,
+)
+from .PopulationDiagramView import PopulationDiagramView
+from .Theming import apply_canvas_theme, apply_figure_theme
+from .ThreePanelView import ThreePanelView
+
+# Grid lines (H key): a neutral gray, faint enough for the light and dark themes.
+GRID_LINE_PROPS = {"color": "#808080", "alpha": 0.35, "linewidth": 0.5}
+GRID_STYLE = {f"grid.{key}": value for key, value in GRID_LINE_PROPS.items()}
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+from iSLAT.Modules.DataProcessing.FittingEngine import FittingEngine
 from iSLAT.Modules.GUI.ControlSurface import ControlBus
-from iSLAT.Modules.GUI.Widgets.iSLATToolbar import iSLATNavigationToolbar, ConfigureSubplotsSurface
+from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
+from iSLAT.Modules.GUI.TrackpadNavigation import attach_trackpad_navigation
+from iSLAT.Modules.GUI.Widgets.iSLATToolbar import ConfigureSubplotsSurface, iSLATNavigationToolbar
 
 if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
-from .PlotDebug import debug_config
 from iSLAT.Modules.DataProcessing.LineAnalyzer import LineAnalyzer
+
+from .PlotDebug import debug_config
+
 
 class iSLATPlot(WavelengthMarkerStoreMixin):
     """
@@ -78,6 +91,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             "y_data_sync":  None,        # None or "global" / "view" / "panel": auto-scale to the data's exact min / max
             "y_limits":     None,        # manual (ymin, ymax) used when y_autoscale is False
             "observed":     True,        # observed-spectrum artists visible
+            "grid":         False,       # grid lines on every view's axes (see set_grid_visible)
             "wavelength_markers": [],    # user marks: [{"start", "end", "label", "color"}, ...]
             **TAU_OPTION_DEFAULTS,       # Optical Depth view: log axis, profile / stem, stacking
             **SAMPLE_STACK_DEFAULTS,     # Full Spectrum view: stack the sample's spectra (layout, models)
@@ -105,6 +119,8 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         self.parent_frame = parent_frame
 
         self.canvas = HoldableFigureCanvasTkAgg(self.fig, master=self.parent_frame)
+        # Two-finger trackpad pan, pinch zoom (macOS) and Ctrl+scroll zoom.
+        self.trackpad_navigation = attach_trackpad_navigation(self.canvas)
         
         # Apply theme to matplotlib figure and toolbar
         #self._apply_plot_theming()
@@ -143,6 +159,12 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
 
         # View-change callbacks - notified when active_view switches
         self._view_change_callbacks: list = []
+
+        # Views shown in other windows (e.g. the Display Full Spectrum
+        # window) that follow model changes like the active view does.  Held
+        # by weak reference so a window that closes without detaching cannot
+        # keep its view alive.  See attach_view.
+        self._attached_views: list[weakref.ref] = []
 
         # --- ControlBus: central registry for surface-agnostic UI controls ---
         # Surfaces (ControlPanelSurface, TopBarSurface, ViewsMenuSurface) are registered by GUI.create_window()
@@ -229,12 +251,12 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         self.toggle_state["y_autoscale_source"] = "model" if str(value).lower() == "model" else "data"
 
     @property
-    def y_data_sync(self) -> Optional[str]:
+    def y_data_sync(self) -> str | None:
         """``"global"``, ``"view"`` or ``"panel"`` while auto-scale syncs to the data's min / max, else ``None``."""
         return normalize_y_data_sync(self.toggle_state.get("y_data_sync"))
 
     @y_data_sync.setter
-    def y_data_sync(self, value: Optional[str]) -> None:
+    def y_data_sync(self, value: str | None) -> None:
         self.toggle_state["y_data_sync"] = normalize_y_data_sync(value)
 
     @property
@@ -305,8 +327,8 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
                         spine.set_color(label_color)
 
             # Grid lines (GUI-only feature)
-            for ax in [self.ax1, self.ax2, self.ax3]:
-                if self.theme.get(f'ax{ax.get_gid()}_grid', False):
+            for i, ax in enumerate((self.ax1, self.ax2, self.ax3), start=1):
+                if self.theme.get(f'ax{i}_grid', False):
                     ax.grid(True, color=label_color, alpha=0.3, linestyle='-', linewidth=0.5)
 
             # Canvas widget background
@@ -511,7 +533,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         self.ax1.set_ylim(*auto)
         return True
 
-    def get_y_limits(self) -> Tuple[float, float]:
+    def get_y_limits(self) -> tuple[float, float]:
         """Return the active view's current ``(ymin, ymax)`` (main-plot axes as fallback)."""
         view = self._y_policy_view()
         if view is not None:
@@ -561,7 +583,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             self.apply_y_limits(autoscale_now=True)
             self._draw_active_view()
 
-    def set_y_data_sync(self, scope: Optional[str]) -> None:
+    def set_y_data_sync(self, scope: str | None) -> None:
         """Sync the Y axes to the observed data's exact min / max, or stop syncing.
 
         *scope* is ``"global"`` (the whole spectrum), ``"view"`` (the data
@@ -581,7 +603,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             self.apply_y_limits(autoscale_now=True)
             self._draw_active_view()
 
-    def get_data_y_range(self, scope: str = "global") -> Optional[Tuple[float, float]]:
+    def get_data_y_range(self, scope: str = "global") -> tuple[float, float] | None:
         """The observed data's exact ``(min, max)`` in the active view for *scope*.
 
         ``"global"`` covers the whole spectrum and ``"view"`` the visible
@@ -611,8 +633,8 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
 
     def set_y_limits(
         self,
-        ymin: Optional[float] = None,
-        ymax: Optional[float] = None,
+        ymin: float | None = None,
+        ymax: float | None = None,
     ) -> None:
         """Pin the Y axes to specific values.
 
@@ -633,7 +655,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
     # ------------------------------------------------------------------
     # Observed-data visibility
     # ------------------------------------------------------------------
-    def toggle_observed_data(self, visible: Optional[bool] = None) -> None:
+    def toggle_observed_data(self, visible: bool | None = None) -> None:
         """Show or hide the observed spectrum on the active view.
 
         Parameters
@@ -709,27 +731,92 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         """Creates a SpanSelector for the main plot to select a region for line inspection."""
         self.span = self.interaction_handler.create_span_selector(self.ax1, self.theme["selection_color"])
 
+    # ------------------------------------------------------------------
+    # Attached views (live views in other windows)
+    # ------------------------------------------------------------------
+    def attach_view(self, view: PlotView) -> None:
+        """Keep *view*, shown in another window, up to date with model changes.
+
+        Model and data changes (:meth:`update_model_plot`, molecule
+        parameter, visibility, deletion and active-molecule changes) are
+        passed to every attached view as well as to the active view, each
+        with its own plot manager's selection.  Display settings (atomic
+        lines, legend, Y axis, ...) belong to the main window's
+        ``toggle_state`` and stay with the active view; an attached view has
+        its own.  An attached view is always on screen, so whenever a change
+        leaves it stale it is rebuilt at once instead of on its next
+        ``activate()``.
+
+        The view is held by weak reference; call :meth:`detach_view` when
+        its window closes.  Attaching a view twice has no effect.
+        """
+        if view is None or view in self.attached_views:
+            return
+        self._attached_views.append(weakref.ref(view))
+
+    def detach_view(self, view: PlotView) -> None:
+        """Stop passing model changes to *view* (missing views are ignored)."""
+        self._attached_views = [
+            ref for ref in getattr(self, '_attached_views', [])
+            if ref() is not None and ref() is not view
+        ]
+
+    @property
+    def attached_views(self) -> list[PlotView]:
+        """The attached views that still exist, in the order they were attached."""
+        refs = getattr(self, '_attached_views', None)
+        if refs is None:  # built without __init__ (lightweight tests)
+            refs = self._attached_views = []
+        views = [ref() for ref in refs]
+        if any(v is None for v in views):
+            self._attached_views = [ref for ref in refs if ref() is not None]
+        return [v for v in views if v is not None]
+
+    def _dispatch_model_event(self, call: Callable[[PlotView, tuple[float, float] | None], None]) -> None:
+        """Run ``call(view, selection)`` for the active view, then every attached view.
+
+        *selection* is the selection of the view's own plot manager (the
+        main window's for the active view).  Errors in an attached view are
+        logged and do not stop the others; errors in the active view
+        propagate as before.  Attached views left stale are rebuilt.
+        """
+        call(self.active_view, getattr(self, 'current_selection', None))
+        for view in self.attached_views:
+            if view is self.active_view:
+                continue
+            try:
+                pm = getattr(view, '_pm', None)
+                call(view, getattr(pm, 'current_selection', None))
+                if getattr(view, '_initialised', False) and getattr(view, '_needs_refresh', False):
+                    view.update_model_plot()
+            except Exception as exc:
+                debug_config.warning(
+                    "main_plot",
+                    f"Attached view {view!r} failed to update: {exc}",
+                )
+
     def update_all_plots(self):
         """
         Updates all plots in the GUI.
-        Delegates to the active view for rendering.
+        Delegates to the active view (and the attached views) for rendering.
         """
         self.update_model_plot()
-        current_selection = getattr(self, 'current_selection', None)
-        self.active_view.on_active_molecule_changed(
-            new_molecule=getattr(self.islat, 'active_molecule', None),
-            current_selection=current_selection,
+        active_molecule = getattr(self.islat, 'active_molecule', None)
+        self._dispatch_model_event(
+            lambda view, selection: view.on_active_molecule_changed(
+                new_molecule=active_molecule, current_selection=selection,
+            )
         )
 
     def update_model_plot(self):
         """
         Updates the main spectrum plot with observed data, model spectra, and summed flux.
 
-        Delegates to the active view so the correct panel layout is refreshed.
-        The inactive view is marked stale so it re-renders on the next activate().
+        Delegates to the active view (and the attached views) so the correct
+        panel layout is refreshed.  The inactive views are marked stale so
+        they re-render on the next activate().
         """
-        # Always update the active view
-        self.active_view.update_model_plot()
+        self._dispatch_model_event(lambda view, _selection: view.update_model_plot())
         # Mark every inactive view stale so it re-renders on next activate().
         self._mark_inactive_views_stale()
 
@@ -790,7 +877,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         xmin, xmax = sorted(float(v) for v in window)
 
         if self.active_view_name not in self.LINE_SELECTION_VIEWS:
-            self.switch_view("Three Panel")
+            self.open_three_panel()
         if self.active_view is self._three_panel_view:
             self._center_spectrum_on(lam, xmax - xmin)
 
@@ -826,7 +913,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
     # ------------------------------------------------------------------
     def get_molecule_line_data(
         self, molecule: 'Molecule', xmin: float, xmax: float,
-    ) -> List[Tuple['MoleculeLine', float, Optional[float]]]:
+    ) -> list[tuple['MoleculeLine', float, float | None]]:
         """
         Get molecule lines in a wavelength range.
 
@@ -885,7 +972,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         self.active_view.clear_selection()
         return
 
-    def toggle_atomic_lines(self, show: Optional[bool] = None) -> None:
+    def toggle_atomic_lines(self, show: bool | None = None) -> None:
         """
         Toggle atomic line annotations on the active view.
 
@@ -901,7 +988,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             self.atomic_toggle = show
         self.active_view.toggle_atomic_lines(self.atomic_toggle)
 
-    def toggle_saved_lines(self, show: Optional[bool] = None, loaded_lines=None) -> None:
+    def toggle_saved_lines(self, show: bool | None = None, loaded_lines=None) -> None:
         """
         Toggle saved-line annotations on the active view.
 
@@ -948,6 +1035,36 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         self.legend_toggle = not self.legend_toggle
         self.active_view.toggle_legend(self.legend_toggle)
 
+    def set_grid_visible(self, visible: bool) -> None:
+        """Show or hide grid lines on every view's axes.
+
+        Besides the axes that exist now, ``rcParams["axes.grid"]`` is set so
+        axes the views create or ``clear()`` later (a new line selection, a
+        rebuilt panel, an exported figure) follow the setting too.  Colorbars
+        are left alone.
+        """
+        visible = bool(visible)
+        self.toggle_state["grid"] = visible
+        matplotlib.rcParams["axes.grid"] = visible
+        matplotlib.rcParams.update(GRID_STYLE)
+        for view in self._views.values():
+            try:
+                fig = view.get_figure()
+            except Exception:
+                fig = None
+            for ax in getattr(fig, "axes", ()):
+                if hasattr(ax, "_colorbar"):
+                    continue
+                if visible:
+                    ax.grid(True, **GRID_LINE_PROPS)
+                else:
+                    ax.grid(False)
+        self._draw_active_view()
+
+    def toggle_grid(self) -> None:
+        """Flip the grid lines on / off."""
+        self.set_grid_visible(not self.toggle_state.get("grid", False))
+
     def remove_atomic_lines(self):
         """Remove atomic lines - delegates to the active view."""
         self.atomic_toggle = False
@@ -963,40 +1080,49 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         self.interaction_handler.handle_click_event(event)
     
     def on_active_molecule_changed(self):
-        """Called when the active molecule changes - delegates to the active view."""
-        self.active_view.on_active_molecule_changed(
-            new_molecule=getattr(self.islat, 'active_molecule', None),
-            current_selection=getattr(self, 'current_selection', None),
+        """Called when the active molecule changes - delegates to the active and attached views."""
+        active_molecule = getattr(self.islat, 'active_molecule', None)
+        self._dispatch_model_event(
+            lambda view, selection: view.on_active_molecule_changed(
+                new_molecule=active_molecule, current_selection=selection,
+            )
         )
         self._mark_inactive_views_stale()
 
     def on_molecule_parameter_changed(self, molecule_name, parameter_name, old_value, new_value):
-        """Called when any molecule parameter changes - delegates to the active view."""
+        """Called when any molecule parameter changes - delegates to the active and attached views."""
         if parameter_name == 'is_visible':
             return
-        self.active_view.on_molecule_parameter_changed(
-            molecule_name=molecule_name,
-            parameter_name=parameter_name,
-            current_selection=getattr(self, 'current_selection', None),
+        self._dispatch_model_event(
+            lambda view, selection: view.on_molecule_parameter_changed(
+                molecule_name=molecule_name,
+                parameter_name=parameter_name,
+                current_selection=selection,
+            )
         )
         self._mark_inactive_views_stale()
 
     def on_molecule_deleted(self, molecule_name):
-        """Called when a molecule is deleted - delegates to the active view."""
-        self.active_view.on_molecule_deleted(molecule_name)
+        """Called when a molecule is deleted - delegates to the active and attached views."""
+        self._dispatch_model_event(lambda view, _selection: view.on_molecule_deleted(molecule_name))
         self._mark_inactive_views_stale()
-    
+
     def on_molecule_visibility_changed(self, molecule_name, is_visible):
-        """Called when a molecule's visibility changes - delegates to the active view."""
+        """Called when a molecule's visibility changes - delegates to the active and attached views."""
         if not hasattr(self.islat, 'molecules_dict'):
             return
-        self.active_view.on_molecule_visibility_changed(
-            molecule_name=molecule_name,
-            is_visible=is_visible,
-            molecules_dict=self.islat.molecules_dict,
-            wave_data=self.islat.wave_data,
-            active_molecule=getattr(self.islat, 'active_molecule', None),
-            current_selection=getattr(self, 'current_selection', None),
+        molecules_dict = self.islat.molecules_dict
+        wave_data = self.islat.wave_data
+        active_molecule = getattr(self.islat, 'active_molecule', None)
+        self._dispatch_model_event(
+            lambda view, selection: view.on_molecule_visibility_changed(
+                molecule_name=molecule_name,
+                is_visible=is_visible,
+                molecules_dict=molecules_dict,
+                wave_data=wave_data,
+                active_molecule=active_molecule,
+                current_selection=selection,
+            )
         )
         self._mark_inactive_views_stale()
     
@@ -1232,8 +1358,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
           ``"Full Spectrum"`` if that view is no longer available).
         """
         if self.active_view_name != "Three Panel":
-            self._pre_threepanel_view_name = self.active_view_name
-            self.switch_view("Three Panel")
+            self.open_three_panel()
         else:
             return_to = getattr(self, '_pre_threepanel_view_name', None)
             if return_to not in self._views or return_to == "Three Panel":
@@ -1244,3 +1369,12 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             "main_plot",
             f"toggle_three_panel: active view \u2192 '{self.active_view_name}'",
         )
+
+    def open_three_panel(self, xmin: float | None = None, xmax: float | None = None) -> None:
+        """Switch to Three Panel (remembering the view to toggle back to), showing [*xmin*, *xmax*] if given."""
+        if self.active_view_name != "Three Panel":
+            self._pre_threepanel_view_name = self.active_view_name
+            self.switch_view("Three Panel")
+        if xmin is not None and xmax is not None:
+            self.islat.display_range = (xmin, xmax)
+            self.match_display_range(match_y=True)

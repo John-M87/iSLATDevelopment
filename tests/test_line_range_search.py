@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for finding the lines of several files in a wavelength range.
 
 Covers the range-filtered .par reader (``read_par_lines_in_range``), the
@@ -14,7 +13,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from iSLAT.Modules.DataProcessing import LineRangeSearch as lrs
 from iSLAT.Modules.DataProcessing.LineRangeSearch import (
     FILE_COLUMN,
     LINE_COLUMNS,
@@ -32,7 +30,6 @@ from iSLAT.Modules.FileHandling.molecular_data_reader import (
     read_par_lines_in_range,
 )
 from iSLAT.Modules.GUI.Widgets import LineSearchWindow as lsw
-
 from tests.tk_events import pump_tk
 
 

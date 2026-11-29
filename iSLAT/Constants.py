@@ -6,8 +6,9 @@ used throughout the iSLAT application. Constants are merged from the original
 Constants.py and IRconstants.py files.
 """
 
-import numpy as np
 from collections import namedtuple
+
+import numpy as np
 
 '''__all__ = [
     # Physical constants

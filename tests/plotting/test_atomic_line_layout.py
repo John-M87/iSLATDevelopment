@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Atomic-line labels stay out of the figure layout.
 
 The Three Panel view draws a label for every atomic line in the table, most
@@ -8,6 +7,7 @@ every show / hide; the stacked plots re-measured their layout on each toggle.
 """
 
 import matplotlib
+
 matplotlib.use("Agg")
 
 import warnings
@@ -17,7 +17,6 @@ import pandas as pd
 
 from iSLAT.Modules.Plotting.BasePlot import BasePlot
 from iSLAT.Modules.Plotting.CachedLayout import CachedConstrainedLayoutEngine
-
 from tests.plotting.test_cached_layout import _figure, _positions, _runs_for, layout_runs  # noqa: F401  (fixture)
 from tests.plotting.test_stacked_layout_engine import _drawn, _fsp, layout_passes, molecules  # noqa: F401  (fixtures)
 

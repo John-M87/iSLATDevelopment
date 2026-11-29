@@ -1,17 +1,20 @@
+import platform as _plat
 import tkinter as tk
 from tkinter import ttk
-import platform as _plat
+from typing import TYPE_CHECKING
+
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
+from iSLAT.Modules.GUI.TrackpadNavigation import (
+    attach_trackpad_navigation,
+    bind_touchpad_scroll,
+    touchpad_scroll_supported,
+)
 from iSLAT.Modules.Plotting.FitLinesPlotGrid import FitLinesPlotGrid
 
-from typing import List, TYPE_CHECKING
 if TYPE_CHECKING:
-    from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
-    from iSLAT.Modules.DataTypes.Molecule import Molecule
-    from matplotlib.axes import Axes
-    from matplotlib.figure import Figure
-    from lmfit.model import ModelResult
+
+    pass
 
 # Size settings - each subplot will be approximately this size
 SUBPLOT_WIDTH_INCHES = 1.8
@@ -19,7 +22,7 @@ SUBPLOT_HEIGHT_INCHES = 1.5
 
 class PlotGridWindow(tk.Toplevel):
     def __init__(self, parent, 
-                 plot_grid_list: List[FitLinesPlotGrid] = None,
+                 plot_grid_list: list[FitLinesPlotGrid] = None,
                  **kwargs):
         super().__init__(parent)
         
@@ -111,6 +114,8 @@ class PlotGridWindow(tk.Toplevel):
         fig_canvas.draw()
         fig_widget = fig_canvas.get_tk_widget()
         fig_widget.pack(fill=tk.BOTH, expand=True)
+        # Pinch / Ctrl+scroll zoom only: two-finger scrolling scrolls the grid.
+        attach_trackpad_navigation(fig_canvas, pan=False)
         
         # Update scroll region when inner frame changes size
         def update_scroll_region(event=None):
@@ -145,11 +150,15 @@ class PlotGridWindow(tk.Toplevel):
             scroll_canvas.bind_all("<MouseWheel>", on_mousewheel)
             scroll_canvas.bind_all("<Button-4>", on_mousewheel)
             scroll_canvas.bind_all("<Button-5>", on_mousewheel)
+            # Tk 9 sends the trackpad as <TouchpadScroll>, not <MouseWheel>.
+            bind_touchpad_scroll(scroll_canvas, scroll_canvas, bind_all=True)
 
         def unbind_mousewheel(event):
             scroll_canvas.unbind_all("<MouseWheel>")
             scroll_canvas.unbind_all("<Button-4>")
             scroll_canvas.unbind_all("<Button-5>")
+            if touchpad_scroll_supported(scroll_canvas):
+                scroll_canvas.unbind_all("<TouchpadScroll>")
         
         scroll_canvas.bind("<Enter>", bind_mousewheel)
         scroll_canvas.bind("<Leave>", unbind_mousewheel)

@@ -1,12 +1,10 @@
-# -*- coding: utf-8 -*-
 """Save / load line-list helpers used by the filter window."""
 
-from pathlib import Path
 
 import pytest
 
-from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
 from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker
+from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
 from iSLAT.Modules.GUI.Widgets.LineListFilterWindow import (
     LINE_LIST_LOAD_FILETYPES,
     LINE_LIST_SAVE_FILETYPES,
