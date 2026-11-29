@@ -1213,11 +1213,69 @@ def _resolve_output_path(output_dir, file_name: Optional[str], default_name: str
         name += ".csv"
     return os.path.join(output_dir, name)
 
+def _molecule_export_columns(molecules_data: 'MoleculeDict', molecule: 'Molecule',
+                             wave_data, use_matched: bool, save_tau: bool):
+    """Compute the columns written to one molecule's spectrum CSV.
+
+    Returns ``(header, rows)`` where *rows* is a tuple of equal-length
+    arrays (wave, flux and, when *save_tau* is set, tau), or ``None`` when
+    the data could not be computed. Tau is evaluated on the same grid as
+    the flux so the columns line up for both native and matched sampling.
+    """
+    mol_name = molecule.name
+    if wave_data is None:
+        print(f"No wavelength data available for {mol_name}")
+        return None
+
+    target_wave = (_matched_sampling_target_wave(molecules_data, wave_data)
+                   if use_matched else wave_data)
+    try:
+        lambdas, fluxes = molecule.get_flux(
+            wavelength_array=target_wave,
+            return_wavelengths=True,
+            interpolate_to_input=use_matched,
+        )
+    except Exception as e:
+        print(f"Error getting flux data for {mol_name}: {e}")
+        return None
+
+    if (lambdas is None or fluxes is None or
+            len(lambdas) == 0 or len(fluxes) == 0 or
+            len(lambdas) != len(fluxes)):
+        print(f"Invalid data for {mol_name}")
+        return None
+
+    if not save_tau:
+        return ["wave", "flux"], (lambdas, fluxes)
+
+    try:
+        taus = molecule.get_tau(
+            wavelength_array=target_wave,
+            return_wavelengths=False,
+            interpolate_to_input=use_matched,
+        )
+    except Exception as e:
+        print(f"Error getting tau data for {mol_name}: {e}")
+        return None
+    if taus is None or len(taus) == 0 or len(taus) != len(lambdas):
+        print(f"Invalid tau data for {mol_name}")
+        return None
+    return ["wave", "flux", "tau"], (lambdas, fluxes, taus)
+
+def _write_columns_csv(csv_file_path: str, header, columns) -> None:
+    """Write equal-length *columns* under *header* to *csv_file_path*."""
+    with open(csv_file_path, "w", newline="") as csv_file:
+        csv_writer = csv.writer(csv_file)
+        csv_writer.writerow(header)
+        csv_writer.writerows(zip(*columns))
+
 def generate_all_csv(molecules_data: 'MoleculeDict', output_dir=models_folder_path, wave_data=None,
-                     match_pixel_sampling: Optional[bool] = None):
+                     match_pixel_sampling: Optional[bool] = None,
+                     save_tau: bool = False,
+                     include_hidden: bool = False):
     """
     Generate CSV files for all molecules in the MoleculeDict.
-    
+
     Parameters:
     -----------
     molecules_data : MoleculeDict
@@ -1230,6 +1288,11 @@ def generate_all_csv(molecules_data: 'MoleculeDict', output_dir=models_folder_pa
         Whether to resample each model onto the observed *wave_data* grid
         (matched pixel sampling). ``None`` (default) follows the current
         ``molecules_data.match_spectral_sampling`` state.
+    save_tau : bool, default False
+        Add an optical depth (``tau``) column to each molecule's file.
+    include_hidden : bool, default False
+        Also export hidden molecules and include them in the summed
+        spectrum. By default only visible molecules are exported.
     """
     # Create output directory
     os.makedirs(output_dir, exist_ok=True)
@@ -1238,68 +1301,38 @@ def generate_all_csv(molecules_data: 'MoleculeDict', output_dir=models_folder_pa
 
     # Export individual molecule spectra
     for mol_name, molecule in molecules_data.items():
-        # Skip if molecule is not visible or doesn't have plot data
-        if not molecule.is_visible:
-            continue
-            
-        # Get wavelength and flux data from molecule using get_flux method
-        if wave_data is not None:
-            try:
-                if use_matched:
-                    target_wave = _matched_sampling_target_wave(molecules_data, wave_data)
-                    lambdas, fluxes = molecule.get_flux(
-                        wavelength_array=target_wave,
-                        return_wavelengths=True,
-                        interpolate_to_input=True
-                    )
-                else:
-                    lambdas, fluxes = molecule.get_flux(
-                        wavelength_array=wave_data,
-                        return_wavelengths=True,
-                        interpolate_to_input=False
-                    )
-            except Exception as e:
-                print(f"Error getting flux data for {mol_name}: {e}")
-                continue
-        else:
-            print(f"No wavelength data available for {mol_name}")
+        if not include_hidden and not molecule.is_visible:
             continue
 
-        # Check if we have valid data
-        if (lambdas is None or fluxes is None or 
-            len(lambdas) == 0 or len(fluxes) == 0 or 
-            len(lambdas) != len(fluxes)):
-            print(f"Invalid data for {mol_name}, skipping...")
+        result = _molecule_export_columns(molecules_data, molecule, wave_data,
+                                          use_matched, save_tau)
+        if result is None:
+            print(f"Skipping {mol_name}")
             continue
+        header, columns = result
 
-        # Write individual molecule CSV
         csv_file_path = os.path.join(output_dir, f"{mol_name}_spec_output.csv")
         try:
-            with open(csv_file_path, "w", newline="") as csv_file:
-                csv_writer = csv.writer(csv_file)
-                csv_writer.writerow(["wave", "flux"])
-                for wave, flux in zip(lambdas, fluxes):
-                    csv_writer.writerow([wave, flux])
+            _write_columns_csv(csv_file_path, header, columns)
             print(f"Exported {mol_name} spectrum to {csv_file_path}")
         except Exception as e:
             print(f"Error writing CSV for {mol_name}: {e}")
 
-    # Generate summed spectrum if we have visible molecules and wave data
-    visible_molecules = list(molecules_data.get_visible_molecules())
-    if visible_molecules and wave_data is not None:
+    # Generate the summed spectrum over the same set of molecules
+    summed_molecules = (list(molecules_data.keys()) if include_hidden
+                        else list(molecules_data.get_visible_molecules()))
+    if summed_molecules and wave_data is not None:
         try:
             # Get summed flux from MoleculeDict - now returns (wavelengths, flux)
             with _match_sampling_override(molecules_data, use_matched):
-                summed_wavelengths, summed_flux = molecules_data.get_summed_flux(wave_data, visible_only=True)
+                summed_wavelengths, summed_flux = molecules_data.get_summed_flux(
+                    wave_data, visible_only=not include_hidden)
             
             if summed_flux is not None and len(summed_flux) > 0:
                 # Write summed spectrum CSV using the combined wavelength grid
                 csv_file_path = os.path.join(output_dir, "SUM_spec_output.csv")
-                with open(csv_file_path, "w", newline="") as csv_file:
-                    csv_writer = csv.writer(csv_file)
-                    csv_writer.writerow(["wave", "flux"])
-                    for wave, flux in zip(summed_wavelengths, summed_flux):
-                        csv_writer.writerow([wave, flux])
+                _write_columns_csv(csv_file_path, ["wave", "flux"],
+                                   (summed_wavelengths, summed_flux))
                 print(f"Exported summed spectrum to {csv_file_path}")
             else:
                 print("No valid summed flux data to export")
@@ -1315,10 +1348,11 @@ def generate_csv(molecules_data: 'MoleculeDict',
                  wave_data=None,
                  save_tau: bool = True,
                  match_pixel_sampling: Optional[bool] = None,
-                 file_name: Optional[str] = None):
+                 file_name: Optional[str] = None,
+                 include_hidden: bool = False):
     """
     Generate CSV file for a specific molecule or summed spectrum.
-    
+
     Parameters:
     -----------
     molecules_data : MoleculeDict
@@ -1329,6 +1363,13 @@ def generate_csv(molecules_data: 'MoleculeDict',
         Output directory path
     wave_data : np.ndarray, optional
         Wavelength array to use for flux calculation
+    save_tau : bool, default True
+        Add an optical depth (``tau``) column to single-molecule and
+        ``"ALL"`` exports. Ignored for ``"SUM"``, which has no single
+        optical depth.
+    include_hidden : bool, default False
+        For ``"SUM"`` and ``"ALL"``, also use hidden molecules. A molecule
+        named directly is always exported, hidden or not.
     match_pixel_sampling : bool, optional
         Whether to resample the exported model(s) onto the observed
         *wave_data* grid (matched pixel sampling). ``None`` (default)
@@ -1352,20 +1393,18 @@ def generate_csv(molecules_data: 'MoleculeDict',
             
         try:
             with _match_sampling_override(molecules_data, use_matched):
-                summed_wavelengths, summed_flux = molecules_data.get_summed_flux(wave_data, visible_only=True)
-            
+                summed_wavelengths, summed_flux = molecules_data.get_summed_flux(
+                    wave_data, visible_only=not include_hidden)
+
             if summed_flux is None or len(summed_flux) == 0:
-                print("No visible molecules or valid flux data for summed spectrum")
+                print("No molecules or valid flux data for summed spectrum")
                 return
 
             # Write summed spectrum CSV using the combined wavelength grid
             csv_file_path = _resolve_output_path(output_dir, file_name, "SUM_spec_output.csv")
-            with open(csv_file_path, "w", newline="") as csv_file:
-                csv_writer = csv.writer(csv_file)
-                csv_writer.writerow(["wave", "flux"])
-                for wave, flux in zip(summed_wavelengths, summed_flux):
-                    csv_writer.writerow([wave, flux])
-            
+            _write_columns_csv(csv_file_path, ["wave", "flux"],
+                               (summed_wavelengths, summed_flux))
+
             print(f'SUM model exported to {csv_file_path}')
             data_field.insert_text(f'SUM model exported to {csv_file_path}')
             
@@ -1376,7 +1415,9 @@ def generate_csv(molecules_data: 'MoleculeDict',
         try:
             # Generate all molecule CSVs
             generate_all_csv(molecules_data, output_dir, wave_data,
-                             match_pixel_sampling=use_matched)
+                             match_pixel_sampling=use_matched,
+                             save_tau=save_tau,
+                             include_hidden=include_hidden)
             print(f'All models exported to {output_dir}')
             data_field.insert_text(f'All models exported to {output_dir}')
         except Exception as e:
@@ -1390,60 +1431,17 @@ def generate_csv(molecules_data: 'MoleculeDict',
 
         molecule: Molecule = molecules_data[mol_name]
 
-        # Get wavelength and flux data from molecule using get_flux method
-        if wave_data is not None:
-            try:
-                if use_matched:
-                    target_wave = _matched_sampling_target_wave(molecules_data, wave_data)
-                    lambdas, fluxes = molecule.get_flux(
-                        wavelength_array=target_wave,
-                        return_wavelengths=True,
-                        interpolate_to_input=True
-                    )
-                else:
-                    target_wave = wave_data
-                    lambdas, fluxes = molecule.get_flux(
-                        wavelength_array=wave_data,
-                        return_wavelengths=True,
-                        interpolate_to_input=False
-                    )
-            except Exception as e:
-                print(f"Error getting flux data for {mol_name}: {e}")
-                return
-        else:
-            print(f"No wavelength data available for {mol_name}")
+        result = _molecule_export_columns(molecules_data, molecule, wave_data,
+                                          use_matched, save_tau)
+        if result is None:
             return
-
-        # Check if we have valid data
-        if (lambdas is None or fluxes is None or 
-            len(lambdas) == 0 or len(fluxes) == 0 or 
-            len(lambdas) != len(fluxes)):
-            print(f"Invalid data for {mol_name}")
-            return
-        if save_tau:
-            taus = molecule.get_tau(
-                wavelength_array=target_wave, 
-                return_wavelengths=False, 
-                interpolate_to_input=use_matched,
-            )
-            if taus is None or len(taus) == 0 or len(taus) != len(lambdas):
-                print(f"Invalid tau data for {mol_name}")
-                return
+        header, columns = result
 
         try:
             # Write spectrum CSV
             csv_file_path = _resolve_output_path(output_dir, file_name, f"{mol_name}_spec_output.csv")
-            with open(csv_file_path, "w", newline="") as csv_file:
-                csv_writer = csv.writer(csv_file)
-                if save_tau:
-                    csv_writer.writerow(["wave", "flux", "tau"])
-                    for wave, flux, tau in zip(lambdas, fluxes, taus):
-                        csv_writer.writerow([wave, flux, tau])
-                else:
-                    csv_writer.writerow(["wave", "flux"])
-                    for wave, flux in zip(lambdas, fluxes):
-                        csv_writer.writerow([wave, flux])
-            
+            _write_columns_csv(csv_file_path, header, columns)
+
             # Export line parameters if available
             if hasattr(molecule, 'intensity') and molecule.intensity is not None:
                 if hasattr(molecule.intensity, 'get_table'):

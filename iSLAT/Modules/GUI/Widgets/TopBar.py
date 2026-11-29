@@ -1213,27 +1213,52 @@ class TopBar(ResizableFrame):
         )
         match_check.grid(row=2, column=0, sticky="w")
 
+        # Optical depth column (not available for the summed model)
+        save_tau_var = tk.BooleanVar(value=True)
+        tau_check = ttk.Checkbutton(
+            export_window,
+            text="Include optical depth (tau) column",
+            variable=save_tau_var,
+        )
+        tau_check.grid(row=3, column=0, sticky="w")
+
+        # Hidden molecules (only meaningful for SUM and ALL)
+        include_hidden_var = tk.BooleanVar(value=False)
+        hidden_check = ttk.Checkbutton(
+            export_window,
+            text="Include hidden molecules (SUM / ALL)",
+            variable=include_hidden_var,
+        )
+        hidden_check.grid(row=4, column=0, sticky="w")
+
         # --- Save location -------------------------------------------------
         dir_var = tk.StringVar(value=str(models_folder_path))
         name_var = tk.StringVar(value=f"{dropdown_var.get()}_spec_output.csv")
 
-        tk.Label(export_window, text="Save folder:").grid(row=3, column=0, sticky="w")
+        tk.Label(export_window, text="Save folder:").grid(row=5, column=0, sticky="w")
         dir_entry = ttk.Entry(export_window, textvariable=dir_var, width=40)
-        dir_entry.grid(row=4, column=0, sticky="we")
+        dir_entry.grid(row=6, column=0, sticky="we")
         ttk.Button(
             export_window,
             text="Browse\u2026",
             command=lambda: self._browse_export_dir(export_window, dir_var),
-        ).grid(row=4, column=1, padx=4)
+        ).grid(row=6, column=1, padx=4)
 
         name_label = tk.Label(export_window, text="File name:")
-        name_label.grid(row=5, column=0, sticky="w")
+        name_label.grid(row=7, column=0, sticky="w")
         name_entry = ttk.Entry(export_window, textvariable=name_var, width=40)
-        name_entry.grid(row=6, column=0, sticky="we")
+        name_entry.grid(row=8, column=0, sticky="we")
+
+        def _update_option_states(selection):
+            """Enable only the options that apply to the current selection."""
+            is_group = selection in ("SUM", "ALL")
+            tau_check.state(["disabled"] if selection == "SUM" else ["!disabled"])
+            hidden_check.state(["!disabled"] if is_group else ["disabled"])
 
         def _on_selection_changed(*_args):
             """Keep the default file name in sync; ALL writes one file per molecule."""
             selection = dropdown_var.get()
+            _update_option_states(selection)
             if selection == "ALL":
                 name_var.set("")
                 name_entry.state(["disabled"])
@@ -1243,6 +1268,7 @@ class TopBar(ResizableFrame):
                 name_label.config(text="File name:")
                 name_var.set(f"{selection}_spec_output.csv")
 
+        _update_option_states(dropdown_var.get())
         dropdown_var.trace_add("write", _on_selection_changed)
         export_window.columnconfigure(0, weight=1)
 
@@ -1258,6 +1284,8 @@ class TopBar(ResizableFrame):
                 wave_data=self.islat.wave_data_original,
                 match_pixel_sampling=match_sampling_var.get(),
                 file_name=name_var.get().strip() or None,
+                save_tau=save_tau_var.get(),
+                include_hidden=include_hidden_var.get(),
             ),
         )
         button.grid(row=1, column=1)
