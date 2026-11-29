@@ -141,12 +141,6 @@ class TestMoleculeLineList:
         molecule_line_list.fname = 'test.par'
         assert molecule_line_list.fname == 'test.par'
 
-    def test_get_ndarray(self, molecule_line_list):
-        arr = molecule_line_list.get_ndarray()
-        assert isinstance(arr, np.ndarray)
-        assert arr.shape[0] == 5  # 5 lines
-        assert arr.shape[1] == 10  # 10 fields per line
-
     def test_get_pandas_table(self, molecule_line_list):
         import pandas as pd
         df = molecule_line_list.get_pandas_table()
@@ -154,12 +148,6 @@ class TestMoleculeLineList:
         assert len(df) == 5
         assert 'lam' in df.columns
         assert 'freq' in df.columns
-
-    def test_get_ndarray_of_attribute(self, molecule_line_list):
-        lam = molecule_line_list.get_ndarray_of_attribute('lam')
-        assert isinstance(lam, np.ndarray)
-        assert len(lam) == 5
-        np.testing.assert_allclose(sorted(lam), [6.5, 12.407, 14.95, 17.221, 22.5])
 
     def test_caching_behavior(self, molecule_line_list):
         """Second call should return cached result."""

@@ -248,10 +248,9 @@ class TestPlotUsesSharedList:
 
     def test_active_lines_land_on_the_category_axis(self, pdp):
         mol = pdp.molecule
-        mol.lines._ensure_lines_created()
         table = mol.intensity.build_table()
         line_data = [(ln, float(table.loc[np.isclose(table["lam"], ln.lam), "intens"].iloc[0]), 0.0)
-                     for ln in mol.lines.lines]
+                     for ln in mol.lines.get_lines_in_range(-np.inf, np.inf)]
         pdp.set_axes(x_prop="lev_low", y_prop="eu")
         sc = pdp.render_active_lines(line_data, [], molecule=mol)
         cats = pdp._categories_for("lev_low")

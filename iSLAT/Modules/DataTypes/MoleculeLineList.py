@@ -182,9 +182,14 @@ def _with_str_labels(data: np.ndarray) -> np.ndarray:
     return out
 
 
-def _build_line_array(lines_data: list[dict]) -> np.ndarray:
-    """Structured line array from a list of line dicts (missing keys get defaults)."""
-    if not lines_data:
+def _build_line_array(lines_data: list[dict] | np.ndarray) -> np.ndarray:
+    """Structured line array from a list of line dicts (missing keys get defaults).
+
+    An array that already has the line fields (from the .par reader) is returned as is.
+    """
+    if isinstance(lines_data, np.ndarray) and lines_data.dtype.names == _LINE_DTYPE.names:
+        return lines_data
+    if lines_data is None or len(lines_data) == 0:
         return np.empty(0, dtype=_LINE_DTYPE)
     lev_up = _encode_labels([str(d.get('lev_up', '')) for d in lines_data])
     lev_low = _encode_labels([str(d.get('lev_low', '')) for d in lines_data])
@@ -215,11 +220,11 @@ class MoleculeLineList(WavelengthRangeMixin):
     """
     Efficient molecular line list with lazy loading and caching.
     """
-    __slots__ = ('molecule_id', 'lines', 'partition_function', '_partition_type', 
+    __slots__ = ('molecule_id', 'partition_function', '_partition_type', 
                  '_lines_type', '_lines_cache', '_lines_cache_valid', '_wavelengths_cache',
                  '_frequencies_cache', '_a_stein_cache', '_e_up_cache', '_e_low_cache',
                  '_g_up_cache', '_g_low_cache', '_data_loaded', '_filename', '_raw_lines_data',
-                 '_pandas_df_cache', '_molar_mass', '_wavelength_range', '_filtered_raw_data',
+                 '_molar_mass', '_wavelength_range', '_filtered_raw_data',
                  '_lev_up_cache', '_lev_low_cache', '_extra_fields', '_source_format',
                  '_quantum_cache', '_lam_order', '_hitran_id', '_hitran_iso',
                  '_header_names', '_header_read', '_species_override')
@@ -257,12 +262,10 @@ class MoleculeLineList(WavelengthRangeMixin):
             *lines_data*.  Preserved through round-trips.
         """
         self.molecule_id = molecule_id
-        self.lines: list[Any] = []
         self.partition_function = None
         self._data_loaded = False
         self._filename = filename
         self._raw_lines_data = None
-        self._pandas_df_cache = None
         self._molar_mass = None
         self._wavelength_range = wavelength_range
         self._filtered_raw_data = None
@@ -431,7 +434,6 @@ class MoleculeLineList(WavelengthRangeMixin):
     def _on_wavelength_range_changed(self, old, new):
         """Hook called by WavelengthRangeMixin when wavelength_range changes."""
         self._filtered_raw_data = None
-        self.lines = None  # Force recreation of line objects
         self._invalidate_caches()
 
     def _get_active_raw_data(self):
@@ -497,7 +499,6 @@ class MoleculeLineList(WavelengthRangeMixin):
                 if len(values) == len(perm):
                     self._extra_fields[col] = [values[i] for i in perm]
             order = _LAM_ASCENDING
-            self.lines = None
             self._invalidate_caches()
         self._lam_order = order
 
@@ -521,7 +522,6 @@ class MoleculeLineList(WavelengthRangeMixin):
         full.partition_function = self.partition_function
         full._molar_mass = self._molar_mass
         full._copy_species_info(self)
-        full.lines = None  # Created on demand
         full._data_loaded = True
         return full
 
@@ -531,7 +531,6 @@ class MoleculeLineList(WavelengthRangeMixin):
         self._raw_lines_data = _build_line_array(lines_data)
         
         self._lam_order = None  # Worked out on first range query
-        self.lines = None  # Will be created on demand
         self._data_loaded = True
         self._invalidate_caches()
 
@@ -652,7 +651,6 @@ class MoleculeLineList(WavelengthRangeMixin):
                 extras = np.load(extras_file, allow_pickle=True)
                 self._extra_fields = extras.item() if extras.size else {}
 
-            self.lines = None  # Will be created on demand
             self._data_loaded = True
             self._invalidate_caches()
             self._lam_order = int(metadata[2])
@@ -821,7 +819,8 @@ class MoleculeLineList(WavelengthRangeMixin):
             # Legacy HITRAN path — keeps full backward compatibility
             from iSLAT.Modules.FileHandling.molecular_data_reader import read_molecular_data
             
-            partition_function, lines_data, other_fields = read_molecular_data(self.molecule_id, filename)
+            partition_function, lines_data, other_fields = read_molecular_data(
+                self.molecule_id, filename, as_array=True)
             section.mark("parse_complete")
             
             self.partition_function = partition_function
@@ -851,8 +850,6 @@ class MoleculeLineList(WavelengthRangeMixin):
         # Convert list of dicts to structured numpy array for fast column access
         section.mark("convert_to_structured_array")
         self._raw_lines_data = _build_line_array(lines_data)
-        
-        self.lines = None  # Will be created on demand
         self._data_loaded = True
         self._invalidate_caches()
         # Wavelength order lets range queries binary-search the cache.
@@ -867,12 +864,6 @@ class MoleculeLineList(WavelengthRangeMixin):
         section.end()
         section.get_breakdown(print_output=True)
         
-    def _ensure_lines_created(self):
-        """Ensure MoleculeLine objects are created from (filtered) raw data."""
-        active_data = self._get_active_raw_data()
-        if self.lines is None and active_data is not None and len(active_data) > 0:
-            self.lines = _make_line_objects(self.molecule_id, active_data)
-
     def _invalidate_caches(self):
         """Invalidate all cached data."""
         self._lines_cache_valid = False
@@ -886,7 +877,6 @@ class MoleculeLineList(WavelengthRangeMixin):
         self._g_low_cache = None
         self._lev_up_cache = None
         self._lev_low_cache = None
-        self._pandas_df_cache = None  # Invalidate DataFrame cache too
         self._filtered_raw_data = None  # Force re-filter on next access
         self._quantum_cache.clear()
 
@@ -1029,10 +1019,8 @@ class MoleculeLineList(WavelengthRangeMixin):
 
         self._ensure_data_loaded()
         col = 'lev_up' if state == 'upper' else 'lev_low'
-        if self._raw_lines_data is not None:
-            labels = _decode_labels(self._raw_lines_data[col])
-        else:
-            labels = np.array([getattr(l, col) for l in self.lines], dtype='U64')
+        raw = self._raw_lines_data
+        labels = _decode_labels(raw[col]) if raw is not None else np.array([], dtype=str)
 
         result = self.quantum_schema.parse_bulk(labels)
         self._quantum_cache[state] = result
@@ -1042,13 +1030,8 @@ class MoleculeLineList(WavelengthRangeMixin):
         """Generic cached column accessor.
 
         All nine per-column getter methods (``get_wavelengths``,
-        ``get_frequencies``, …) delegate here.  The logic is:
-
-        1. Ensure lazy data is loaded.
-        2. Return the cached array if present.
-        3. Otherwise extract the column from the structured array
-           (fast path) or fall back to iterating over ``MoleculeLine``
-           objects, cache the result, and return it.
+        ``get_frequencies``, …) delegate here: the column of the active
+        lines, extracted once and cached.
 
         Parameters
         ----------
@@ -1070,30 +1053,11 @@ class MoleculeLineList(WavelengthRangeMixin):
             column = active_data[column_name]
             result = _decode_labels(column) if column.dtype.kind == 'S' else column.copy()
         else:
-            self._ensure_lines_created()
-            if not self.lines:
-                result = np.array([])
-            else:
-                result = np.array([getattr(line, column_name) for line in self.lines])
+            result = np.array([])
 
         setattr(self, cache_attr, result)
         return result
 
-    def get_ndarray(self) -> np.ndarray:
-        """
-        Convert the line data to a numpy ndarray.
-
-        Returns
-        -------
-        np.ndarray
-            Numpy array containing the line data.
-        """
-        self._ensure_data_loaded()
-        self._ensure_lines_created()
-        if not self.lines:
-            return np.array([])
-        return np.array([line.get_ndarray() for line in self.lines])
-    
     def get_pandas_table(self, include_extras: bool = False) -> "pandas.DataFrame":
         """
         Get all lines as a pandas DataFrame.
@@ -1128,14 +1092,7 @@ class MoleculeLineList(WavelengthRangeMixin):
                         df[col] = values
 
             return df
-        
-        self._ensure_lines_created()
-        if not self.lines:
-            return pd.DataFrame()
-        
-        # Combine all individual line DataFrames efficiently
-        line_dfs = [line.get_pandas_table() for line in self.lines]
-        return pd.concat(line_dfs, ignore_index=True)
+        return pd.DataFrame()
     
     def get_partition_table(self):
         """
@@ -1204,7 +1161,6 @@ class MoleculeLineList(WavelengthRangeMixin):
         new.partition_function = self.partition_function
         new._molar_mass = self._molar_mass
         new._copy_species_info(self)
-        new.lines = None  # Created on demand
         new._data_loaded = True
         return new
     
@@ -1218,11 +1174,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         self._ensure_data_loaded()
         # Use structured array if available for faster count
         active_data = self._get_active_raw_data()
-        if active_data is not None:
-            return len(active_data)
-        elif self.lines is not None:
-            return len(self.lines)
-        return 0
+        return 0 if active_data is None else len(active_data)
     
     # Compatibility properties for legacy code expecting MolData format
     @property 
@@ -1251,27 +1203,18 @@ class MoleculeLineList(WavelengthRangeMixin):
                 active_data['g_low']
             )
         else:
-            # Fallback to using MoleculeLine objects
-            self._ensure_lines_created()
-            if not self.lines:
-                self._lines_cache = self._lines_type(
-                    np.array([], dtype=np.int32),
-                    np.array([], dtype='U64'),
-                    np.array([], dtype='U64'),
-                    np.array([], dtype=np.float64),
-                    np.array([], dtype=np.float64),
-                    np.array([], dtype=np.float64),
-                    np.array([], dtype=np.float64),
-                    np.array([], dtype=np.float64),
-                    np.array([], dtype=np.int32),
-                    np.array([], dtype=np.int32),
-                )
-            else:
-                line_data = list(zip(*[(line.nr, line.lev_up, line.lev_low, line.lam, line.freq,
-                                       line.a_stein, line.e_up, line.e_low, line.g_up, line.g_low) 
-                                      for line in self.lines]))
-                
-                self._lines_cache = self._lines_type(*[np.array(data) for data in line_data])
+            self._lines_cache = self._lines_type(
+                np.array([], dtype=np.int32),
+                np.array([], dtype='U64'),
+                np.array([], dtype='U64'),
+                np.array([], dtype=np.float64),
+                np.array([], dtype=np.float64),
+                np.array([], dtype=np.float64),
+                np.array([], dtype=np.float64),
+                np.array([], dtype=np.float64),
+                np.array([], dtype=np.int32),
+                np.array([], dtype=np.int32),
+            )
         
         self._lines_cache_valid = True
         return self._lines_cache
@@ -1384,61 +1327,9 @@ class MoleculeLineList(WavelengthRangeMixin):
                 active_data, lam_min, lam_max, self._get_lam_order()
             )
             
-            # Create MoleculeLine objects from filtered structured array
-            if filtered_raw.dtype.names == _LINE_DTYPE.names:
-                return _make_line_objects(self.molecule_id, filtered_raw)
-            from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
-            return [
-                MoleculeLine(self.molecule_id, {
-                    'nr': int(row['nr']),
-                    'lev_up': _label_str(row['lev_up']),
-                    'lev_low': _label_str(row['lev_low']),
-                    'lam': float(row['lam']),
-                    'freq': float(row['freq']),
-                    'a_stein': float(row['a_stein']),
-                    'e_up': float(row['e_up']),
-                    'e_low': float(row['e_low']),
-                    'g_up': int(row['g_up']),
-                    'g_low': int(row['g_low'])
-                })
-                for row in filtered_raw
-            ]
-        else:
-            # Fallback to using existing lines
-            self._ensure_lines_created()
-            lines_in_range = []
-            for line in self.lines:
-                if lam_min <= line.lam <= lam_max:
-                    lines_in_range.append(line)
-            return lines_in_range
+            return _make_line_objects(self.molecule_id, filtered_raw)
+        return []
     
-    def get_ndarray_of_attribute(self, attribute_name):
-        """
-        Get a numpy array of a specific attribute for all lines.
-        
-        Parameters
-        ----------
-        attribute_name : str
-            Name of the attribute to extract from each line
-            
-        Returns
-        -------
-        np.ndarray
-            Array of attribute values
-        """
-        self._ensure_data_loaded()
-        
-        # Use structured array column access if the attribute is a field
-        active_data = self._get_active_raw_data()
-        if active_data is not None and len(active_data) > 0:
-            if attribute_name in active_data.dtype.names:
-                column = active_data[attribute_name]
-                return _decode_labels(column) if column.dtype.kind == 'S' else column.copy()
-        
-        # Fallback to line objects
-        self._ensure_lines_created()
-        return np.array([getattr(line, attribute_name) for line in self.lines])
-
     @property
     def fname(self):
         """File name for compatibility with old MolData interface"""
@@ -1449,70 +1340,6 @@ class MoleculeLineList(WavelengthRangeMixin):
         """Set file name"""
         self._filename = value
 
-    def enable_parallel_line_loading(self, use_parallel=True):
-        """
-        Enable or disable parallel line loading for very large molecules.
-        This can significantly speed up loading of molecules with >100k lines.
-        """
-        self._use_parallel_loading = use_parallel
-        
-    def _load_from_file_parallel(self, filename: str, chunk_size: int = 50000):
-        """
-        Load molecular data from a .par file using parallel processing for large files.
-        
-        Parameters
-        ----------
-        filename : str
-            Path to the .par file
-        chunk_size : int
-            Number of lines to process per chunk
-        """
-
-
-        
-        # First, read the file to determine size
-        with open(filename) as f:
-            data_raw = f.readlines()
-        
-        # Count clean lines to estimate size
-        data_clean = [line for line in data_raw if line.strip() and not line.strip().startswith("#")]
-        
-        if len(data_clean) < 3:
-            return self._load_from_file(filename)  # Fallback to regular loading
-            
-        n_partition = int(data_clean[0])
-        num_lines = len(data_clean) - n_partition - 2  # Subtract partition function and headers
-        
-        # Use parallel loading only for large files
-        if num_lines < 100000 or not hasattr(self, '_use_parallel_loading') or not self._use_parallel_loading:
-            return self._load_from_file(filename)  # Use regular loading
-            
-        print(f"Using parallel loading for {num_lines} lines...")
-        
-        # Use regular loading for now - parallel loading can be complex with file I/O
-        # This is a placeholder for future implementation
-        return self._load_from_file(filename)
-    
-    def _get_pandas_dataframe(self):
-        """Get or create cached pandas DataFrame from structured array."""
-        # Fast path: return cached DataFrame if available
-        if self._pandas_df_cache is not None:
-            return self._pandas_df_cache
-        
-        # Check if we have raw data to convert
-        active_data = self._get_active_raw_data()
-        if active_data is None or len(active_data) == 0:
-            return None
-        
-        pd = _get_pandas()
-        if pd is None:
-            return None
-        
-        # Create DataFrame directly from structured numpy array - very efficient
-        self._pandas_df_cache = pd.DataFrame(_with_str_labels(active_data))
-        
-        return self._pandas_df_cache
-    
     @property
     def molar_mass(self):
         """Get the molar mass of the molecule."""

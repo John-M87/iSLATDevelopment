@@ -30,15 +30,11 @@ def test_every_accessor_returns_str_labels():
     assert ll._raw_lines_data.dtype["lev_up"].kind == "S"  # stored as bytes
     assert list(ll.get_upper_levels()) == ups
     assert list(ll.get_lower_levels()) == lows
-    assert list(ll.get_ndarray_of_attribute("lev_up")) == ups
     assert list(ll.lines_as_namedtuple.lev_up) == ups
     assert list(ll.get_pandas_table()["lev_low"]) == lows
-    assert list(ll._get_pandas_dataframe()["lev_up"]) == ups
     lines = ll.get_lines_in_range(0, 100)
     assert [(l.lev_up, l.lev_low) for l in lines] == HITRAN
     assert all(type(l.lev_up) is str for l in lines)
-    ll._ensure_lines_created()
-    assert [l.lev_up for l in ll.lines] == ups
 
 
 def test_long_and_non_ascii_labels_are_kept_whole():

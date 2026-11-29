@@ -101,10 +101,7 @@ def _line_data_from_molecule(mol):
     if table is None or table.empty:
         return []
 
-    # Ensure MoleculeLine objects have been created lazily
-    mll = mol.lines  # MoleculeLineList
-    mll._ensure_lines_created()
-    molecule_lines = mll.lines or []
+    molecule_lines = mol.lines.get_lines_in_range(float("-inf"), float("inf"))
 
     result = []
     for line in molecule_lines:

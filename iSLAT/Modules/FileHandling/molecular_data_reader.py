@@ -81,7 +81,7 @@ def read_par_lines_in_range(filename, lam_min, lam_max):
     """
     return MolecularDataReader().read_lines_in_range(filename, lam_min, lam_max)
 
-def read_molecular_data(molecule_name, filename):
+def read_molecular_data(molecule_name, filename, as_array=False):
     """
     Read molecular data from a .par file and return partition function and lines data.
     
@@ -91,16 +91,20 @@ def read_molecular_data(molecule_name, filename):
         Name of the molecule (e.g., "CO")
     filename : str
         Path to the .par file
+    as_array : bool, optional
+        Return the lines as a structured array (the ``MoleculeLineList``
+        line dtype) instead of a list of dicts, which is much faster and
+        lighter for large files.
         
     Returns
     -------
     tuple
-        (partition_function, lines_data) where:
+        (partition_function, lines_data, other_fields) where:
         - partition_function: namedtuple with temperature and Q values
-        - lines_data: list of dictionaries containing line data
+        - lines_data: list of dictionaries containing line data (or an array, see *as_array*)
     """
     reader = MolecularDataReader()
-    return reader.read_par_file(filename)
+    return reader.read_par_file(filename, as_array=as_array)
 
 class MolecularDataReader:
     """
@@ -120,9 +124,12 @@ class MolecularDataReader:
                                                'e_up', 'e_low', 'g_up', 'g_low'])
         self.debug = debug
 
-    def read_par_file(self, filename, file_path=data_files_path):
+    def read_par_file(self, filename, file_path=data_files_path, as_array=False):
         """
         Read molecular data from a .par file using the fastest possible method.
+
+        With *as_array* the lines may come back as a structured array (see
+        :func:`read_molecular_data`); the slow fallback still returns dicts.
         """
         #full_file_path = Path(file_path) / filename
         full_file_path = os.path.join(file_path, filename)
@@ -132,7 +139,7 @@ class MolecularDataReader:
 
         # Try fast method first
         try:
-            return self._read_par_file(full_file_path)
+            return self._read_par_file(full_file_path, as_array=as_array)
         except Exception as e:
             if self.debug:
                 print(f"Debug: Fast method failed: {e}, falling back to standard method")
@@ -235,7 +242,7 @@ class MolecularDataReader:
         keep = np.flatnonzero((wavelengths >= lam_min) & (wavelengths <= lam_max))
         return comment_lines, self._parse_lines_fast_direct([records[i] for i in keep])
 
-    def _read_par_file(self, filename):
+    def _read_par_file(self, filename, as_array=False):
         """Fast .par file reader using direct numpy operations."""
         comment_lines, clean_lines = self._split_par_text(filename)
 
@@ -277,10 +284,47 @@ class MolecularDataReader:
         if molecular_lines is None:
             return partition_function, []
 
-        # Parse molecular lines using ultra-fast numpy operations
-        lines_data = self._parse_lines_fast_direct(molecular_lines)
+        if as_array:
+            lines_data = self._parse_line_records(molecular_lines)
+        else:
+            lines_data = self._parse_lines_fast_direct(molecular_lines)
         
         return partition_function, lines_data, other_fields_list
+
+    #: (field, start, end) character columns of a .par line record.
+    _RECORD_COLUMNS = (("nr", 0, 6), ("lev_up", 6, 36), ("lev_low", 36, 66), ("lam", 66, 77),
+                       ("freq", 77, 92), ("a_stein", 92, 105), ("e_up", 105, 120),
+                       ("e_low", 120, 135), ("g_up", 135, 142), ("g_low", 142, 149))
+    _RECORD_WIDTH = 149
+
+    def _parse_line_records(self, molecular_lines):
+        """Line records as a ``MoleculeLineList`` structured array, parsed column by column.
+
+        Gives the same result as :meth:`_parse_lines_fast_direct`, without a
+        dict per line.  A record that is not plain ASCII, or a value that does
+        not parse, sends the whole list through that per-line parser instead,
+        which skips the bad records.
+        """
+        from iSLAT.Modules.DataTypes.MoleculeLineList import _LINE_DTYPE, _build_line_array
+
+        width = self._RECORD_WIDTH
+        records = [r[:width] for r in molecular_lines if len(r) >= width]
+        try:
+            block = np.array(records, dtype=f"S{width}")
+            chars = block.view(np.uint8).reshape(len(records), width)
+            out = np.empty(len(records), dtype=_LINE_DTYPE)
+            for name, start, end in self._RECORD_COLUMNS:
+                column = np.ascontiguousarray(chars[:, start:end]).view(f"S{end - start}").ravel()
+                if name in ("lev_up", "lev_low"):
+                    out[name] = np.char.strip(column)
+                elif name == "nr":
+                    out[name] = column.astype(np.int64)
+                else:
+                    values = column.astype(np.float64)
+                    out[name] = values * 1e9 if name == "freq" else values  # GHz to Hz
+            return out
+        except (ValueError, UnicodeEncodeError):
+            return _build_line_array(self._parse_lines_fast_direct(molecular_lines))
 
     def _parse_lines_fast_direct(self, molecular_lines):
         """Parse lines using direct numpy array operations - fastest possible."""
