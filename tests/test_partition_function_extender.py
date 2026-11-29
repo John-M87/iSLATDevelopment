@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Partition function extension: data layer, molecule API and file output."""
 
 import numpy as np

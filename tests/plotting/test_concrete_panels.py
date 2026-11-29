@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the concrete SpectrumPanel and ResidualPanel classes."""
 
 import matplotlib

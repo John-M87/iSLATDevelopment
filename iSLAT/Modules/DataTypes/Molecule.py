@@ -1,6 +1,6 @@
 import threading
 import time
-from typing import Any, Dict, Literal, Optional, Tuple, Union, overload
+from typing import Any, Literal, overload
 
 import numpy as np
 
@@ -94,7 +94,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
     DISPLAY_ONLY_PARAMS = {'is_bold'}
 
     # Parameters transferred by Copy/Paste Parameters and Duplicate.
-    COPY_PARAMS: Tuple[str, ...] = (
+    COPY_PARAMS: tuple[str, ...] = (
         "temp", "n_mol", "radius", "fwhm", "broad",
         "rv_shift", "keplerian_fwhm", "instrumental_profile_key",
     )
@@ -283,7 +283,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
             self._compute_intensity_hash()  # Include intensity hash for dependencies
         ))
 
-    def line_flux_inputs(self) -> Tuple:
+    def line_flux_inputs(self) -> tuple:
         """Current values of everything the per-line fluxes depend on.
 
         Covers :attr:`INTENSITY_AFFECTING_PARAMS` (per-line intensity and
@@ -303,7 +303,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         return hash((self._compute_spectrum_hash(), self._model_pixel_res,
                      getattr(self, '_line_list_version', 0)))
 
-    def _load_from_user_save_data(self, kwargs: Dict[str, Any]):
+    def _load_from_user_save_data(self, kwargs: dict[str, Any]):
         """Load parameters from user save data"""
         usd = self.user_save_data
         self.name = usd.get('Molecule Name', kwargs.get('name', 'Unknown Molecule'))
@@ -330,7 +330,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         self.scale_number = self.initial_molecule_parameters.get('scale_number', 1.0)
         self.radius_init = self.initial_molecule_parameters.get('radius_init', self._radius_val if self._radius_val is not None else 1.0)
 
-    def _load_from_kwargs(self, kwargs: Dict[str, Any]):
+    def _load_from_kwargs(self, kwargs: dict[str, Any]):
         """Load parameters from kwargs"""
         self.name = kwargs.get('name', kwargs.get('displaylabel', kwargs.get('filepath', 'Unknown Molecule')))
         # Prefer line_data_source over hitran_data for the filepath
@@ -569,16 +569,16 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
     @overload
     def get_flux(
         self,
-        wavelength_array: Optional[np.ndarray] = ...,
+        wavelength_array: np.ndarray | None = ...,
         *,
         return_wavelengths: Literal[True],
         interpolate_to_input: bool = ...,
-    ) -> Tuple[np.ndarray, np.ndarray]: ...
+    ) -> tuple[np.ndarray, np.ndarray]: ...
 
     @overload
     def get_flux(
         self,
-        wavelength_array: Optional[np.ndarray] = ...,
+        wavelength_array: np.ndarray | None = ...,
         *,
         return_wavelengths: Literal[False] = ...,
         interpolate_to_input: bool = ...,
@@ -587,17 +587,17 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
     @overload
     def get_flux(
         self,
-        wavelength_array: Optional[np.ndarray] = ...,
+        wavelength_array: np.ndarray | None = ...,
         return_wavelengths: bool = ...,
         interpolate_to_input: bool = ...,
-    ) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]: ...
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]: ...
 
     def get_flux(
         self,
-        wavelength_array: Optional[np.ndarray] = None,
+        wavelength_array: np.ndarray | None = None,
         return_wavelengths: bool = False,
         interpolate_to_input: bool = False,
-    ) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]:
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         """Get flux data with RV shift properly applied.
         
         The RV shift works by:
@@ -741,11 +741,11 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
 
     def get_tau(
         self,
-        wavelength_array: Optional[np.ndarray] = None,
+        wavelength_array: np.ndarray | None = None,
         return_wavelengths: bool = False,
         interpolate_to_input: bool = False,
         normalization: str = "area",
-    ) -> Union[np.ndarray, Tuple[np.ndarray, np.ndarray]]:
+    ) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
         """Get the convolved optical-depth profile with RV shift applied.
 
         This mirrors :meth:`get_flux` but returns an optical-depth profile
@@ -921,7 +921,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         self._notify_my_parameter_change('is_bold', old_value, self._is_bold)
 
     @property
-    def line_list(self) -> Optional[MoleculeLineList]:
+    def line_list(self) -> MoleculeLineList | None:
         '''Access the MoleculeLineList, loading it if necessary.'''
         self._ensure_lines_loaded()
         return self.lines
@@ -933,7 +933,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         return self.lines.partition if self.lines is not None else None
 
     @staticmethod
-    def _partition_signature(partition) -> Optional[Tuple]:
+    def _partition_signature(partition) -> tuple | None:
         """Hashable summary used as old/new value in change notifications."""
         if partition is None:
             return None
@@ -1000,7 +1000,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         self._intensity_calculation_method = value
         self._notify_my_parameter_change('intensity_calculation_method', old_value, self._intensity_calculation_method)
 
-    def bulk_update_parameters(self, parameter_dict: Dict[str, Any], skip_notification: bool = False):
+    def bulk_update_parameters(self, parameter_dict: dict[str, Any], skip_notification: bool = False):
         if not parameter_dict:
             return
             
@@ -1091,7 +1091,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
                 if old_value != new_value:
                     self._notify_my_parameter_change(param_name, old_value, new_value)
     
-    def copy_parameters(self) -> Dict[str, Any]:
+    def copy_parameters(self) -> dict[str, Any]:
         """Return a snapshot dict of this molecule's ``COPY_PARAMS`` values."""
         return {p: getattr(self, p) for p in self.COPY_PARAMS if hasattr(self, p)}
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import List, Optional, Union
+from typing import Union
 
 from . import absolute_data_files_path, hitran_data_folder_path
 
@@ -33,7 +33,7 @@ def to_portable_line_list_path(path: PathLike) -> str:
         return str(resolved)
 
 
-def find_existing_line_list(path: PathLike) -> Optional[str]:
+def find_existing_line_list(path: PathLike) -> str | None:
     """Return the existing file *path* refers to, or ``None``.
 
     Tried in the same order the line-list loader uses: as given when
@@ -50,8 +50,8 @@ def find_existing_line_list(path: PathLike) -> Optional[str]:
     return None
 
 
-def _files_named(name: str, root: PathLike) -> List[Path]:
-    matches: List[Path] = []
+def _files_named(name: str, root: PathLike) -> list[Path]:
+    matches: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
         if name in filenames:
@@ -59,7 +59,7 @@ def _files_named(name: str, root: PathLike) -> List[Path]:
     return matches
 
 
-def repair_line_list_path(path: Optional[PathLike]) -> Optional[PathLike]:
+def repair_line_list_path(path: PathLike | None) -> PathLike | None:
     """Return *path*, or a corrected path when the file it names is missing.
 
     Older saves could record a line list in a ``HITRANdata`` sub-folder as

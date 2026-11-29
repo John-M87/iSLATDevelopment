@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Unit tests for iSLAT.Modules.GUI.Widgets.FilteredPopulationDiagramWindow.
 

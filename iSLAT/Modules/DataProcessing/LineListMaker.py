@@ -16,15 +16,10 @@ from __future__ import annotations
 
 import copy
 import warnings
+from collections.abc import Callable
 from pathlib import Path
 from typing import (
     Any,
-    Callable,
-    Dict,
-    List,
-    Optional,
-    Tuple,
-    Union,
 )
 
 import numpy as np
@@ -48,17 +43,17 @@ from .LineFilterExpression import (  # noqa: F401  (re-exported for back-compat)
 # ---------------------------------------------------------------------------
 
 # Core CSV columns in canonical order (matches iSLAT line-list convention)
-_CSV_COLUMNS: List[str] = [
+_CSV_COLUMNS: list[str] = [
     "species", "lev_up", "lev_low", "lam",
     "a_stein", "e_up", "e_low", "g_up", "g_low",
 ]
 
 # Extended CSV columns (optional)
-_CSV_EXTENDED_COLUMNS: List[str] = _CSV_COLUMNS + ["xmin", "xmax"]
+_CSV_EXTENDED_COLUMNS: list[str] = _CSV_COLUMNS + ["xmin", "xmax"]
 
 
-def _ensure_dataframe(df_or_linelist: Union[pd.DataFrame, MoleculeLineList],
-                       molecule_id: Optional[str] = None) -> pd.DataFrame:
+def _ensure_dataframe(df_or_linelist: pd.DataFrame | MoleculeLineList,
+                       molecule_id: str | None = None) -> pd.DataFrame:
     """Return a DataFrame from either a DataFrame or a MoleculeLineList."""
     if isinstance(df_or_linelist, pd.DataFrame):
         return df_or_linelist.copy()
@@ -98,20 +93,20 @@ class LineListMaker:
 
     def __init__(
         self,
-        source: Union[MoleculeLineList, pd.DataFrame],
-        species: Optional[str] = None,
+        source: MoleculeLineList | pd.DataFrame,
+        species: str | None = None,
     ) -> None:
         # Keep a reference if user passed a MoleculeLineList (for .par export)
-        self._linelist: Optional[MoleculeLineList] = (
+        self._linelist: MoleculeLineList | None = (
             source if isinstance(source, MoleculeLineList) else None
         )
 
         # Resolve species
         if species is None and isinstance(source, MoleculeLineList):
             species = getattr(source, "molecule_id", None)
-        self._species: Optional[str] = species
+        self._species: str | None = species
         # Schema override for parsing quantum labels (None = use species)
-        self._quantum_format: Optional[str] = None
+        self._quantum_format: str | None = None
 
         # Build the working DataFrame (include extras when available)
         if isinstance(source, MoleculeLineList) and source.extra_fields:
@@ -132,7 +127,7 @@ class LineListMaker:
         self._df_original: pd.DataFrame = self._df.copy()
 
         # Active filter registry: list of (name, kwargs) tuples
-        self._filters: List[Tuple[str, Dict[str, Any]]] = []
+        self._filters: list[tuple[str, dict[str, Any]]] = []
 
     # ------------------------------------------------------------------
     # Alternate constructors
@@ -141,10 +136,10 @@ class LineListMaker:
     @classmethod
     def from_file(
         cls,
-        filepath: Union[str, Path],
-        molecule_id: Optional[str] = None,
-        format: Optional[str] = None,
-    ) -> "LineListMaker":
+        filepath: str | Path,
+        molecule_id: str | None = None,
+        format: str | None = None,
+    ) -> LineListMaker:
         """Construct a :class:`LineListMaker` from any supported line-list file.
 
         Uses :meth:`MoleculeLineList.from_file` under the hood, so all
@@ -174,9 +169,9 @@ class LineListMaker:
     @classmethod
     def from_saved_lines(
         cls,
-        filepath: Union[str, Path],
-        molecule_id: Optional[str] = None,
-    ) -> "LineListMaker":
+        filepath: str | Path,
+        molecule_id: str | None = None,
+    ) -> LineListMaker:
         """Convenience constructor for LINESAVES CSV files.
 
         Parameters
@@ -239,7 +234,7 @@ class LineListMaker:
         """Store a filter entry for introspection / replay."""
         self._filters.append((name, kwargs))
 
-    def _apply_mask(self, mask: pd.Series) -> "LineListMaker":
+    def _apply_mask(self, mask: pd.Series) -> LineListMaker:
         """Apply a boolean mask and return *self* for chaining."""
         self._df = self._df.loc[mask].reset_index(drop=True)
         return self
@@ -251,9 +246,9 @@ class LineListMaker:
     def filter_range(
         self,
         column: str,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
-    ) -> "LineListMaker":
+        min_val: float | None = None,
+        max_val: float | None = None,
+    ) -> LineListMaker:
         """Keep rows where *column* falls within [min_val, max_val].
 
         Parameters
@@ -281,9 +276,9 @@ class LineListMaker:
 
     def filter_wavelength(
         self,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
-    ) -> "LineListMaker":
+        min_val: float | None = None,
+        max_val: float | None = None,
+    ) -> LineListMaker:
         """Filter by wavelength (µm)."""
         self._record_filter("filter_wavelength",
                             min_val=min_val, max_val=max_val)
@@ -292,54 +287,54 @@ class LineListMaker:
 
     def filter_eup(
         self,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
-    ) -> "LineListMaker":
+        min_val: float | None = None,
+        max_val: float | None = None,
+    ) -> LineListMaker:
         """Filter by upper-state energy *E_up* (K)."""
         self._record_filter("filter_eup", min_val=min_val, max_val=max_val)
         return self._range_mask("e_up", min_val, max_val)
 
     def filter_elow(
         self,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
-    ) -> "LineListMaker":
+        min_val: float | None = None,
+        max_val: float | None = None,
+    ) -> LineListMaker:
         """Filter by lower-state energy *E_low* (K)."""
         self._record_filter("filter_elow", min_val=min_val, max_val=max_val)
         return self._range_mask("e_low", min_val, max_val)
 
     def filter_astein(
         self,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
-    ) -> "LineListMaker":
+        min_val: float | None = None,
+        max_val: float | None = None,
+    ) -> LineListMaker:
         """Filter by Einstein-A coefficient (s⁻¹)."""
         self._record_filter("filter_astein", min_val=min_val, max_val=max_val)
         return self._range_mask("a_stein", min_val, max_val)
 
     def filter_freq(
         self,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
-    ) -> "LineListMaker":
+        min_val: float | None = None,
+        max_val: float | None = None,
+    ) -> LineListMaker:
         """Filter by frequency (Hz)."""
         self._record_filter("filter_freq", min_val=min_val, max_val=max_val)
         return self._range_mask("freq", min_val, max_val)
 
     def filter_gup(
         self,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
-    ) -> "LineListMaker":
+        min_val: float | None = None,
+        max_val: float | None = None,
+    ) -> LineListMaker:
         """Filter by upper-state degeneracy."""
         self._record_filter("filter_gup", min_val=min_val, max_val=max_val)
         return self._range_mask("g_up", min_val, max_val)
 
     def filter_glow(
         self,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
-    ) -> "LineListMaker":
+        min_val: float | None = None,
+        max_val: float | None = None,
+    ) -> LineListMaker:
         """Filter by lower-state degeneracy."""
         self._record_filter("filter_glow", min_val=min_val, max_val=max_val)
         return self._range_mask("g_low", min_val, max_val)
@@ -350,10 +345,10 @@ class LineListMaker:
 
     def filter_quantum(
         self,
-        lev_up: Optional[str] = None,
-        lev_low: Optional[str] = None,
+        lev_up: str | None = None,
+        lev_low: str | None = None,
         contains: bool = False,
-    ) -> "LineListMaker":
+    ) -> LineListMaker:
         """Filter by quantum-state labels.
 
         Parameters
@@ -382,11 +377,11 @@ class LineListMaker:
         self,
         field: str,
         *,
-        value: Optional[Any] = None,
-        min_val: Optional[float] = None,
-        max_val: Optional[float] = None,
+        value: Any | None = None,
+        min_val: float | None = None,
+        max_val: float | None = None,
         state: str = "upper",
-    ) -> "LineListMaker":
+    ) -> LineListMaker:
         """Filter by a parsed quantum number field.
 
         Uses the :class:`~iSLAT.Modules.DataTypes.QuantumStateSchema.QuantumStateRegistry`
@@ -465,7 +460,7 @@ class LineListMaker:
         mask = pd.Series(mask_arr, index=self._df.index)
         return self._apply_mask(mask)
 
-    def filter_species(self, *species: str) -> "LineListMaker":
+    def filter_species(self, *species: str) -> LineListMaker:
         """Keep only rows matching one of the given species names.
 
         Useful when working with a DataFrame that contains multiple species.
@@ -481,7 +476,7 @@ class LineListMaker:
         self,
         func: Callable[[pd.DataFrame], pd.Series],
         label: str = "custom",
-    ) -> "LineListMaker":
+    ) -> LineListMaker:
         """Apply an arbitrary boolean mask function.
 
         Parameters
@@ -503,8 +498,8 @@ class LineListMaker:
     def filter_vib_band(
         self,
         spec: str,
-        n_modes: Optional[int] = None,
-    ) -> "LineListMaker":
+        n_modes: int | None = None,
+    ) -> LineListMaker:
         """Filter to a specific vibrational band.
 
         Each state's vibrational level is its largest normal-mode quantum
@@ -546,11 +541,11 @@ class LineListMaker:
 
     def filter_expression(
         self,
-        expr: Union["FilterExpression", Dict[str, Any]],
+        expr: FilterExpression | dict[str, Any],
         *,
         on_error: str = "raise",
-        derived_source: Optional[Callable[[], Any]] = None,
-    ) -> "LineListMaker":
+        derived_source: Callable[[], Any] | None = None,
+    ) -> LineListMaker:
         """Apply a two-level boolean expression as a SINGLE filter step.
 
         Groups combine internally by their own AND/OR; the resulting group
@@ -613,7 +608,7 @@ class LineListMaker:
                             expr=expr_obj.to_dict(), on_error=on_error)
         return self._apply_mask(mask)
 
-    def filter_any(self, *conditions: "Condition", **kw: Any) -> "LineListMaker":
+    def filter_any(self, *conditions: Condition, **kw: Any) -> LineListMaker:
         """Keep rows matching ANY of *conditions* (a single OR group).
 
         >>> maker.filter_any(
@@ -626,7 +621,7 @@ class LineListMaker:
             **kw,
         )
 
-    def filter_all(self, *conditions: "Condition", **kw: Any) -> "LineListMaker":
+    def filter_all(self, *conditions: Condition, **kw: Any) -> LineListMaker:
         """Keep rows matching ALL of *conditions* (a single AND group)."""
         return self.filter_expression(
             FilterExpression(groups=(ConditionGroup(tuple(conditions), join="AND"),)),
@@ -639,9 +634,9 @@ class LineListMaker:
 
     def sort(
         self,
-        by: Union[str, List[str]] = "lam",
+        by: str | list[str] = "lam",
         ascending: bool = True,
-    ) -> "LineListMaker":
+    ) -> LineListMaker:
         """Sort lines by one or more columns.
 
         Parameters
@@ -659,12 +654,12 @@ class LineListMaker:
     # ------------------------------------------------------------------
 
     @property
-    def filters(self) -> List[Tuple[str, Dict[str, Any]]]:
+    def filters(self) -> list[tuple[str, dict[str, Any]]]:
         """Return a *copy* of the active filter log."""
         return list(self._filters)
 
     @property
-    def expression(self) -> Optional["FilterExpression"]:
+    def expression(self) -> FilterExpression | None:
         """The most recently applied boolean expression, or ``None``.
 
         Derived from the filter log rather than stored separately, so
@@ -685,7 +680,7 @@ class LineListMaker:
         return self._df_original
 
     @property
-    def species(self) -> Optional[str]:
+    def species(self) -> str | None:
         """Currently set species label."""
         return self._species
 
@@ -698,7 +693,7 @@ class LineListMaker:
             self._df_original["species"] = value
 
     @property
-    def quantum_format(self) -> Optional[str]:
+    def quantum_format(self) -> str | None:
         """Registered schema to parse quantum labels with, overriding the species.
 
         Lets a list named e.g. ``"H2O_v2-1"`` be read as ``"H2O"`` without
@@ -708,21 +703,21 @@ class LineListMaker:
         return self._quantum_format
 
     @quantum_format.setter
-    def quantum_format(self, value: Optional[str]) -> None:
+    def quantum_format(self, value: str | None) -> None:
         self._quantum_format = value or None
 
     @property
-    def schema_species(self) -> Optional[str]:
+    def schema_species(self) -> str | None:
         """Key quantum schemas are looked up with: the format override, else the species."""
         return self._quantum_format or self._species
 
-    def reset(self) -> "LineListMaker":
+    def reset(self) -> LineListMaker:
         """Remove all filters and restore the original data."""
         self._df = self._df_original.copy()
         self._filters.clear()
         return self
 
-    def pop_filter(self) -> "LineListMaker":
+    def pop_filter(self) -> LineListMaker:
         """Remove the last filter and replay the remaining ones.
 
         This rebuilds the DataFrame from the original snapshot and re-applies
@@ -742,7 +737,7 @@ class LineListMaker:
             raise IndexError("No filters to pop.")
         return self._remove_and_replay(len(self._filters) - 1)
 
-    def remove_filter(self, index: int) -> "LineListMaker":
+    def remove_filter(self, index: int) -> LineListMaker:
         """Remove the filter at *index* and replay the rest.
 
         Parameters
@@ -757,7 +752,7 @@ class LineListMaker:
         """
         return self._remove_and_replay(index)
 
-    def _remove_and_replay(self, index: int) -> "LineListMaker":
+    def _remove_and_replay(self, index: int) -> LineListMaker:
         """Drop the filter at *index* and replay, atomically.
 
         On any replay failure the maker keeps the filters and data it had
@@ -802,9 +797,9 @@ class LineListMaker:
 
     def to_csv(
         self,
-        path: Union[str, Path],
+        path: str | Path,
         extended: bool = False,
-        extra_columns: Optional[Dict[str, Any]] = None,
+        extra_columns: dict[str, Any] | None = None,
         sort_by: str = "lam",
         **csv_kwargs: Any,
     ) -> Path:
@@ -844,9 +839,9 @@ class LineListMaker:
 
     def to_par(
         self,
-        path: Union[str, Path],
-        header: Optional[pd.DataFrame] = None,
-        partition_df: Optional[pd.DataFrame] = None,
+        path: str | Path,
+        header: pd.DataFrame | None = None,
+        partition_df: pd.DataFrame | None = None,
     ) -> Path:
         """Write the filtered line list to a ``.par`` file.
 
@@ -913,7 +908,7 @@ class LineListMaker:
         core_cols = set(CORE_FIELD_NAMES)
         extra_cols = [c for c in df.columns if c not in core_cols]
 
-        extra_fields: Dict[str, list] = {}
+        extra_fields: dict[str, list] = {}
         for col in extra_cols:
             extra_fields[col] = df[col].tolist()
 
@@ -949,9 +944,9 @@ class LineListMaker:
 
     def append(
         self,
-        other: Union["LineListMaker", MoleculeLineList, pd.DataFrame],
-        species: Optional[str] = None,
-    ) -> "LineListMaker":
+        other: LineListMaker | MoleculeLineList | pd.DataFrame,
+        species: str | None = None,
+    ) -> LineListMaker:
         """Append lines from *other* to this maker (in-place).
 
         Parameters
@@ -980,9 +975,9 @@ class LineListMaker:
     @classmethod
     def merge(
         cls,
-        *makers: Union["LineListMaker", MoleculeLineList, pd.DataFrame],
-        species_override: Optional[str] = None,
-    ) -> "LineListMaker":
+        *makers: LineListMaker | MoleculeLineList | pd.DataFrame,
+        species_override: str | None = None,
+    ) -> LineListMaker:
         """Merge multiple sources into a single ``LineListMaker``.
 
         Parameters
@@ -997,7 +992,7 @@ class LineListMaker:
         LineListMaker
             A new maker containing the concatenated data.
         """
-        frames: List[pd.DataFrame] = []
+        frames: list[pd.DataFrame] = []
         for src in makers:
             if isinstance(src, LineListMaker):
                 frames.append(src._df)
@@ -1011,7 +1006,7 @@ class LineListMaker:
     # Copy
     # ------------------------------------------------------------------
 
-    def copy(self) -> "LineListMaker":
+    def copy(self) -> LineListMaker:
         """Return a deep copy of this maker (filters, data, and all)."""
         new = LineListMaker.__new__(LineListMaker)
         new._linelist = self._linelist
@@ -1029,9 +1024,9 @@ class LineListMaker:
     def _range_mask(
         self,
         column: str,
-        min_val: Optional[float],
-        max_val: Optional[float],
-    ) -> "LineListMaker":
+        min_val: float | None,
+        max_val: float | None,
+    ) -> LineListMaker:
         """Build and apply a range mask without double-recording the filter."""
         if column not in self._df.columns:
             warnings.warn(f"Column {column!r} not in DataFrame — filter skipped.")
@@ -1043,7 +1038,7 @@ class LineListMaker:
             mask &= self._df[column] <= max_val
         return self._apply_mask(mask)
 
-    def _replay_filters(self) -> "LineListMaker":
+    def _replay_filters(self) -> LineListMaker:
         """Reset to original data and replay all stored filters.
 
         If any filter fails to replay, the maker is restored to the state it
@@ -1058,7 +1053,7 @@ class LineListMaker:
         self._filters.clear()
 
         # Map filter names to methods
-        _method_map: Dict[str, Callable[..., "LineListMaker"]] = {
+        _method_map: dict[str, Callable[..., LineListMaker]] = {
             "filter_range": self.filter_range,
             "filter_wavelength": self.filter_wavelength,
             "filter_eup": self.filter_eup,
@@ -1100,7 +1095,7 @@ class LineListMaker:
     def _prepare_export_df(
         self,
         extended: bool = False,
-        extra_columns: Optional[Dict[str, Any]] = None,
+        extra_columns: dict[str, Any] | None = None,
         sort_by: str = "lam",
     ) -> pd.DataFrame:
         """Build the DataFrame ready for file export."""

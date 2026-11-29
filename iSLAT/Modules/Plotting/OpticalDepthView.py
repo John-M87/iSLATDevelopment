@@ -16,7 +16,8 @@ The τ display options live in the controller's ``toggle_state`` (see :data:`TAU
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
 
 from iSLAT.Modules.FileHandling.iSLATFileHandling import load_atomic_lines
 
@@ -41,7 +42,7 @@ if TYPE_CHECKING:
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
 
 #: ``toggle_state`` keys (and defaults) for the optical depth display options.
-TAU_OPTION_DEFAULTS: Dict[str, Any] = {
+TAU_OPTION_DEFAULTS: dict[str, Any] = {
     "tau_log_scale": False,         # logarithmic τ axis
     "tau_display_mode": "profile",  # "profile" (τ), "density" (τ per μm), "stem" (per-line τ) or "fraction" (share of total τ)
     "tau_stacked_fill": True,       # stack molecules (False: overlay one line each)
@@ -67,8 +68,8 @@ class OpticalDepthView(FullSpectrumView):
 
     # Save dialog and message (see PlotView.save_figure); the folder is the Full Spectrum view's.
     SAVE_DIALOG_TITLE: str = "Save Optical Depth Figure"
-    SAVE_FILE_SUFFIX: Optional[str] = "optical_depth"
-    SAVE_MESSAGE: Optional[str] = "Optical depth figure saved to: {path}"
+    SAVE_FILE_SUFFIX: str | None = "optical_depth"
+    SAVE_MESSAGE: str | None = "Optical depth figure saved to: {path}"
 
     # ==================================================================
     # Display options (stored in the controller's toggle_state)
@@ -76,7 +77,7 @@ class OpticalDepthView(FullSpectrumView):
     def _tau_option(self, key: str) -> Any:
         return self._pm.toggle_state.get(key, TAU_OPTION_DEFAULTS[key])
 
-    def _tau_plot_kwargs(self) -> Dict[str, Any]:
+    def _tau_plot_kwargs(self) -> dict[str, Any]:
         """The :class:`OpticalDepthSpectrumPlot` keywords for the current options."""
         mode = self._tau_option("tau_display_mode")
         return {
@@ -371,7 +372,7 @@ class OpticalDepthView(FullSpectrumView):
         self,
         molecule_name: str,
         parameter_name: str,
-        current_selection: Optional[Tuple[float, float]] = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """Re-render when a visible molecule's parameter changes."""
         if parameter_name == "is_visible":
@@ -390,10 +391,10 @@ class OpticalDepthView(FullSpectrumView):
         self,
         molecule_name: str,
         is_visible: bool,
-        molecules_dict: "MoleculeDict",
+        molecules_dict: MoleculeDict,
         wave_data: Any,
-        active_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        active_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
         force_rerender: bool = False,
     ) -> None:
         """Re-render: the stacked fills and total τ change with every molecule shown or hidden."""
@@ -426,15 +427,15 @@ class OpticalDepthView(FullSpectrumView):
     # ==================================================================
     def _create_standalone_plot(
         self,
-        wave: "np.ndarray",
-        flux: "np.ndarray",
-        wave_obs: "np.ndarray",
+        wave: np.ndarray,
+        flux: np.ndarray,
+        wave_obs: np.ndarray,
         *,
-        xlim_range: Optional[Tuple[float, float]] = None,
-        n_panels: Optional[int] = None,
+        xlim_range: tuple[float, float] | None = None,
+        n_panels: int | None = None,
     ) -> OpticalDepthSpectrumPlot:
         """Build a fresh (not yet rendered) :class:`OpticalDepthSpectrumPlot` for export."""
-        kw: Dict[str, Any] = dict(
+        kw: dict[str, Any] = dict(
             wave_data=wave,
             flux_data=flux,
             molecules=self._islat.molecules_dict,
@@ -485,8 +486,8 @@ class OpticalDepthView(FullSpectrumView):
 
     def _create_export_plot(
         self,
-        panel_ranges: Optional[Sequence[Tuple[float, float]]] = None,
-        panel_height: Optional[float] = None,
+        panel_ranges: Sequence[tuple[float, float]] | None = None,
+        panel_height: float | None = None,
     ) -> OpticalDepthSpectrumPlot:
         """Build and render the standalone optical depth plot that :meth:`save_figure` writes.
 
@@ -538,7 +539,7 @@ class OpticalDepthView(FullSpectrumView):
             raise
         return standalone
 
-    def _create_panel_export_plot(self, panel_range: Tuple[float, float]) -> OpticalDepthSpectrumPlot:
+    def _create_panel_export_plot(self, panel_range: tuple[float, float]) -> OpticalDepthSpectrumPlot:
         """The optical depth export (:meth:`_create_export_plot`) of the single panel *panel_range*.
 
         :data:`~iSLAT.Modules.Plotting.FullSpectrumView.DEFAULT_PANEL_EXPORT_HEIGHT`

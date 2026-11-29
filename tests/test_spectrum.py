@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for the Spectrum class."""
 
 import numpy as np

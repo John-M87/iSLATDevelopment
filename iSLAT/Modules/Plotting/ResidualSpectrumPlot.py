@@ -8,7 +8,7 @@ Each cell in the stacked layout contains two sub-panels produced by :meth:`_crea
 
 Designed for best-fit comparison plots, works with any model flux array.
 """
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Optional
 
 import numpy as np
 import pandas as pd
@@ -124,11 +124,11 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         Figure size.  Auto-scaled if *None*.
     """
     #: Per-cell Y limits of the spectrum and residual sub-panels (set when rendering).
-    _spec_ylims: Optional[List[Tuple[float, float]]] = None
-    _res_ylims: Optional[List[Tuple[float, float]]] = None
+    _spec_ylims: list[tuple[float, float]] | None = None
+    _res_ylims: list[tuple[float, float]] | None = None
 
     #: The global chi^2 box from :meth:`_render_global_chi2_annotation`, if drawn.
-    _global_chi2_text: Optional[Text] = None
+    _global_chi2_text: Text | None = None
     default_fig_width = 14.0
     legend_fontsize = 7
 
@@ -137,17 +137,17 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         wave_data: np.ndarray,
         flux_data: np.ndarray,
         model_flux: np.ndarray,
-        error_data: Optional[np.ndarray] = None,
-        model_components: Optional[List[Dict[str, Any]]] = None,
+        error_data: np.ndarray | None = None,
+        model_components: list[dict[str, Any]] | None = None,
         molecules: Optional["MoleculeDict"] = None,
-        model_wave: Optional[np.ndarray] = None,
-        model_flux_hires: Optional[np.ndarray] = None,
+        model_wave: np.ndarray | None = None,
+        model_flux_hires: np.ndarray | None = None,
         match_pixel_sampling: bool = False,
-        line_list: Optional[pd.DataFrame] = None,
-        atomic_lines: Optional[pd.DataFrame] = None,
+        line_list: pd.DataFrame | None = None,
+        atomic_lines: pd.DataFrame | None = None,
         n_panels: int = 5,
-        step: Optional[float] = None,
-        xlim_range: Optional[Tuple[float, float]] = None,
+        step: float | None = None,
+        xlim_range: tuple[float, float] | None = None,
         ymax_factor: float = 0.2,
         residual_height_ratio: float = 0.3,
         uniform_ylim_spectra: bool = False,
@@ -155,12 +155,12 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         show_chi2_per_panel: bool = True,
         show_total_chi2: bool = True,
         n_free_params: int = 0,
-        excluded_ranges: Optional[List[Tuple[float, float]]] = None,
-        exclude_lines_half_width: Optional[float] = None,
-        noise_floor: Optional[float] = None,
-        continuum_c0: Optional[float] = None,
-        continuum_c1: Optional[float] = None,
-        lam_ref: Optional[float] = None,
+        excluded_ranges: list[tuple[float, float]] | None = None,
+        exclude_lines_half_width: float | None = None,
+        noise_floor: float | None = None,
+        continuum_c0: float | None = None,
+        continuum_c1: float | None = None,
+        lam_ref: float | None = None,
         **kwargs,
     ):
         # -- Initialise the FullSpectrumPlot base ---------------------
@@ -282,10 +282,10 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         flux: np.ndarray,
         model_raw: np.ndarray,
         model_adj: np.ndarray,
-        error_raw: Optional[np.ndarray],
-        error_adj: Optional[np.ndarray],
+        error_raw: np.ndarray | None,
+        error_adj: np.ndarray | None,
         fit_mask: np.ndarray,
-    ) -> Tuple[float, float, int]:
+    ) -> tuple[float, float, int]:
         """Compute raw and adjusted chi^2 over the given fit mask.
 
         Parameters
@@ -356,7 +356,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         return f"$\\chi^2_\\nu = {chi2_adj / dof:.2f}$"
 
     # ------------------------------------------------------------------
-    def _residual_ylim_fn(self, mask: np.ndarray) -> Tuple[float, float]:
+    def _residual_ylim_fn(self, mask: np.ndarray) -> tuple[float, float]:
         """Residual sub-panel limits (see :func:`residual_ylim`)."""
         error = self._error_adj[mask] if self._error_adj is not None else None
         return residual_ylim(self.flux_data[mask], self._model_flux_adj[mask], error)
@@ -371,7 +371,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         xmax: float,
         gs_slot: "SubplotSpec",
         **kwargs,
-    ) -> List[SpectralPanel]:
+    ) -> list[SpectralPanel]:
         """Create a spectrum + residual panel pair for the given row.
 
         Uses a nested ``GridSpecFromSubplotSpec`` to split the allocated slot into two sub-rows with configurable height ratios.
@@ -541,22 +541,22 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         )
 
     # ------------------------------------------------------------------
-    def _apply_cell_ylims(self, idx: int, cell_panels: List[SpectralPanel]) -> None:
+    def _apply_cell_ylims(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
         for panel, ylims in zip(cell_panels, (self._spec_ylims, self._res_ylims)):
             if ylims is not None and idx < len(ylims):
                 panel.ax.set_ylim(*ylims[idx])
 
-    def _style_cell(self, cell_panels: List[SpectralPanel], is_last: bool) -> None:
+    def _style_cell(self, cell_panels: list[SpectralPanel], is_last: bool) -> None:
         self._style_cell_axes(cell_panels[0].ax, is_bottom=False, is_last=is_last)
         self._style_residual_axes(cell_panels[1].ax, is_last)
 
-    def _draw_cell_gaps(self, cell_panels: List[SpectralPanel]) -> None:
+    def _draw_cell_gaps(self, cell_panels: list[SpectralPanel]) -> None:
         """Both sub-panels mark the spectrum's gaps."""
         shared_gaps = cell_panels[0].detect_gaps()
         for panel in cell_panels:
             panel.draw_gap_indicators(gaps=shared_gaps)
 
-    def _annotate_cell(self, idx: int, cell_panels: List[SpectralPanel]) -> None:
+    def _annotate_cell(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
         """Line marks, model components, the continuum offset, exclusion shading and the panel's chi^2."""
         super()._annotate_cell(idx, cell_panels)
         fg = self._get_theme_value("foreground", "black")
@@ -753,7 +753,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
     # ------------------------------------------------------------------
     # Render hooks
     # ------------------------------------------------------------------
-    def _prepare_render(self) -> Dict[str, Any]:
+    def _prepare_render(self) -> dict[str, Any]:
         """Add the residual sub-panels' limits and reset the chi^2 accumulators.
 
         The spectrum sub-panels share :class:`FullSpectrumPlot`'s cache and limits.
@@ -780,7 +780,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         self._total_n_points = 0
         return cell_kwargs
 
-    def _legend_entries(self) -> Optional[Tuple[List[str], List[str]]]:
+    def _legend_entries(self) -> tuple[list[str], list[str]] | None:
         """The molecules, or with none the labelled :attr:`model_components`."""
         labels, colors = super()._legend_entries()
         if not labels and self.model_components:
@@ -805,7 +805,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         self.model_flux = np.asarray(model_flux)
 
     def set_model_components(
-        self, components: List[Dict[str, Any]]
+        self, components: list[dict[str, Any]]
     ) -> None:
         """Replace the model component list.
 
@@ -817,8 +817,8 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
         )
 
     def _resample_components_to_data_grid(
-        self, components: Optional[List[Dict[str, Any]]]
-    ) -> Optional[List[Dict[str, Any]]]:
+        self, components: list[dict[str, Any]] | None
+    ) -> list[dict[str, Any]] | None:
         """Resample model components onto :attr:`wave_data`.
 
         Returns *components* unchanged unless
@@ -834,7 +834,7 @@ class ResidualSpectrumPlot(FullSpectrumPlot):
 
         from iSLAT.Modules.DataProcessing.spectral_utils import spectres
 
-        resampled: List[Dict[str, Any]] = []
+        resampled: list[dict[str, Any]] = []
         for comp in components:
             c_wave = np.asarray(comp["wave"], dtype=float)
             c_flux = np.asarray(comp["flux"], dtype=float)

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """iSLATPlot passes model changes to views attached from other windows.
 
 The main window shows one view at a time (``active_view``); views shown in

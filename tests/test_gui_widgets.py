@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for GUI widget and utility classes.
 
 Tkinter widgets require a Tk root. Every test that needs one uses the

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The views' Save Figure dialog offers PDF, PNG and SVG; the selected type decides the format."""
 
 import matplotlib

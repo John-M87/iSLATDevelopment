@@ -1,7 +1,7 @@
 import datetime
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, List, Optional, Tuple, Union
+from typing import TYPE_CHECKING
 
 from .FileHandling.line_data_writer import write_line_data
 from .FileHandling.partition_function_writer import write_partition_function
@@ -166,7 +166,7 @@ def get_Hitran_data(Molecule_name, isotopologue_number, min_vu, max_vu):
         print(f"Error: {error_msg}")
         raise RuntimeError(error_msg) from e
 
-def _parse_header_overrides(header: "Optional[pd.DataFrame]") -> dict:
+def _parse_header_overrides(header: "pd.DataFrame | None") -> dict:
     """Extract non-None values from a single-row header DataFrame into a plain dict."""
     if header is None or header.empty:
         return {}
@@ -177,7 +177,7 @@ def _parse_header_overrides(header: "Optional[pd.DataFrame]") -> dict:
     }
 
 def write_par_file(
-    file_path: Union[str, Path],
+    file_path: str | Path,
     mol: str,
     base_mol: str,
     isotopologue: int,
@@ -185,7 +185,7 @@ def write_par_file(
     qdata: "pd.DataFrame",
     M: int,
     G: int,
-    header: "Optional[pd.DataFrame]" = None,
+    header: "pd.DataFrame | None" = None,
 ) -> None:
     """Write HITRAN line data and partition function to a .par file.
 
@@ -245,17 +245,17 @@ def write_par_file(
         fh = write_line_data(fh, Htbl)
 
 def download_hitran_data(
-    mols: List[str],
-    basem: List[str],
-    isot: List[int],
-    save_folder: Optional[str] = None,
+    mols: list[str],
+    basem: list[str],
+    isot: list[int],
+    save_folder: str | None = None,
     min_wave: float = 0.3,
     max_wave: float = 1000.0,
-    min_vu: Optional[float] = None,
-    max_vu: Optional[float] = None,
+    min_vu: float | None = None,
+    max_vu: float | None = None,
     overwrite: bool = False,
-    file_names: Optional[List[Optional[str]]] = None,
-) -> List[Tuple]:
+    file_names: list[str | None] | None = None,
+) -> list[tuple]:
     """Download HITRAN line data and write .par files for the requested molecules.
 
     Parameters
@@ -293,7 +293,7 @@ def download_hitran_data(
         List of ``(base_mol, mol, isot)`` tuples for molecules that
         could not be downloaded.
     """
-    missed_mols: List[Tuple] = []
+    missed_mols: list[tuple] = []
 
     # Derive wavenumber bounds from wavelength when not explicitly given
     if min_vu is None:
@@ -312,18 +312,18 @@ def download_hitran_data(
 
     for mol, bm, iso, file_name in zip(mols, basem, isot, file_names):
         if file_name is None:
-            file_name = "data_Hitran_{:}.par".format(mol)
+            file_name = f"data_Hitran_{mol}.par"
         file_path: str = os.path.join(save_folder, file_name)
 
         if os.path.exists(file_path) and not overwrite:
-            print("File already exists for mol: {:}. Skipping.".format(mol))
+            print(f"File already exists for mol: {mol}. Skipping.")
             continue
 
-        print("Downloading data for mol: {:}".format(mol))
+        print(f"Downloading data for mol: {mol}")
         try:
             Htbl, qdata, M, G = get_Hitran_data(bm, iso, min_vu, max_vu)
             write_par_file(file_path, mol, bm, iso, Htbl, qdata, M, G)
-            print("Data for Mol: {:} downloaded and saved.".format(mol))
+            print(f"Data for Mol: {mol} downloaded and saved.")
             
         except (ValueError, RuntimeError) as e:
             print(f"Skipping molecule {mol}: {str(e)}")

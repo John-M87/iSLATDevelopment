@@ -22,8 +22,9 @@ import queue
 import threading
 import tkinter as tk
 import tkinter.ttk as ttk
+from collections.abc import Sequence
 from tkinter import filedialog, messagebox
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 import pandas as pd
 
@@ -47,7 +48,7 @@ _POLL_MS = 50
 # ----------------------------------------------------------------------
 # Logic (no Tk) - also used by the tests
 # ----------------------------------------------------------------------
-def selection_range(main_plot: Any) -> Optional[Tuple[float, float]]:
+def selection_range(main_plot: Any) -> tuple[float, float] | None:
     """The wavelength range selected on the plot, ``(low, high)``, or ``None``."""
     selection = getattr(main_plot, "current_selection", None)
     if not selection or len(selection) < 2:
@@ -58,7 +59,7 @@ def selection_range(main_plot: Any) -> Optional[Tuple[float, float]]:
         return None
 
 
-def view_range(main_plot: Any) -> Optional[Tuple[float, float]]:
+def view_range(main_plot: Any) -> tuple[float, float] | None:
     """The wavelength range shown on the main plot, ``(low, high)``, or ``None``."""
     ax = getattr(main_plot, "ax1", None)
     if ax is None:
@@ -69,7 +70,7 @@ def view_range(main_plot: Any) -> Optional[Tuple[float, float]]:
         return None
 
 
-def initial_range(main_plot: Any) -> Optional[Tuple[float, float]]:
+def initial_range(main_plot: Any) -> tuple[float, float] | None:
     """The plot selection when there is one, otherwise the plotted range."""
     return selection_range(main_plot) or view_range(main_plot)
 
@@ -114,7 +115,7 @@ def export_basename(result: LineSearchResult) -> str:
     return f"lines_{format_wavelength(result.lam_min)}-{format_wavelength(result.lam_max)}um"
 
 
-def error_report(errors: Dict[str, str], limit: int = 3) -> str:
+def error_report(errors: dict[str, str], limit: int = 3) -> str:
     """Short description of the files that could not be searched."""
     if not errors:
         return ""
@@ -125,7 +126,7 @@ def error_report(errors: Dict[str, str], limit: int = 3) -> str:
     return text + "."
 
 
-def add_paths(current: Sequence[str], new: Sequence[str]) -> Tuple[List[str], int, int]:
+def add_paths(current: Sequence[str], new: Sequence[str]) -> tuple[list[str], int, int]:
     """*current* with the searchable files of *new* appended.
 
     Returns ``(paths, n_added, n_skipped)``; files already in *current* are
@@ -156,17 +157,17 @@ class LineSearchWindow:
 
     # Class-level registries, keyed by id(islat): the open window, and the
     # file list (remembered for the session when the window is closed).
-    _instances: Dict[int, "LineSearchWindow"] = {}
-    _session_files: Dict[int, List[str]] = {}
+    _instances: dict[int, LineSearchWindow] = {}
+    _session_files: dict[int, list[str]] = {}
 
     @classmethod
     def open(
         cls,
         parent: tk.Widget,
         islat: Any,
-        theme: Optional[Dict[str, Any]] = None,
+        theme: dict[str, Any] | None = None,
         main_plot: Any = None,
-    ) -> "LineSearchWindow":
+    ) -> LineSearchWindow:
         """Open (or raise) the line search window for *islat*.
 
         A window that is already open takes the range selected on the plot
@@ -190,7 +191,7 @@ class LineSearchWindow:
         cls._instances[key] = instance
         return instance
 
-    def __init__(self, parent: tk.Widget, islat: Any, theme: Dict[str, Any],
+    def __init__(self, parent: tk.Widget, islat: Any, theme: dict[str, Any],
                  main_plot: Any = None) -> None:
         self._parent = parent
         self._islat = islat
@@ -202,12 +203,12 @@ class LineSearchWindow:
         if key not in LineSearchWindow._session_files:
             LineSearchWindow._session_files[key] = molecule_line_list_files(
                 getattr(islat, "molecules_dict", None))
-        self._files: List[str] = list(LineSearchWindow._session_files[key])
+        self._files: list[str] = list(LineSearchWindow._session_files[key])
 
         # Search state (the worker thread only touches the queue and the event)
-        self._queue: Optional[queue.Queue] = None
-        self._cancel: Optional[threading.Event] = None
-        self._poll_id: Optional[str] = None
+        self._queue: queue.Queue | None = None
+        self._cancel: threading.Event | None = None
+        self._poll_id: str | None = None
 
         self._win = tk.Toplevel(parent)
         self._win.title("Find Lines in Range")
@@ -332,7 +333,7 @@ class LineSearchWindow:
         self._min_var.set(format_wavelength(low))
         self._max_var.set(format_wavelength(high))
 
-    def get_range(self) -> Tuple[float, float]:
+    def get_range(self) -> tuple[float, float]:
         """The range in the fields, ``(low, high)``; raises ``ValueError`` if invalid."""
         return normalize_range(self._min_var.get(), self._max_var.get())
 
@@ -368,7 +369,7 @@ class LineSearchWindow:
     # Files
     # ------------------------------------------------------------------
     @property
-    def files(self) -> List[str]:
+    def files(self) -> list[str]:
         """The files that will be searched, in list order."""
         return list(self._files)
 

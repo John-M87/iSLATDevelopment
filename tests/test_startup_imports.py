@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Starting the GUI must not import scipy or lmfit.
 
 Together they add ~2 s to startup.  The code that needs them (line fits,

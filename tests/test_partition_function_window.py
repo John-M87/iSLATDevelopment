@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Partition function viewer / extender window (control-panel right-click)."""
 
 import matplotlib

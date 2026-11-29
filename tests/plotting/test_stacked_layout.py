@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for StackedSpectralPanel panel-layout computation."""
 
 import matplotlib

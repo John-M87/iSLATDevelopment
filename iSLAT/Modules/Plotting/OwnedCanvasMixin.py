@@ -26,7 +26,7 @@ Usage::
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 try:
     from .HoldableCanvas import HoldableFigureCanvasTkAgg as _FigureCanvasTkAgg
@@ -37,17 +37,17 @@ from iSLAT.Modules.GUI.KeyBindings import with_shortcut
 from iSLAT.Modules.GUI.TrackpadNavigation import attach_trackpad_navigation, is_right_click
 
 #: Pack options of a view's canvas widget inside its parent frame.
-CANVAS_PACK_OPTIONS: Dict[str, Any] = {"fill": "both", "expand": True, "padx": 0, "pady": 0}
+CANVAS_PACK_OPTIONS: dict[str, Any] = {"fill": "both", "expand": True, "padx": 0, "pady": 0}
 
 
 #: Views with a key that switches to them (from any other view).
-_VIEW_SHORTCUT_ACTIONS: Dict[str, str] = {
+_VIEW_SHORTCUT_ACTIONS: dict[str, str] = {
     "Three Panel": "toggle_three_panel",
     "Full Spectrum": "toggle_full_spectrum",
 }
 
 
-def add_view_switch_items(menu: Any, pm: Any, names: Tuple[str, ...]) -> None:
+def add_view_switch_items(menu: Any, pm: Any, names: tuple[str, ...]) -> None:
     """Add a "Switch to <name> View" item for each of *names* except *pm*'s active view."""
     if pm is None:
         return
@@ -85,7 +85,7 @@ class OwnedCanvasMixin:
     """Canvas lifecycle for :class:`PlotView` subclasses that own their figure."""
 
     #: matplotlib connection id of the right-click handler on the current canvas.
-    _right_click_cid: Optional[int] = None
+    _right_click_cid: int | None = None
 
     # ------------------------------------------------------------------
     # Canvas lifecycle

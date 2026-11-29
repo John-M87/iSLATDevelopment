@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for OpticalDepthPanel and OpticalDepthSpectrumPlot."""
 
 import matplotlib

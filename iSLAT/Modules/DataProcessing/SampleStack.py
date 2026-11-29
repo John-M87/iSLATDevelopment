@@ -25,29 +25,30 @@ from __future__ import annotations
 
 import math
 import os
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 import numpy as np
 
 #: Sample override keys (``ControlPanelFields.json`` global fields) and the
 #: :class:`MoleculeDict` property each one sets.  Used when no field
 #: configuration is available.
-DEFAULT_OVERRIDE_PROPERTIES: Dict[str, str] = {
+DEFAULT_OVERRIDE_PROPERTIES: dict[str, str] = {
     "distance": "global_distance",
     "stellar_rv": "global_stellar_rv",
     "model_pixel_res": "global_model_pixel_res",
 }
 
 #: Global settings copied from the live molecules into every separate set.
-_SHARED_GLOBALS: Tuple[str, ...] = (
+_SHARED_GLOBALS: tuple[str, ...] = (
     "global_wavelength_range",
     "global_intensity_calculation_method",
     "match_spectral_sampling",
 )
 
 #: Parameters (Molecule attributes) copied from a live molecule into its copy.
-_COPIED_PARAMETERS: Tuple[str, ...] = (
+_COPIED_PARAMETERS: tuple[str, ...] = (
     "temp", "n_mol", "radius", "fwhm", "broad",
     "rv_shift", "keplerian_fwhm", "instrumental_profile_key",
 )
@@ -84,30 +85,30 @@ class SampleSpectrum:
     overrides : dict
         The entry's global overrides (override key -> value).
     """
-    path: Optional[str]
+    path: str | None
     name: str
     wave_obs: np.ndarray
     wave: np.ndarray
     flux: np.ndarray
-    err: Optional[np.ndarray]
+    err: np.ndarray | None
     molecules: Any
     is_active: bool = False
     parameter_source: str = "shared"
-    param_file: Optional[str] = None
-    overrides: Dict[str, float] = field(default_factory=dict)
+    param_file: str | None = None
+    overrides: dict[str, float] = field(default_factory=dict)
 
 
 # ----------------------------------------------------------------------
 # Small helpers
 # ----------------------------------------------------------------------
-def same_path(a: Optional[str], b: Optional[str]) -> bool:
+def same_path(a: str | None, b: str | None) -> bool:
     """``True`` when *a* and *b* name the same file (case / separator insensitive on Windows)."""
     if not a or not b:
         return False
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
-def spectrum_display_name(path: Optional[str]) -> str:
+def spectrum_display_name(path: str | None) -> str:
     """The file name of *path* without its extension (``"spectrum"`` when unknown)."""
     if not path:
         return "spectrum"
@@ -122,7 +123,7 @@ def _close(a: Any, b: Any) -> bool:
         return a == b
 
 
-def _file_signature(path: Optional[str]) -> Tuple[Any, ...]:
+def _file_signature(path: str | None) -> tuple[Any, ...]:
     """``(path, mtime_ns, size)`` so a changed file is detected; ``(path,)`` when it cannot be read."""
     try:
         st = os.stat(path)
@@ -131,7 +132,7 @@ def _file_signature(path: Optional[str]) -> Tuple[Any, ...]:
         return (path,)
 
 
-def sample_signature(islat: Any) -> Tuple[Any, ...]:
+def sample_signature(islat: Any) -> tuple[Any, ...]:
     """A value that changes whenever the stacked sample would change.
 
     Covers the loaded spectrum and, for every other sample entry, its file,
@@ -162,7 +163,7 @@ def load_sample_spectrum(
     path: str,
     wave_scale: float = 1.0,
     flux_scale: float = 1.0,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Read a spectrum file the way :meth:`iSLAT.load_spectrum` does.
 
     Returns observer-frame ``(wave, flux, err)``.  The wavelengths and flux
@@ -191,7 +192,7 @@ def load_sample_spectrum(
     return wave, flux, err
 
 
-def molecule_save_row(molecule: Any, distance: float, stellar_rv: float) -> Dict[str, Any]:
+def molecule_save_row(molecule: Any, distance: float, stellar_rv: float) -> dict[str, Any]:
     """A parameter-file row (molsave CSV format) describing *molecule*'s current parameters."""
     name = getattr(molecule, "name", "molecule")
     row = {
@@ -277,7 +278,7 @@ def _sync_display(molecules: Any, live: Any) -> bool:
 @dataclass
 class _ParameterSet:
     kind: str                 # "file" or "current"
-    signature: Tuple[Any, ...]
+    signature: tuple[Any, ...]
     molecules: Any
 
 
@@ -296,20 +297,20 @@ class SampleStackBuilder:
 
     def __init__(
         self,
-        molecule_dict_factory: Optional[Callable[..., Any]] = None,
-        spectrum_loader: Optional[Callable[..., Tuple[np.ndarray, np.ndarray, np.ndarray]]] = None,
+        molecule_dict_factory: Callable[..., Any] | None = None,
+        spectrum_loader: Callable[..., tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None,
     ) -> None:
         self._factory = molecule_dict_factory
         self._loader = spectrum_loader or load_sample_spectrum
-        self._spectra: Dict[str, Tuple[Tuple[Any, ...], Tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
-        self._sets: Dict[str, _ParameterSet] = {}
+        self._spectra: dict[str, tuple[tuple[Any, ...], tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
+        self._sets: dict[str, _ParameterSet] = {}
         #: Problems met by the last :meth:`build` (one message per skipped entry).
-        self.warnings: List[str] = []
+        self.warnings: list[str] = []
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
-    def build(self, islat: Any) -> List[SampleSpectrum]:
+    def build(self, islat: Any) -> list[SampleSpectrum]:
         """Return one :class:`SampleSpectrum` per spectrum of *islat*'s sample, in sample order.
 
         Without a sample (or when the loaded spectrum is not part of it) the
@@ -329,7 +330,7 @@ class SampleStackBuilder:
         wave_scale = float(settings.get("wave_data_scalar", 1.0) or 1.0)
         flux_scale = float(settings.get("flux_data_scalar", 1.0) or 1.0)
 
-        entries: List[SampleSpectrum] = []
+        entries: list[SampleSpectrum] = []
         used: set = set()
         active_added = False
         for path in sample:
@@ -381,7 +382,7 @@ class SampleStackBuilder:
     # Entries
     # ------------------------------------------------------------------
     @staticmethod
-    def _active_entry(islat: Any, path: Optional[str]) -> SampleSpectrum:
+    def _active_entry(islat: Any, path: str | None) -> SampleSpectrum:
         live = getattr(islat, "molecules_dict", None)
         wave_obs = np.array(getattr(islat, "wave_data_original", getattr(islat, "wave_data", [])), dtype=float, copy=True)
         wave = live.apply_stellar_rv(wave_obs) if live is not None else wave_obs
@@ -412,7 +413,7 @@ class SampleStackBuilder:
     # Parameter sets
     # ------------------------------------------------------------------
     @staticmethod
-    def _override_properties(islat: Any) -> Dict[str, str]:
+    def _override_properties(islat: Any) -> dict[str, str]:
         """Override key -> MoleculeDict property, from the GUI's global field configuration."""
         getter = getattr(islat, "_get_global_fields_config", None)
         if callable(getter):
@@ -431,12 +432,12 @@ class SampleStackBuilder:
     def _parameter_set(
         self,
         key: str,
-        param_file: Optional[str],
-        overrides: Dict[str, Any],
+        param_file: str | None,
+        overrides: dict[str, Any],
         live: Any,
-        properties: Dict[str, str],
+        properties: dict[str, str],
         islat: Any,
-    ) -> Tuple[Any, str]:
+    ) -> tuple[Any, str]:
         """Return ``(molecules, source)`` for a non-active sample entry."""
         effective = {
             properties[k]: float(v) for k, v in overrides.items() if k in properties
@@ -488,7 +489,7 @@ class SampleStackBuilder:
         return MoleculeDict()
 
     @staticmethod
-    def _initial_parameters(islat: Any) -> Dict[str, Any]:
+    def _initial_parameters(islat: Any) -> dict[str, Any]:
         try:
             params = getattr(islat, "initial_molecule_parameters", None)
             return dict(params) if params else {}
@@ -531,7 +532,7 @@ class SampleStackBuilder:
             raise ValueError(f"could not load the molecules of {os.path.basename(param_file)}")
         return molecules
 
-    def _sync_file_set(self, molecules: Any, live: Any, effective: Dict[str, float]) -> None:
+    def _sync_file_set(self, molecules: Any, live: Any, effective: dict[str, float]) -> None:
         self._share_globals(molecules, live)
         if live is not None and "global_model_pixel_res" not in effective:
             _set_global(molecules, "global_model_pixel_res", getattr(live, "global_model_pixel_res", None))
@@ -540,7 +541,7 @@ class SampleStackBuilder:
         if _sync_display(molecules, live):
             molecules._clear_all_caches()
 
-    def _sync_current_set(self, molecules: Any, live: Any, effective: Dict[str, float], islat: Any) -> None:
+    def _sync_current_set(self, molecules: Any, live: Any, effective: dict[str, float], islat: Any) -> None:
         """Make *molecules* a copy of the live molecules with the overrides in *effective* applied."""
         self._share_globals(molecules, live)
         for prop in ("global_model_pixel_res", "global_distance", "global_stellar_rv"):

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """StackedPanelLayoutEngine: tight margins and equal cells for the full-spectrum style plots.
 
 The stacked plots used fixed fractional margins (6 % left / right, 7 % top,

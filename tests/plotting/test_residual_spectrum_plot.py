@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for ResidualSpectrumPlot, n_panels integration, and stacking."""
 
 import matplotlib

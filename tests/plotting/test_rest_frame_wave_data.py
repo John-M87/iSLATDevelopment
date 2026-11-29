@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Three Panel refreshes keep ``islat.wave_data`` when the rest-frame wavelengths are unchanged.
 
 With a non-zero stellar RV, ``MoleculeDict.apply_stellar_rv`` returns a new

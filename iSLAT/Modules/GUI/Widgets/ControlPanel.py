@@ -2,8 +2,6 @@
 import platform
 import tkinter as tk
 from tkinter import colorchooser, messagebox, simpledialog, ttk
-from typing import Optional
-
 
 from iSLAT.Modules.DataTypes.Molecule import Molecule
 from iSLAT.Modules.Debug import debug_config
@@ -1340,7 +1338,7 @@ class ControlPanel(ttk.Frame):
             except (ValueError, AttributeError):
                 pass
 
-    def advance_plot_start(self, extra_amount: Optional[float] = None):
+    def advance_plot_start(self, extra_amount: float | None = None):
         """Add the current plot range to the plot start value."""
         try:
             start = float(self.plot_start_var.get())
@@ -1353,7 +1351,7 @@ class ControlPanel(ttk.Frame):
         except (ValueError, AttributeError):
             pass
 
-    def retreat_plot_start(self, extra_amount: Optional[float] = None):
+    def retreat_plot_start(self, extra_amount: float | None = None):
         """Subtract the current plot range from the plot start value."""
         try:
             start = float(self.plot_start_var.get())

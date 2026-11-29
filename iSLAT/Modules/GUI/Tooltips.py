@@ -23,7 +23,7 @@ def _resolve_tooltip_colors(explicit_bg=None, explicit_fg=None):
     fg = explicit_fg or theme.get("tooltip_foreground") or _LIGHT_DEFAULTS["tooltip_foreground"]
     return bg, fg
 
-class ToolTip(object):
+class ToolTip:
     def __init__(self, widget, text, bg=None, fg=None):
         self.widget = widget
         self.text = text

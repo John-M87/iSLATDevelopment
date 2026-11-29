@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the ControlBus / ControlField view-registration protocol.
 
 Covers:

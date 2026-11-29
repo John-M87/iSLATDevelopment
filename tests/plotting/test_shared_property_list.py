@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """One shared line-property list for the population diagram and the line-list filter.
 
 The population diagram's X / Y axes, color-by and marker shape (all in the one

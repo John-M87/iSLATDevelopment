@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """SampleStackBuilder: the sample's spectra, each with the parameter set the Sample Manager gives it.
 
 Uses real CO molecules (HITRAN line list) over a narrow range, so the

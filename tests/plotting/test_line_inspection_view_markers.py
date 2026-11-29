@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Line markers of the standalone Line Inspection view: threshold, labels and colors."""
 
 import importlib

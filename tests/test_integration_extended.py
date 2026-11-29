@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Extended integration tests that exercise multi-module workflows.
 
 These tests go beyond single-class unit tests to validate the interactions

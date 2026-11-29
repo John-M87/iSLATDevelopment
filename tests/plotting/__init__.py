@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Shared fixtures and helpers for the plotting test suite.
 
 All matplotlib work is done with the non-interactive 'Agg' backend
@@ -24,9 +23,9 @@ def make_wave_flux(
     wmin: float = 10.0,
     wmax: float = 20.0,
     n: int = 500,
-    gap: Optional[Tuple[float, float]] = None,
+    gap: tuple[float, float] | None = None,
     seed: int = 42,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Generate synthetic wave, flux, and error arrays.
 
     If *gap* is given as ``(lo, hi)`` the flux values in that range
@@ -43,7 +42,7 @@ def make_wave_flux(
     return wave, flux, err
 
 
-def make_atomic_lines(waves: List[float]) -> pd.DataFrame:
+def make_atomic_lines(waves: list[float]) -> pd.DataFrame:
     return pd.DataFrame({
         "wave": waves,
         "species": [f"Ion{i}" for i in range(len(waves))],
@@ -51,7 +50,7 @@ def make_atomic_lines(waves: List[float]) -> pd.DataFrame:
     })
 
 
-def make_line_list(waves: List[float]) -> pd.DataFrame:
+def make_line_list(waves: list[float]) -> pd.DataFrame:
     return pd.DataFrame({
         "wave": waves,
         "species": [f"Sp{i}" for i in range(len(waves))],

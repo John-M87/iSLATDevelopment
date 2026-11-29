@@ -29,7 +29,6 @@ from __future__ import annotations
 import platform
 import subprocess
 from dataclasses import dataclass
-from typing import Optional
 
 import matplotlib
 
@@ -118,7 +117,7 @@ class _DisplayConfig:
     lines_antialiased: bool
 
     # Tk / GUI hints
-    tk_scaling: Optional[float]  # Value to pass to root.tk.call('tk', 'scaling', ...)
+    tk_scaling: float | None  # Value to pass to root.tk.call('tk', 'scaling', ...)
 
 def _build_config() -> _DisplayConfig:
     """Build the display configuration from detected system capabilities."""
@@ -144,7 +143,7 @@ def _build_config() -> _DisplayConfig:
     # --- Tk scaling ---
     # On macOS the TkAgg backend already respects Retina automatically.
     # On Windows / Linux we may need to nudge Tk's internal scaling.
-    tk_scaling: Optional[float] = None
+    tk_scaling: float | None = None
     system = platform.system()
     if system == "Windows" and scale > 1.0 or system == "Linux" and scale > 1.0:
         tk_scaling = scale

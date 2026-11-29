@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the interaction between the LineInspection panel and the
 PopulationDiagram panel as coordinated by ThreePanelView.
 

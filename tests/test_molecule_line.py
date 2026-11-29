@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for MoleculeLine and LineDataView."""
 
 import numpy as np

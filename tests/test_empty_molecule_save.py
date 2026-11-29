@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Starting iSLAT with no molecules, e.g. after deleting them all and reopening.
 
 Deleting every molecule saves a molecules file with only the header row.  On

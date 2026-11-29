@@ -7,7 +7,7 @@ import os
 import platform
 import sys
 import threading
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 #: Modules imported on the background thread: everything the startup needs
 #: after the dialog (the iSLAT class, the plotting package, the GUI).
@@ -49,7 +49,7 @@ class BackgroundImports:
 
     def __init__(self, modules: Iterable[str] = HEAVY_MODULES):
         self.modules = tuple(modules)
-        self.error: Optional[BaseException] = None
+        self.error: BaseException | None = None
         self._thread = threading.Thread(target=self._run, name="iSLAT-imports", daemon=True)
 
     def start(self) -> "BackgroundImports":
@@ -69,7 +69,7 @@ class BackgroundImports:
         if self.error is not None:
             raise self.error
 
-def configured_default_spectrum() -> Optional[str]:
+def configured_default_spectrum() -> str | None:
     """The ``default_spectra_file_to_load`` user setting, read without loading iSLAT.
 
     Read from UserSettings.json, or DefaultUserSettings.json when there is no
@@ -86,7 +86,7 @@ def configured_default_spectrum() -> Optional[str]:
     settings_file = user_file if os.path.exists(user_file) else \
         os.path.join(user_configuration_file_path, default_user_settings_file_name)
     try:
-        with open(settings_file, "r") as fh:
+        with open(settings_file) as fh:
             return json.load(fh).get("default_spectra_file_to_load") or None
     except (OSError, ValueError, AttributeError):
         return None

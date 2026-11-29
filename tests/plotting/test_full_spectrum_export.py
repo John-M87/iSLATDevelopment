@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Full-spectrum export: GUI toggle-state sync and figure-size overrides."""
 
 import matplotlib

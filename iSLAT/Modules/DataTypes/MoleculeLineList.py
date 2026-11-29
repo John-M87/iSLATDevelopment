@@ -2,7 +2,7 @@ import os
 from bisect import bisect_left, bisect_right
 from collections import namedtuple
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar, Dict, List, NamedTuple, Optional, Union
+from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Optional
 
 import numpy as np
 
@@ -129,7 +129,7 @@ _NUMERIC_DEFAULTS = (('nr', 0), ('lam', 0.0), ('freq', 0.0), ('a_stein', 0.0),
                      ('e_up', 0.0), ('e_low', 0.0), ('g_up', 0), ('g_low', 0))
 
 
-def _encode_labels(labels: List[str]) -> np.ndarray:
+def _encode_labels(labels: list[str]) -> np.ndarray:
     """Encode label strings as a byte-string array at least ``_LABEL_WIDTH`` wide.
 
     ASCII labels (all HITRAN / ExoMol .par labels) are converted in one
@@ -182,7 +182,7 @@ def _with_str_labels(data: np.ndarray) -> np.ndarray:
     return out
 
 
-def _build_line_array(lines_data: List[dict]) -> np.ndarray:
+def _build_line_array(lines_data: list[dict]) -> np.ndarray:
     """Structured line array from a list of line dicts (missing keys get defaults)."""
     if not lines_data:
         return np.empty(0, dtype=_LINE_DTYPE)
@@ -225,13 +225,13 @@ class MoleculeLineList(WavelengthRangeMixin):
                  '_header_names', '_header_read', '_species_override')
     
     # Class-level reader registry — populated lazily to avoid circular imports
-    _reader_registry: ClassVar[Dict[str, Any]] = {}
+    _reader_registry: ClassVar[dict[str, Any]] = {}
     
-    def __init__(self, molecule_id: Optional[str] = None, filename: Optional[str | Path] = None, 
-                 lines_data: Optional[List[dict]] = None,
-                 wavelength_range: Optional[tuple] = None,
-                 format: Optional[str] = None,
-                 extra_fields: Optional[Dict[str, list]] = None):
+    def __init__(self, molecule_id: str | None = None, filename: str | Path | None = None, 
+                 lines_data: list[dict] | None = None,
+                 wavelength_range: tuple | None = None,
+                 format: str | None = None,
+                 extra_fields: dict[str, list] | None = None):
         """
         Initialize a MoleculeLineList object.
 
@@ -257,7 +257,7 @@ class MoleculeLineList(WavelengthRangeMixin):
             *lines_data*.  Preserved through round-trips.
         """
         self.molecule_id = molecule_id
-        self.lines: List[Any] = []
+        self.lines: list[Any] = []
         self.partition_function = None
         self._data_loaded = False
         self._filename = filename
@@ -266,16 +266,16 @@ class MoleculeLineList(WavelengthRangeMixin):
         self._molar_mass = None
         self._wavelength_range = wavelength_range
         self._filtered_raw_data = None
-        self._extra_fields: Dict[str, list] = extra_fields or {}
-        self._source_format: Optional[str] = format
+        self._extra_fields: dict[str, list] = extra_fields or {}
+        self._source_format: str | None = format
         # Wavelength order of _raw_lines_data (_LAM_* value); None = not yet known.
-        self._lam_order: Optional[int] = None
+        self._lam_order: int | None = None
         # Species information from the file header (see the species property)
-        self._hitran_id: Optional[int] = None
-        self._hitran_iso: Optional[int] = None
-        self._header_names: List[str] = []
+        self._hitran_id: int | None = None
+        self._hitran_iso: int | None = None
+        self._header_names: list[str] = []
         self._header_read = False
-        self._species_override: Optional[str] = None
+        self._species_override: str | None = None
         
         # Define namedtuple types for data structure
         self._partition_type = namedtuple('partition', ['t', 'q'])
@@ -331,10 +331,10 @@ class MoleculeLineList(WavelengthRangeMixin):
     @classmethod
     def from_file(
         cls,
-        filepath: Union[str, Path],
-        molecule_id: Optional[str] = None,
-        format: Optional[str] = None,
-        wavelength_range: Optional[tuple] = None,
+        filepath: str | Path,
+        molecule_id: str | None = None,
+        format: str | None = None,
+        wavelength_range: tuple | None = None,
     ) -> "MoleculeLineList":
         """Construct a :class:`MoleculeLineList` from any supported file.
 
@@ -403,7 +403,7 @@ class MoleculeLineList(WavelengthRangeMixin):
     # ================================
 
     @property
-    def extra_fields(self) -> Dict[str, list]:
+    def extra_fields(self) -> dict[str, list]:
         """Additional per-line columns beyond the 10-core dtype.
 
         Returns an empty dict when the line list was loaded from HITRAN
@@ -413,7 +413,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         return self._extra_fields
 
     @property
-    def source_format(self) -> Optional[str]:
+    def source_format(self) -> str | None:
         """Format tag of the original file (``"hitran"``, ``"csv"``, ``"saved"``, or *None*)."""
         return self._source_format
 
@@ -516,7 +516,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         full._data_loaded = True
         return full
 
-    def _load_from_data(self, lines_data: List[dict]):
+    def _load_from_data(self, lines_data: list[dict]):
         """Load from provided line data with optimized batch processing."""
         # Convert list of dicts to structured numpy array for fast column access
         self._raw_lines_data = _build_line_array(lines_data)
@@ -898,7 +898,7 @@ class MoleculeLineList(WavelengthRangeMixin):
         return QuantumStateRegistry.get_schema(self.species or self.molecule_id)
 
     @property
-    def species(self) -> Optional[str]:
+    def species(self) -> str | None:
         """The registered species whose quantum-number schema these lines use, or ``None``.
 
         In order: a manual override (:attr:`species` set on this list, then the
@@ -924,20 +924,20 @@ class MoleculeLineList(WavelengthRangeMixin):
         return None
 
     @species.setter
-    def species(self, value: Optional[str]) -> None:
+    def species(self, value: str | None) -> None:
         """Override the species for this line list (``None`` clears the override)."""
         self._species_override = value or None
         self._quantum_cache.clear()
         self._register_species()
 
     @property
-    def hitran_id(self) -> Optional[int]:
+    def hitran_id(self) -> int | None:
         """The HITRAN molecule number from the file header (``None`` if not given)."""
         self._ensure_header_info()
         return self._hitran_id
 
     @property
-    def hitran_iso(self) -> Optional[int]:
+    def hitran_iso(self) -> int | None:
         """The HITRAN isotopologue number from the file header (``None`` if not given)."""
         self._ensure_header_info()
         return self._hitran_iso
@@ -965,7 +965,7 @@ class MoleculeLineList(WavelengthRangeMixin):
             self._read_header_info(path)
         self._header_read = True
 
-    def _set_header_info(self, metadata: Dict[str, Any]) -> None:
+    def _set_header_info(self, metadata: dict[str, Any]) -> None:
         """Species information from a reader's metadata (.par header or CSV ``species`` column)."""
         self._hitran_id = metadata.get("hitran_id", self._hitran_id)
         self._hitran_iso = metadata.get("hitran_iso", self._hitran_iso)
@@ -1462,7 +1462,7 @@ class MoleculeLineList(WavelengthRangeMixin):
 
         
         # First, read the file to determine size
-        with open(filename, "r") as f:
+        with open(filename) as f:
             data_raw = f.readlines()
         
         # Count clean lines to estimate size

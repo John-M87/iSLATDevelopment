@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """HoldableFigureCanvasTkAgg redraws only the axes that changed.
 
 Every test compares the buffer after a partial redraw with a full render of

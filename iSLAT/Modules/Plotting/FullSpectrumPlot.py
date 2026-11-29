@@ -10,7 +10,7 @@ Inherits the stacking layout from :class:`StackedSpectralPanel` and implements :
 Can be used standalone (notebook / script) or embedded in a GUI layout.
 The interactive :class:`FullSpectrumView` composes an instance of this class for rendering, adding span-selectors and toggle sync on top.
 """
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Optional
 
 import numpy as np
 import pandas as pd
@@ -104,21 +104,21 @@ class FullSpectrumPlot(StackedSpectralPanel):
         wave_data: np.ndarray,
         flux_data: np.ndarray,
         molecules: Optional["MoleculeDict"] = None,
-        error_data: Optional[np.ndarray] = None,
-        line_list: Optional[pd.DataFrame] = None,
-        atomic_lines: Optional[pd.DataFrame] = None,
+        error_data: np.ndarray | None = None,
+        line_list: pd.DataFrame | None = None,
+        atomic_lines: pd.DataFrame | None = None,
         n_panels: int = 10,
-        step: Optional[float] = None,
-        xlim_range: Optional[Tuple[float, float]] = None,
+        step: float | None = None,
+        xlim_range: tuple[float, float] | None = None,
         ymax_factor: float = 0.2,
         uniform_ylim: bool = False,
-        figsize: Optional[Tuple[float, float]] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        figsize: tuple[float, float] | None = None,
+        wave_data_obs: np.ndarray | None = None,
         show_observed: bool = True,
         show_summed: bool = True,
-        y_limits: Optional[Tuple[float, float]] = None,
+        y_limits: tuple[float, float] | None = None,
         y_autoscale_source: str = "data",
-        y_data_sync: Optional[str] = None,
+        y_data_sync: str | None = None,
         **kwargs,
     ):
         # Allow callers to pass row_height via kwargs; default to
@@ -146,14 +146,14 @@ class FullSpectrumPlot(StackedSpectralPanel):
         # Display options mirroring the GUI toggle state.
         self.show_observed: bool = bool(show_observed)
         self.show_summed: bool = bool(show_summed)
-        self.y_limits: Optional[Tuple[float, float]] = (
+        self.y_limits: tuple[float, float] | None = (
             (float(y_limits[0]), float(y_limits[1])) if y_limits is not None else None
         )
         self.y_autoscale_source: str = (
             "model" if str(y_autoscale_source).lower() == "model" else "data"
         )
         from .PlotView import normalize_y_data_sync
-        self.y_data_sync: Optional[str] = normalize_y_data_sync(y_data_sync)
+        self.y_data_sync: str | None = normalize_y_data_sync(y_data_sync)
 
     # ------------------------------------------------------------------
     # Public data mutators (for interactive reuse)
@@ -163,10 +163,10 @@ class FullSpectrumPlot(StackedSpectralPanel):
         wave_data: np.ndarray,
         flux_data: np.ndarray,
         molecules: Optional["MoleculeDict"] = None,
-        error_data: Optional[np.ndarray] = None,
-        line_list: Optional[pd.DataFrame] = None,
-        atomic_lines: Optional[pd.DataFrame] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
+        line_list: pd.DataFrame | None = None,
+        atomic_lines: pd.DataFrame | None = None,
+        wave_data_obs: np.ndarray | None = None,
     ) -> bool:
         """Replace the data arrays (and, when given, the line annotations) and recompute the panel layout.
 
@@ -185,7 +185,7 @@ class FullSpectrumPlot(StackedSpectralPanel):
     # ------------------------------------------------------------------
     # Molecule-cache helper (shared with ResidualSpectrumPlot)
     # ------------------------------------------------------------------
-    def _build_mol_cache(self) -> Tuple[List[tuple], List[str], List[str]]:
+    def _build_mol_cache(self) -> tuple[list[tuple], list[str], list[str]]:
         """Pre-compute molecule spectrum data, labels, and colors.
 
         Returns ``(mol_cache, mol_labels, mol_colors)`` where each entry in *mol_cache* is ``(wavelengths, flux, color, label, name)``.
@@ -197,9 +197,9 @@ class FullSpectrumPlot(StackedSpectralPanel):
     def molecule_cache(
         cls,
         molecules: Optional["MoleculeDict"],
-        wave_data: Optional[np.ndarray],
-        wave_data_obs: Optional[np.ndarray] = None,
-    ) -> Tuple[List[tuple], List[str], List[str]]:
+        wave_data: np.ndarray | None,
+        wave_data_obs: np.ndarray | None = None,
+    ) -> tuple[list[tuple], list[str], list[str]]:
         """The :meth:`_build_mol_cache` result for any molecule set and spectrum.
 
         *wave_data* are the display (rest-frame) wavelengths and
@@ -221,7 +221,7 @@ class FullSpectrumPlot(StackedSpectralPanel):
         xmax: float,
         gs_slot: "SubplotSpec",
         **kwargs,
-    ) -> List[SpectralPanel]:
+    ) -> list[SpectralPanel]:
         """Create a single :class:`SpectrumPanel` for the given row.
 
         The summed spectrum and molecule cache are computed once in :meth:`generate_plot` and forwarded via *kwargs*.
@@ -267,8 +267,8 @@ class FullSpectrumPlot(StackedSpectralPanel):
         self,
         idx: int,
         ax: Axes,
-        panel_ylims: Optional[List[Tuple[float, float]]] = None,
-    ) -> Optional[Tuple[float, float]]:
+        panel_ylims: list[tuple[float, float]] | None = None,
+    ) -> tuple[float, float] | None:
         """Return the Y limits for panel *idx* under the current policy.
 
         Manual :attr:`y_limits` win.  Next, :attr:`y_data_sync` sets the
@@ -297,7 +297,7 @@ class FullSpectrumPlot(StackedSpectralPanel):
             return panel_ylims[idx]
         return None
 
-    def _data_synced_panel_ylim(self, ax: Axes) -> Optional[Tuple[float, float]]:
+    def _data_synced_panel_ylim(self, ax: Axes) -> tuple[float, float] | None:
         """Exact observed-flux ``(min, max)`` for *ax* under :attr:`y_data_sync`.
 
         ``"global"`` uses all the data, ``"view"`` the data inside any
@@ -315,7 +315,7 @@ class FullSpectrumPlot(StackedSpectralPanel):
         return data_y_range(self.wave_data, self.flux_data, ranges)
 
     # ------------------------------------------------------------------
-    def _apply_cell_ylims(self, idx: int, cell_panels: List[SpectralPanel]) -> None:
+    def _apply_cell_ylims(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
         """Hide what the display options hide (a hidden fill must not count towards a model Y fit), then set the Y limits."""
         ax = cell_panels[0].ax
         self._apply_display_visibility(ax)
@@ -323,10 +323,10 @@ class FullSpectrumPlot(StackedSpectralPanel):
         if ylim is not None:
             ax.set_ylim(*ylim)
 
-    def _style_cell(self, cell_panels: List[SpectralPanel], is_last: bool) -> None:
+    def _style_cell(self, cell_panels: list[SpectralPanel], is_last: bool) -> None:
         self._style_cell_axes(cell_panels[0].ax, is_last=is_last, x_nbins=6, y_nbins=None)
 
-    def _annotate_cell(self, idx: int, cell_panels: List[SpectralPanel]) -> None:
+    def _annotate_cell(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
         """Mark the atomic and saved lines on the panels that have them (not the residual panels)."""
         for panel in cell_panels:
             atomic, saved = getattr(panel, "atomic_lines", None), getattr(panel, "line_list", None)
@@ -338,7 +338,7 @@ class FullSpectrumPlot(StackedSpectralPanel):
     # ------------------------------------------------------------------
     # Render hooks
     # ------------------------------------------------------------------
-    def _prepare_render(self) -> Dict[str, Any]:
+    def _prepare_render(self) -> dict[str, Any]:
         """Compute the summed model, the molecule cache and the per-panel y-limits once per render."""
         summed_wave, summed_flux = self._summed_model_flux()
         mol_cache, mol_labels, mol_colors = self._build_mol_cache()
@@ -353,12 +353,12 @@ class FullSpectrumPlot(StackedSpectralPanel):
             **self._model_style_kwargs(),
         )
 
-    def _legend_entries(self) -> Optional[Tuple[List[str], List[str]]]:
+    def _legend_entries(self) -> tuple[list[str], list[str]] | None:
         """The molecules in the cache built by :meth:`_prepare_render`."""
         return self._mol_legend
 
     # ------------------------------------------------------------------
-    def _spectrum_panel_for_row(self, idx: int) -> Optional[SpectrumPanel]:
+    def _spectrum_panel_for_row(self, idx: int) -> SpectrumPanel | None:
         """Return the :class:`SpectrumPanel` rendered in row *idx*, or ``None``."""
         for panel in self.panels.get(idx, ()):
             if isinstance(panel, SpectrumPanel):
@@ -369,7 +369,7 @@ class FullSpectrumPlot(StackedSpectralPanel):
         self,
         idx: int,
         ax: Axes,
-        xr: Tuple[float, float],
+        xr: tuple[float, float],
     ) -> None:
         """Replace the observed-spectrum artists on *ax* with the current data.
 
@@ -412,7 +412,7 @@ class FullSpectrumPlot(StackedSpectralPanel):
         self,
         idx: int,
         ax: Axes,
-        xr: Tuple[float, float],
+        xr: tuple[float, float],
     ) -> None:
         """Redraw the gap markers of row *idx* for the current data (``GapMode.SKIP``).
 
@@ -532,7 +532,7 @@ class FullSpectrumPlot(StackedSpectralPanel):
         ax: "Axes",
         wave_data: "np.ndarray",
         summed_flux: "np.ndarray",
-        color: Optional[str] = None,
+        color: str | None = None,
         label: str = "Sum",
         deduplicate: bool = False,
     ) -> None:

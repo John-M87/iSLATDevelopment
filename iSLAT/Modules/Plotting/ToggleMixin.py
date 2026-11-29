@@ -51,7 +51,7 @@ Optional hook:
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import Any, Optional
+from typing import Any
 
 from .ArtistTags import SUMMED_TAG, set_tagged_visible
 
@@ -93,7 +93,7 @@ class ToggleMixin:
         """Return True when the view is initialised and toggles can proceed."""
         ...
 
-    def _overlay_drawn(self, kind: str) -> Optional[bool]:
+    def _overlay_drawn(self, kind: str) -> bool | None:
         """Whether the *kind* overlay (``"atomic_lines"`` or ``"saved_lines"``) is on the axes now.
 
         ``None`` (the default) means "not known": :meth:`sync_toggle_state`
@@ -181,7 +181,7 @@ class ToggleMixin:
         self._set_summed_visibility(visible)
         self.draw()
 
-    def toggle_legend(self, visible: Optional[bool] = None) -> None:
+    def toggle_legend(self, visible: bool | None = None) -> None:
         """Toggle the legend visibility on all toggle axes."""
         if not self._toggle_ready():
             return

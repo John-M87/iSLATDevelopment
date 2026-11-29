@@ -22,8 +22,9 @@ Two checkboxes on the bar keep the window in step with the main window:
 """
 import copy
 import tkinter as tk
+from collections.abc import Callable, Sequence
 from tkinter import ttk
-from typing import TYPE_CHECKING, Any, Callable, Dict, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
@@ -50,7 +51,7 @@ if TYPE_CHECKING:
     from iSLAT.iSLATClass import iSLAT
 
 #: Toggle-state defaults used when the main GUI's state is unavailable.
-DEFAULT_WINDOW_TOGGLE_STATE: Dict[str, Any] = {
+DEFAULT_WINDOW_TOGGLE_STATE: dict[str, Any] = {
     "atomic_lines": False,
     "saved_lines": False,
     "summed": True,
@@ -70,7 +71,7 @@ DEFAULT_WINDOW_TOGGLE_STATE: Dict[str, Any] = {
 
 #: Display toggles taken over from the main window by *Sync Main Settings*,
 #: with the window method that applies each.
-_SYNCED_TOGGLES: Tuple[Tuple[str, str], ...] = (
+_SYNCED_TOGGLES: tuple[tuple[str, str], ...] = (
     ("data_density", "set_data_density"),
     ("skip_gaps", "set_skip_gaps"),
     ("show_residuals", "set_residuals"),
@@ -83,7 +84,7 @@ _SYNCED_TOGGLES: Tuple[Tuple[str, str], ...] = (
 )
 
 #: Y-axis policy keys of the toggle state, taken over together.
-_Y_AXIS_KEYS: Tuple[str, ...] = ("y_autoscale", "y_autoscale_source", "y_data_sync", "y_limits")
+_Y_AXIS_KEYS: tuple[str, ...] = ("y_autoscale", "y_autoscale_source", "y_data_sync", "y_limits")
 
 SYNC_MODELS_TIP = (
     "Redraw this window when molecule parameters, visibility\n"
@@ -99,9 +100,9 @@ SYNC_SETTINGS_TIP = (
 
 def _apply_layout(
     plot: Any,
-    n_panels: Optional[int] = None,
-    xlim_range: Optional[Tuple[float, float]] = None,
-    ymax_factor: Optional[float] = None,
+    n_panels: int | None = None,
+    xlim_range: tuple[float, float] | None = None,
+    ymax_factor: float | None = None,
 ) -> None:
     """Set panel count / wavelength range / Y margin on a stacked plot and recompute its panels."""
     if n_panels is not None:
@@ -117,14 +118,14 @@ class _WindowPlotController(WavelengthMarkerStoreMixin):
     """Minimal stand-in for the GUI's ``iSLATPlot`` that gives the window its own
     toggle state and its own wavelength marks."""
 
-    def __init__(self, islat: Any, toggle_state: Dict[str, Any], theme: Any) -> None:
+    def __init__(self, islat: Any, toggle_state: dict[str, Any], theme: Any) -> None:
         self.islat = islat
         self.toggle_state = toggle_state
         self.theme = theme if isinstance(theme, dict) else {}
         self.control_bus = None
-        self.view: Optional[FullSpectrumView] = None
+        self.view: FullSpectrumView | None = None
         #: Called when the view replaces its canvas (the window re-attaches its toolbar).
-        self.on_canvas_changed: Optional[Callable[[], None]] = None
+        self.on_canvas_changed: Callable[[], None] | None = None
 
     def refresh_wavelength_markers(self) -> None:
         if self.view is not None:
@@ -147,9 +148,9 @@ class _WindowPlotController(WavelengthMarkerStoreMixin):
 class WindowFullSpectrumView(FullSpectrumView):
     """:class:`FullSpectrumView` driven by the window's own controls instead of the ControlBus."""
 
-    def __init__(self, plot_manager: Any, initial_layout: Optional[Dict[str, Any]] = None) -> None:
+    def __init__(self, plot_manager: Any, initial_layout: dict[str, Any] | None = None) -> None:
         super().__init__(plot_manager)
-        self._initial_layout: Dict[str, Any] = dict(initial_layout or {})
+        self._initial_layout: dict[str, Any] = dict(initial_layout or {})
         # The main view's explicit panel ranges, if any (see FullSpectrumView.set_panel_ranges).
         self.panel_ranges = self._initial_layout.pop("panel_ranges", None)
 
@@ -162,9 +163,9 @@ class WindowFullSpectrumView(FullSpectrumView):
 
     def apply_layout(
         self,
-        n_panels: Optional[int] = None,
-        xlim_range: Optional[Tuple[float, float]] = None,
-        ymax_factor: Optional[float] = None,
+        n_panels: int | None = None,
+        xlim_range: tuple[float, float] | None = None,
+        ymax_factor: float | None = None,
     ) -> None:
         """Change the panel count, wavelength range and/or Y margin and re-render once.
 
@@ -190,7 +191,7 @@ class WindowFullSpectrumView(FullSpectrumView):
 
     # Save dialog: any file type, the dialog's own start folder (title, file
     # name and message as in the Full Spectrum view).
-    SAVE_INITIAL_DIR: Optional[str] = None
+    SAVE_INITIAL_DIR: str | None = None
     SAVE_ANY_FILE_TYPE: bool = True
 
     def _can_save_figure(self) -> bool:
@@ -233,7 +234,7 @@ class FullSpectrumWindow(tk.Toplevel):
         self._constrain_to_screen()
 
         gui_plot = self._gui_plot()
-        self.toggle_state: Dict[str, Any] = copy.deepcopy(DEFAULT_WINDOW_TOGGLE_STATE)
+        self.toggle_state: dict[str, Any] = copy.deepcopy(DEFAULT_WINDOW_TOGGLE_STATE)
         gui_state = getattr(gui_plot, "toggle_state", None)
         if isinstance(gui_state, dict):
             self.toggle_state.update(copy.deepcopy(gui_state))
@@ -243,9 +244,9 @@ class FullSpectrumWindow(tk.Toplevel):
         self.view = WindowFullSpectrumView(self.controller, self._initial_layout(gui_plot, kwargs))
         self.controller.view = self.view
 
-        self._marker_dialog: Optional[tk.Toplevel] = None
-        self._ranges_dialog: Optional[tk.Toplevel] = None
-        self._y_limits_dialog: Optional[tk.Toplevel] = None
+        self._marker_dialog: tk.Toplevel | None = None
+        self._ranges_dialog: tk.Toplevel | None = None
+        self._y_limits_dialog: tk.Toplevel | None = None
 
         # --- UI layout: one compact bar, the plot, the navigation toolbar ---
         self.main_frame = ttk.Frame(self)
@@ -259,7 +260,7 @@ class FullSpectrumWindow(tk.Toplevel):
         self.canvas_frame = ttk.Frame(self.main_frame)
         self.canvas_frame.pack(fill=tk.BOTH, expand=True)
 
-        self.nav_toolbar: Optional[NavigationToolbar2Tk] = None
+        self.nav_toolbar: NavigationToolbar2Tk | None = None
         self._nav_canvas: Any = None
 
         self.view.activate(self.canvas_frame)
@@ -268,8 +269,8 @@ class FullSpectrumWindow(tk.Toplevel):
 
         # Sync state: the main window's settings as last taken over, and the
         # pending settings check.
-        self._main_settings_seen: Optional[Dict[str, Any]] = None
-        self._settings_poll_id: Optional[str] = None
+        self._main_settings_seen: dict[str, Any] | None = None
+        self._settings_poll_id: str | None = None
         # False until the initial Sync Models state is set: the freshly built
         # plot needs no catch-up redraw then.
         self._models_sync_started = False
@@ -342,7 +343,7 @@ class FullSpectrumWindow(tk.Toplevel):
         return bool(self.sync_settings_var.get())
 
     @staticmethod
-    def _layout_of(view: Any) -> Tuple[Optional[Tuple[int, float, float, float]], Optional[Tuple]]:
+    def _layout_of(view: Any) -> tuple[tuple[int, float, float, float] | None, tuple | None]:
         """``((n_panels, start, end, ymax_factor), panel_ranges)`` of a Full Spectrum view (None where unknown)."""
         plot = getattr(view, "_plot", None)
         layout = None
@@ -356,14 +357,14 @@ class FullSpectrumWindow(tk.Toplevel):
         ranges = tuple((float(lo), float(hi)) for lo, hi in ranges) if ranges else None
         return layout, ranges
 
-    def _main_settings(self) -> Dict[str, Any]:
+    def _main_settings(self) -> dict[str, Any]:
         """The main window's Full Spectrum settings that *Sync Main Settings* takes over."""
         from iSLAT.Modules.Plotting.SavedLineLabels import labels_visible
         gui_plot = self._gui_plot()
         state = getattr(gui_plot, "toggle_state", None)
         state = state if isinstance(state, dict) else {}
         layout, ranges = self._layout_of(getattr(gui_plot, "_full_spectrum_view", None))
-        settings: Dict[str, Any] = {"panel_ranges": ranges}
+        settings: dict[str, Any] = {"panel_ranges": ranges}
         if layout is not None:
             settings["layout"] = layout
         for key, _method in _SYNCED_TOGGLES:
@@ -409,7 +410,7 @@ class FullSpectrumWindow(tk.Toplevel):
             self._apply_main_settings(current, changed)
         return changed
 
-    def _apply_main_settings(self, settings: Dict[str, Any], keys: set) -> None:
+    def _apply_main_settings(self, settings: dict[str, Any], keys: set) -> None:
         """Apply the main window's *settings* named in *keys* to this window (unchanged ones are skipped)."""
         ts = self.toggle_state
         # X scaling and gap mode first: the panel layout depends on them.
@@ -477,13 +478,13 @@ class FullSpectrumWindow(tk.Toplevel):
         self._schedule_settings_poll()
 
     @staticmethod
-    def _initial_layout(gui_plot: Any, overrides: Dict[str, Any]) -> Dict[str, Any]:
+    def _initial_layout(gui_plot: Any, overrides: dict[str, Any]) -> dict[str, Any]:
         """Panel count / range / Y margin and explicit panel ranges of the main Full Spectrum view, then *overrides*.
 
         A panel count or wavelength range in *overrides* replaces the main
         view's explicit ranges.
         """
-        layout: Dict[str, Any] = {}
+        layout: dict[str, Any] = {}
         main_view = getattr(gui_plot, "_full_spectrum_view", None)
         live = getattr(main_view, "_plot", None)
         if live is not None:
@@ -537,7 +538,7 @@ class FullSpectrumWindow(tk.Toplevel):
             self.nav_toolbar.pack(side=tk.LEFT, fill=tk.X)
 
     @staticmethod
-    def _reuse_dialog(dialog: Optional[tk.Toplevel]) -> bool:
+    def _reuse_dialog(dialog: tk.Toplevel | None) -> bool:
         """Raise *dialog* if it is still open; return whether it was."""
         try:
             if dialog is not None and dialog.winfo_exists():
@@ -549,7 +550,7 @@ class FullSpectrumWindow(tk.Toplevel):
             pass
         return False
 
-    def _small_dialog(self, title: str) -> Tuple[tk.Toplevel, ttk.Frame]:
+    def _small_dialog(self, title: str) -> tuple[tk.Toplevel, ttk.Frame]:
         win = tk.Toplevel(self)
         win.title(title)
         win.resizable(False, False)
@@ -562,7 +563,7 @@ class FullSpectrumWindow(tk.Toplevel):
     # ------------------------------------------------------------------
     # Compact control bar
     # ------------------------------------------------------------------
-    def _menubutton(self, text: str) -> Tuple[ttk.Menubutton, tk.Menu]:
+    def _menubutton(self, text: str) -> tuple[ttk.Menubutton, tk.Menu]:
         button = ttk.Menubutton(self.toolbar_frame, text=text)
         menu = tk.Menu(button, tearoff=0)
         button.configure(menu=menu)
@@ -588,7 +589,7 @@ class FullSpectrumWindow(tk.Toplevel):
         self.start_var = tk.StringVar(master=self)
         self.end_var = tk.StringVar(master=self)
         self.ymax_var = tk.StringVar(master=self)
-        self.layout_entries: Dict[str, ttk.Entry] = {}
+        self.layout_entries: dict[str, ttk.Entry] = {}
         for key, text, var, width in (
             ("n_panels", "Panels", self.n_panels_var, 3),
             ("start", "\u03bb", self.start_var, 7),
@@ -607,7 +608,7 @@ class FullSpectrumWindow(tk.Toplevel):
         self._separator()
 
         # Display toggles.
-        self.option_vars: Dict[str, tk.BooleanVar] = {}
+        self.option_vars: dict[str, tk.BooleanVar] = {}
         self.display_button, self.display_menu = self._menubutton("Display")
         toggles = (
             ("show_residuals", "Residuals", self.set_residuals),
@@ -769,7 +770,7 @@ class FullSpectrumWindow(tk.Toplevel):
             self.view.draw()
         self._after_change()
 
-    def set_y_data_sync(self, scope: Optional[str]) -> None:
+    def set_y_data_sync(self, scope: str | None) -> None:
         """Sync the panels' Y axes to the observed data's exact min / max, or stop syncing.
 
         *scope* is ``"global"`` (the whole spectrum), ``"view"`` (the data
@@ -823,7 +824,7 @@ class FullSpectrumWindow(tk.Toplevel):
         self.view.apply_layout(n_panels=n_panels, xlim_range=(start, end), ymax_factor=ymax_factor)
         self._after_change()
 
-    def set_panel_ranges(self, ranges: Optional[Sequence[Tuple[float, float]]]) -> None:
+    def set_panel_ranges(self, ranges: Sequence[tuple[float, float]] | None) -> None:
         """One panel per ``(start, end)`` (any order, gaps allowed), or ``None`` for an even split.
 
         Raises ``ValueError`` for an invalid range.
@@ -831,7 +832,7 @@ class FullSpectrumWindow(tk.Toplevel):
         self.view.set_panel_ranges(ranges)
         self._after_change()
 
-    def observed_data_bounds(self) -> Tuple[Optional[float], Optional[float]]:
+    def observed_data_bounds(self) -> tuple[float | None, float | None]:
         """First and last observed wavelength as plotted (RV-corrected), or ``(None, None)``."""
         return self.view.observed_data_bounds()
 
@@ -891,7 +892,7 @@ class FullSpectrumWindow(tk.Toplevel):
         ttk.Button(buttons, text="Cancel", command=win.destroy).pack(side="right")
         win.bind("<Return>", _apply)
 
-    def _main_selection(self) -> Optional[Tuple[float, float]]:
+    def _main_selection(self) -> tuple[float, float] | None:
         """The main GUI's span selection (dragging on this window's plot sets it)."""
         state = getattr(self._gui_plot(), "toggle_state", None)
         sel = state.get("current_selection") if isinstance(state, dict) else None
@@ -922,7 +923,7 @@ class FullSpectrumWindow(tk.Toplevel):
             on_close=_on_close,
         )
 
-    def _on_shift_m(self, event: Any) -> Optional[str]:
+    def _on_shift_m(self, event: Any) -> str | None:
         """Open this window's marks dialog unless the user is typing in a text field."""
         try:
             widget_class = event.widget.winfo_class()

@@ -7,7 +7,7 @@ When no selection has been made yet the view displays a placeholder.
 from __future__ import annotations
 
 import math
-from typing import TYPE_CHECKING, Any, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 from .ArtistTags import SUMMED_TAG, iter_tagged, remove_tagged
 from .LineInspectionContextMixin import LineInspectionContextMixin
@@ -44,19 +44,19 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
         super().__init__(plot_manager)
 
         # Inspection-specific state
-        self._plot: Optional[LineInspectionPlot] = None
-        self._current_selection: Optional[Tuple[float, float]] = None
+        self._plot: LineInspectionPlot | None = None
+        self._current_selection: tuple[float, float] | None = None
 
         # Active line vline entries: [vline, text, None, info_dict]
-        self.active_lines: List[Any] = []
-        self.selected_line: Optional[Any] = None
+        self.active_lines: list[Any] = []
+        self.selected_line: Any | None = None
 
         # matplotlib pick event connection id
-        self._pick_cid: Optional[int] = None
+        self._pick_cid: int | None = None
 
         # Marker threshold for this view only (None: the shared user setting), and the one last drawn.
-        self._line_threshold: Optional[float] = None
-        self._drawn_threshold: Optional[float] = None
+        self._line_threshold: float | None = None
+        self._drawn_threshold: float | None = None
 
     def _build_plot(self) -> None:
         """Draw the plot for the current selection into the owned figure."""
@@ -80,7 +80,7 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
         mols = self._get_molecules()
 
         # Gather line data for the active molecule (same helper used by ThreePanelView)
-        line_data: Optional[List] = None
+        line_data: list | None = None
         if mol is not None and hasattr(self._pm, "get_molecule_line_data"):
             try:
                 line_data = self._pm.get_molecule_line_data(mol, xmin, xmax)
@@ -216,7 +216,7 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
     # ==================================================================
     # PlotView - display range sync
     # ==================================================================
-    def _get_display_range(self) -> Tuple[float, float]:
+    def _get_display_range(self) -> tuple[float, float]:
         """Return the current selection bounds for the Plot Start/Range controls."""
         if self._current_selection is not None:
             return self._current_selection
@@ -368,19 +368,19 @@ class LineInspectionView(SpectrumPanelView, LineInspectionContextMixin):
     # ==================================================================
     def on_active_molecule_changed(
         self,
-        new_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        new_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """Rebuild for the newly selected active molecule."""
         if current_selection is not None:
             self._current_selection = current_selection
         self.update_model_plot()
 
-    def get_selected_line(self) -> Optional[Any]:
+    def get_selected_line(self) -> Any | None:
         """No persistent selected-line state in this view."""
         return None
 
-    def select_line(self, ref: "LineRef") -> bool:
+    def select_line(self, ref: LineRef) -> bool:
         """Select the line marker *ref* describes, as clicking it does.
 
         Returns ``False`` when *ref* is not one of the marked lines.

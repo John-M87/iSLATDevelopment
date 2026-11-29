@@ -12,9 +12,10 @@ panel of a composite figure can be written on its own.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, Iterator, List, Optional, Sequence, Set, Union
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -33,7 +34,7 @@ def default_export_dpi() -> int:
         return FALLBACK_EXPORT_DPI
 
 
-def export_format(path: Union[str, Path], file_format: Optional[str] = None) -> Optional[str]:
+def export_format(path: str | Path, file_format: str | None = None) -> str | None:
     """The format to write *path* in: its extension when matplotlib can write it, else *file_format*.
 
     ``None`` (no extension matplotlib knows and no *file_format*) leaves the
@@ -47,11 +48,11 @@ def export_format(path: Union[str, Path], file_format: Optional[str] = None) -> 
 
 
 def save_figure_file(
-    fig: "Figure",
-    path: Union[str, Path],
+    fig: Figure,
+    path: str | Path,
     *,
-    file_format: Optional[str] = None,
-    dpi: Optional[int] = None,
+    file_format: str | None = None,
+    dpi: int | None = None,
     rasterized: bool = False,
     bbox_inches: Any = "tight",
     **savefig_kwargs: Any,
@@ -89,10 +90,10 @@ def save_figure_file(
 
 
 def save_figures_to_pdf(
-    figures: Iterable["Figure"],
-    path: Union[str, Path],
+    figures: Iterable[Figure],
+    path: str | Path,
     *,
-    dpi: Optional[int] = None,
+    dpi: int | None = None,
     rasterized: bool = False,
     bbox_inches: Any = "tight",
     **savefig_kwargs: Any,
@@ -129,7 +130,7 @@ def save_figures_to_pdf(
     return pages
 
 
-def page_file_path(path: Union[str, Path], page: int, page_count: int) -> str:
+def page_file_path(path: str | Path, page: int, page_count: int) -> str:
     """Where page *page* (1-based) of *page_count* goes when each page is its own file.
 
     ``"out.png"`` gives ``"out_page1.png"``, ...; the numbers are padded to
@@ -144,16 +145,16 @@ def page_file_path(path: Union[str, Path], page: int, page_count: int) -> str:
 
 
 def save_figure_pages(
-    figures: Iterable["Figure"],
-    path: Union[str, Path],
+    figures: Iterable[Figure],
+    path: str | Path,
     page_count: int,
     *,
     file_format: str = "pdf",
-    dpi: Optional[int] = None,
+    dpi: int | None = None,
     rasterized: bool = False,
     bbox_inches: Any = "tight",
     **savefig_kwargs: Any,
-) -> List[str]:
+) -> list[str]:
     """Write *page_count* *figures* as pages: one PDF, or one file per page in other formats.
 
     The format is *path*'s extension when matplotlib can write it, else
@@ -170,7 +171,7 @@ def save_figure_pages(
         save_figures_to_pdf(figures, path, dpi=dpi, rasterized=rasterized,
                             bbox_inches=bbox_inches, **savefig_kwargs)
         return [str(path)]
-    written: List[str] = []
+    written: list[str] = []
     iterator = iter(figures)
     try:
         for number, fig in enumerate(iterator, start=1):
@@ -193,7 +194,7 @@ def save_figure_pages(
 
 
 @contextmanager
-def isolated_axes(fig: "Figure", axes: Sequence["Axes"]) -> Iterator[None]:
+def isolated_axes(fig: Figure, axes: Sequence[Axes]) -> Iterator[None]:
     """Show only *axes* (one panel) of *fig* inside the block, for a ``bbox_inches="tight"`` save.
 
     Every other axes is hidden, except the twins of *axes* and colorbars
@@ -218,9 +219,9 @@ def isolated_axes(fig: "Figure", axes: Sequence["Axes"]) -> Iterator[None]:
         yield
 
 
-def _panel_axes(fig: "Figure", axes: Sequence["Axes"]) -> Set["Axes"]:
+def _panel_axes(fig: Figure, axes: Sequence[Axes]) -> set[Axes]:
     """*axes* plus their twins and the colorbars attached to them."""
-    keep: Set[Any] = set(axes)
+    keep: set[Any] = set(axes)
     for ax in fig.axes:
         if any(ax in other._twinned_axes.get_siblings(other) for other in axes):
             keep.add(ax)
@@ -231,7 +232,7 @@ def _panel_axes(fig: "Figure", axes: Sequence["Axes"]) -> Set["Axes"]:
     return keep
 
 
-def _borrow_sup_label(fig: "Figure", sup: Any, keep: Set["Axes"], which: str, restore: ExitStack) -> None:
+def _borrow_sup_label(fig: Figure, sup: Any, keep: set[Axes], which: str, restore: ExitStack) -> None:
     """Show the figure's *sup* label as the panel's own *which* (``"x"`` / ``"y"``) axis label.
 
     It goes on the panel's bottom-most (x) or left-most (y) axes whose label
@@ -240,7 +241,7 @@ def _borrow_sup_label(fig: "Figure", sup: Any, keep: Set["Axes"], which: str, re
     """
     if sup is None or not (sup.get_visible() and sup.get_text()) or sup.get_figure(root=False) is not fig:
         return
-    candidates: List[Any] = [
+    candidates: list[Any] = [
         ax for ax in keep
         if ax.get_visible() and not hasattr(ax, "_colorbar_info") and getattr(ax, f"{which}axis").get_visible()
     ]
@@ -267,7 +268,7 @@ def _borrow_sup_label(fig: "Figure", sup: Any, keep: Set["Axes"], which: str, re
 
 
 @contextmanager
-def _rasterized_axes(fig: "Figure", rasterized: bool) -> Iterator[None]:
+def _rasterized_axes(fig: Figure, rasterized: bool) -> Iterator[None]:
     """Rasterize every axes of *fig* inside the block (when *rasterized*), then restore each one's setting."""
     previous = [(ax, ax.get_rasterized()) for ax in fig.axes] if rasterized else []
     try:

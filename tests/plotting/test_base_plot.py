@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for BasePlot class methods and infrastructure."""
 
 import matplotlib

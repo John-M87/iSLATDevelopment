@@ -1,9 +1,7 @@
-# -*- coding: utf-8 -*-
 """Unit tests for Molecule."""
 
 import numpy as np
 import pytest
-
 
 
 class TestMolecule:

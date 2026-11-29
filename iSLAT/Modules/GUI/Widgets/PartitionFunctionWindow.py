@@ -16,7 +16,7 @@ import re
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -51,7 +51,7 @@ _HITRAN_HEADER_RE = re.compile(r"id:\s*([^;]*);\s*iso:\s*([^;]*);\s*gid:\s*(\S*)
 # ---------------------------------------------------------------------------
 # Pure helpers (unit-tested without Tk)
 # ---------------------------------------------------------------------------
-def parse_temperature(text: str, name: str, allow_blank: bool = True) -> Optional[float]:
+def parse_temperature(text: str, name: str, allow_blank: bool = True) -> float | None:
     """Parse a temperature entry; blank means "unchanged" (``None``)."""
     text = (text or "").strip()
     if not text:
@@ -67,7 +67,7 @@ def parse_temperature(text: str, name: str, allow_blank: bool = True) -> Optiona
     return value
 
 
-def molecule_partition(mol_obj) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+def molecule_partition(mol_obj) -> tuple[np.ndarray, np.ndarray] | None:
     """The molecule's partition function as sorted ``(t, q)`` arrays, or None."""
     try:
         line_list = mol_obj.line_list
@@ -84,7 +84,7 @@ def molecule_partition(mol_obj) -> Optional[Tuple[np.ndarray, np.ndarray]]:
     return t[order], q[order]
 
 
-def _source_header(line_list) -> Dict[str, Any]:
+def _source_header(line_list) -> dict[str, Any]:
     """Best-effort HITRAN id / iso / gid from the source ``.par`` header."""
     filename = getattr(line_list, "_filename", None)
     if not filename:
@@ -94,7 +94,7 @@ def _source_header(line_list) -> Dict[str, Any]:
         path = Path(filename)
         if not path.is_absolute() and not path.exists():
             path = Path(absolute_data_files_path) / path
-        with open(path, "r") as fh:
+        with open(path) as fh:
             first = fh.readline()
     except Exception:
         return {}
@@ -155,11 +155,11 @@ class PartitionFunctionWindow(tk.Toplevel):
     """
 
     #: Live windows, keyed by (iSLAT instance, molecule name).
-    _instances: Dict[Tuple[int, str], "PartitionFunctionWindow"] = {}
+    _instances: dict[tuple[int, str], PartitionFunctionWindow] = {}
 
     @classmethod
-    def open(cls, parent, mol_obj: "Molecule", data_field=None, islat=None,
-             theme=None) -> "PartitionFunctionWindow":
+    def open(cls, parent, mol_obj: Molecule, data_field=None, islat=None,
+             theme=None) -> PartitionFunctionWindow:
         """Open the window for *mol_obj*, or raise the existing one."""
         key = (id(islat), str(getattr(mol_obj, "name", "")))
         win = cls._instances.get(key)
@@ -178,17 +178,17 @@ class PartitionFunctionWindow(tk.Toplevel):
         win._instance_key = key
         return win
 
-    def __init__(self, parent, mol_obj: "Molecule", data_field=None, islat=None,
+    def __init__(self, parent, mol_obj: Molecule, data_field=None, islat=None,
                  theme=None):
         super().__init__(parent)
         self.mol_obj = mol_obj
         self.data_field = data_field
         self._islat = islat
         self._theme_name = theme
-        self._instance_key: Optional[Tuple[int, str]] = None
-        self._preview: Optional[ExtendedPartition] = None
-        self._error: Optional[str] = None
-        self._preview_job: Optional[str] = None
+        self._instance_key: tuple[int, str] | None = None
+        self._preview: ExtendedPartition | None = None
+        self._error: str | None = None
+        self._preview_job: str | None = None
         self._table_dirty = True
         self._fig = None
         self._ax = None
@@ -226,7 +226,7 @@ class PartitionFunctionWindow(tk.Toplevel):
         style.configure("Error.TLabel", foreground="#ff6b6b" if is_dark else "red")
         style.configure("Muted.TLabel", foreground="#888888")
 
-    def _plot_theme(self) -> Dict[str, Any]:
+    def _plot_theme(self) -> dict[str, Any]:
         gui = getattr(self._islat, "GUI", None)
         theme = getattr(getattr(gui, "plot", None), "theme", None)
         if theme is None:
@@ -574,7 +574,7 @@ class PartitionFunctionWindow(tk.Toplevel):
         finally:
             menu.grab_release()
 
-    def save_figure(self, save_path: Optional[str] = None, dpi: int = 300) -> Optional[str]:
+    def save_figure(self, save_path: str | None = None, dpi: int = 300) -> str | None:
         """Save the plot; the format follows the extension. Returns the path or None."""
         if self._fig is None:
             return None
@@ -618,7 +618,7 @@ class PartitionFunctionWindow(tk.Toplevel):
         else:
             messagebox.showinfo(title, msg, parent=self)
 
-    def _current_extension(self) -> Optional[ExtendedPartition]:
+    def _current_extension(self) -> ExtendedPartition | None:
         """The previewed extension, recomputed now so pending edits count."""
         if self._preview_job is not None:
             self._recompute()
@@ -717,7 +717,7 @@ class PartitionFunctionWindow(tk.Toplevel):
             return
         self._write_partition(Path(path))
 
-    def _write_partition(self, path: Path) -> Optional[Path]:
+    def _write_partition(self, path: Path) -> Path | None:
         p = self._preview
         if p is None:
             return None

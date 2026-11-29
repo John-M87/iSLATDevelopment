@@ -26,9 +26,10 @@ from __future__ import annotations
 import platform
 import tkinter as tk
 import tkinter.font as tkfont
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from tkinter import ttk
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any
 
 __all__ = [
     "ACTION_DESCRIPTIONS",
@@ -84,7 +85,7 @@ TEXT_INPUT_CLASSES = frozenset({"Entry", "Text", "TEntry", "TCombobox"})
 
 # Action ID -> default chords.  Order of actions is the order they are listed
 # in generated help; the first chord of each action is its "primary" one.
-DEFAULT_KEYMAP: Dict[str, Tuple[str, ...]] = {
+DEFAULT_KEYMAP: dict[str, tuple[str, ...]] = {
     "toggle_full_spectrum": ("F",),
     "open_full_spectrum_window": ("Ctrl+F",),
     "output_full_spectrum": ("Ctrl+Shift+F",),
@@ -146,7 +147,7 @@ DEFAULT_KEYMAP: Dict[str, Tuple[str, ...]] = {
 # tooltips (built with :func:`action_tooltip`) and of the command palette's
 # description line.  Line breaks are placed for the tooltips; the palette
 # joins the lines.
-ACTION_DESCRIPTIONS: Dict[str, str] = {
+ACTION_DESCRIPTIONS: dict[str, str] = {
     "toggle_full_spectrum": "Toggle full spectrum view on/off",
     "open_full_spectrum_window": "Open the full combined model spectrum\nin a separate window.",
     "output_full_spectrum": (
@@ -233,7 +234,7 @@ ACTION_DESCRIPTIONS: Dict[str, str] = {
 }
 
 
-def is_mac(system: Optional[str] = None) -> bool:
+def is_mac(system: str | None = None) -> bool:
     """Return ``True`` when *system* (default: the running OS) is macOS."""
     return (system if system is not None else platform.system()) == "Darwin"
 
@@ -275,7 +276,7 @@ def normalize_chord(text: str) -> str:
     return _build_chord(modifiers, _canonical_key(key))
 
 
-def chord_from_event(event: Any, system: Optional[str] = None) -> Optional[str]:
+def chord_from_event(event: Any, system: str | None = None) -> str | None:
     """Build the canonical chord for a Tk ``<KeyPress>`` *event*.
 
     Returns ``None`` for events without a usable keysym (e.g. bare modifier
@@ -301,7 +302,7 @@ def chord_from_event(event: Any, system: Optional[str] = None) -> Optional[str]:
     return _build_chord(modifiers, _canonical_key(keysym))
 
 
-def format_chord(chord: str, system: Optional[str] = None) -> str:
+def format_chord(chord: str, system: str | None = None) -> str:
     """Return user-facing text for *chord* (``Cmd`` instead of ``Ctrl`` on macOS)."""
     *mods, key = normalize_chord(chord).split("+")
     accel = "Cmd" if is_mac(system) else "Ctrl"
@@ -309,7 +310,7 @@ def format_chord(chord: str, system: Optional[str] = None) -> str:
     return "+".join(shown + [_KEY_DISPLAY.get(key, key)])
 
 
-def shortcut_text(action_id: str, system: Optional[str] = None) -> str:
+def shortcut_text(action_id: str, system: str | None = None) -> str:
     """Return the display text of *action_id*'s primary default chord."""
     chords = DEFAULT_KEYMAP.get(action_id)
     if not chords:
@@ -317,7 +318,7 @@ def shortcut_text(action_id: str, system: Optional[str] = None) -> str:
     return format_chord(chords[0], system)
 
 
-def with_shortcut(label: str, action_id: str, system: Optional[str] = None) -> str:
+def with_shortcut(label: str, action_id: str, system: str | None = None) -> str:
     """Menu label *label* followed by *action_id*'s keybind: ``"Fit Line (G)"``.
 
     *label* is returned unchanged when the action has no default keybind.
@@ -337,7 +338,7 @@ def action_description(action_id: str) -> str:
     return ACTION_DESCRIPTIONS.get(action_id, "")
 
 
-def action_tooltip(action_id: str, system: Optional[str] = None) -> str:
+def action_tooltip(action_id: str, system: str | None = None) -> str:
     """Tooltip text for *action_id*: its description, then its keybind."""
     return f"{action_description(action_id)}\nKeybind: {shortcut_text(action_id, system)}"
 
@@ -347,17 +348,17 @@ def one_line(text: str) -> str:
     return " ".join(text.split())
 
 
-def display_title(action: "Action") -> str:
+def display_title(action: Action) -> str:
     """The name the command palette shows for *action*."""
     return action.title or action_title(action.id)
 
 
 def filter_actions(
-    actions: Iterable["Action"],
+    actions: Iterable[Action],
     query: str,
-    system: Optional[str] = None,
+    system: str | None = None,
     recent: Sequence[str] = (),
-) -> List["Action"]:
+) -> list[Action]:
     """Actions whose title, ID or shortcut contain every word of *query* (any case).
 
     When nothing matches that way, actions whose description contains every
@@ -371,7 +372,7 @@ def filter_actions(
     words = query.lower().split()
     query = query.strip().lower()
 
-    def text(action: "Action") -> str:
+    def text(action: Action) -> str:
         keys = " ".join(format_chord(c, system) for c in action.chords)
         return f"{display_title(action)} {action.id} {keys}".lower()
 
@@ -390,7 +391,7 @@ class Action:
 
     id: str
     callback: Callable[[], Any]
-    chords: Tuple[str, ...] = field(default_factory=tuple)
+    chords: tuple[str, ...] = field(default_factory=tuple)
     description: str = ""
     title: str = ""  # shown instead of action_title(id) when set
 
@@ -409,9 +410,9 @@ class ActionRegistry:
     RECENT_LIMIT = 5
 
     def __init__(self) -> None:
-        self._actions: Dict[str, Action] = {}
-        self._by_chord: Dict[str, str] = {}
-        self._recent: List[str] = []
+        self._actions: dict[str, Action] = {}
+        self._by_chord: dict[str, str] = {}
+        self._recent: list[str] = []
 
     def register(self, action: Action) -> None:
         """Add *action*; raises ``ValueError`` on a duplicate ID or chord conflict."""
@@ -429,8 +430,8 @@ class ActionRegistry:
 
     def register_defaults(
         self,
-        callbacks: Dict[str, Callable[[], Any]],
-        keymap: Optional[Dict[str, Tuple[str, ...]]] = None,
+        callbacks: dict[str, Callable[[], Any]],
+        keymap: dict[str, tuple[str, ...]] | None = None,
     ) -> None:
         """Register one action per entry of *keymap* (default :data:`DEFAULT_KEYMAP`).
 
@@ -465,27 +466,27 @@ class ActionRegistry:
         self._recent.insert(0, action_id)
         del self._recent[self.RECENT_LIMIT:]
 
-    def recent(self) -> List[str]:
+    def recent(self) -> list[str]:
         """IDs of the recently used actions, most recent first."""
         return list(self._recent)
 
-    def get(self, action_id: str) -> Optional[Action]:
+    def get(self, action_id: str) -> Action | None:
         return self._actions.get(action_id)
 
-    def actions(self) -> List[Action]:
+    def actions(self) -> list[Action]:
         return list(self._actions.values())
 
-    def chords_for(self, action_id: str) -> Tuple[str, ...]:
+    def chords_for(self, action_id: str) -> tuple[str, ...]:
         action = self._actions.get(action_id)
         return action.chords if action is not None else ()
 
-    def action_for_chord(self, chord: Optional[str]) -> Optional[Action]:
+    def action_for_chord(self, chord: str | None) -> Action | None:
         if not chord:
             return None
         action_id = self._by_chord.get(chord)
         return self._actions.get(action_id) if action_id is not None else None
 
-    def dispatch(self, chord: Optional[str]) -> bool:
+    def dispatch(self, chord: str | None) -> bool:
         """Run the action bound to *chord*; returns ``True`` if one was found."""
         action = self.action_for_chord(chord)
         if action is None:
@@ -515,9 +516,9 @@ class CommandPalette(tk.Toplevel):
         self.resizable(False, False)
         self._registry = registry
         # Registered actions, then *extra_actions* (made for this opening, e.g. one per parameter set)
-        self._actions: List[Action] = [a for a in registry.actions() if a.id not in self.EXCLUDED]
+        self._actions: list[Action] = [a for a in registry.actions() if a.id not in self.EXCLUDED]
         self._actions += list(extra_actions)
-        self._shown: List[Action] = []
+        self._shown: list[Action] = []
         self._closed = False
 
         frame = ttk.Frame(self, padding=8)

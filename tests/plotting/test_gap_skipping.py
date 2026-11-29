@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Skip Data Gaps (GapMode.SKIP): gap detection / markers and the GUI views that use them."""
 
 import matplotlib

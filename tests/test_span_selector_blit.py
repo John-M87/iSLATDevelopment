@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """SingleDrawSpanSelector: one figure render per draw while a selection is visible."""
 
 import matplotlib

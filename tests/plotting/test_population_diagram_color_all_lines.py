@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """color_by(all_lines=True) colors every line, not only the valid (strong) ones.
 
 By default a color-mapped population diagram draws only the lines in

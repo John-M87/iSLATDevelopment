@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the SpectralPanel ABC (via ConcreteSpectralPanel stub)."""
 
 import matplotlib

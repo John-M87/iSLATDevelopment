@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Unit tests for iSLAT.subtract_models_from_data.
 

@@ -19,7 +19,7 @@ Through :class:`~iSLAT.Modules.Plotting.CachedLayout.CachedLayoutMixin` the
 measuring runs again only when something that sizes the layout changed.
 """
 from collections import defaultdict
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from matplotlib.layout_engine import LayoutEngine
 from matplotlib.transforms import Bbox
@@ -50,8 +50,8 @@ class _StackedPanelLayout(LayoutEngine):
         super().__init__(**kwargs)
         self._params = {"pad": float(pad), "gap_pad": float(gap_pad), "min_hspace": float(min_hspace)}
 
-    def set(self, *, pad: Optional[float] = None, gap_pad: Optional[float] = None,
-            min_hspace: Optional[float] = None) -> None:
+    def set(self, *, pad: float | None = None, gap_pad: float | None = None,
+            min_hspace: float | None = None) -> None:
         for name, value in (("pad", pad), ("gap_pad", gap_pad), ("min_hspace", min_hspace)):
             if value is not None:
                 self._params[name] = float(value)
@@ -79,8 +79,8 @@ class _StackedPanelLayout(LayoutEngine):
 
         # What sticks out of each cell (pixels).
         left = right = 0.0
-        above: Dict[int, float] = defaultdict(float)
-        below: Dict[int, float] = defaultdict(float)
+        above: dict[int, float] = defaultdict(float)
+        below: dict[int, float] = defaultdict(float)
         for row, axes in cells.items():
             box = Bbox.union([ax.bbox for ax in axes])
             tight_boxes = [b for b in (ax.get_tightbbox(renderer, for_layout_only=True) for ax in axes)
@@ -156,7 +156,7 @@ class StackedPanelLayoutEngine(CachedLayoutMixin, _StackedPanelLayout):
     ticks, so no x tick label reaches the figure edge.
     """
 
-    def _layout_key(self, fig) -> Tuple:
+    def _layout_key(self, fig) -> tuple:
         return (
             tuple(fig.get_size_inches()), fig.dpi,
             repr(sorted(self.get().items())),
@@ -172,7 +172,7 @@ class StackedPanelLayoutEngine(CachedLayoutMixin, _StackedPanelLayout):
         return False
 
 
-def _stacked_axes_key(ax) -> Tuple:
+def _stacked_axes_key(ax) -> tuple:
     """What sizes *ax*'s decorations, without computing its ticks."""
     spec = ax.get_subplotspec()
     grid = None
@@ -196,14 +196,14 @@ def _stacked_axes_key(ax) -> Tuple:
     )
 
 
-def _outer_grid_cells(fig) -> Optional[Tuple[Any, Dict[int, List[Any]]]]:
+def _outer_grid_cells(fig) -> tuple[Any, dict[int, list[Any]]] | None:
     """The figure's outer one-column grid and its visible axes by row, or ``None``.
 
     Axes in nested grids belong to the outer row their grid sits in.  Axes
     outside that grid (or not taking part in the layout) are ignored.
     """
     grid = None
-    cells: Dict[int, List[Any]] = defaultdict(list)
+    cells: dict[int, list[Any]] = defaultdict(list)
     for ax in fig.axes:
         if not (ax.get_visible() and ax.get_in_layout()):
             continue

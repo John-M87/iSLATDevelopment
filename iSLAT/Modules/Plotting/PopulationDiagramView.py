@@ -7,7 +7,7 @@ the spectrum-specific toggles (summed spectrum, saved lines, atomic lines) and s
 """
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from .PlotDebug import debug_config
 from .PopulationDiagramContextMixin import PopulationDiagramContextMixin
@@ -30,7 +30,7 @@ class PopulationDiagramView(SpectrumPanelView, PopulationDiagramContextMixin):
     """
     def __init__(self, plot_manager: Any) -> None:
         super().__init__(plot_manager)
-        self._plot: Optional[PopulationDiagramPlot] = None
+        self._plot: PopulationDiagramPlot | None = None
 
     def _discard_plot(self) -> None:
         """Release the current plot so its MoleculeDict callbacks are dropped."""

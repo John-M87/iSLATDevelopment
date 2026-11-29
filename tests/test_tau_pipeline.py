@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """End-to-end tests for the optical depth (tau) pipeline.
 
 Validates the full tau data flow:

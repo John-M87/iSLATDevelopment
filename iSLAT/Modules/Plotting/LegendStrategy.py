@@ -33,7 +33,7 @@ Swap the legend with a custom implementation::
     plot = FullSpectrumPlot(wave, flux, legend_strategy=MinimalLegend())
 """
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure as MplFigure
@@ -53,11 +53,11 @@ class LegendStrategy(ABC):
         self,
         ax: Axes,
         fig: MplFigure,
-        labels: List[str],
-        colors: List[str],
+        labels: list[str],
+        colors: list[str],
         *,
         fontsize: int = 10,
-        max_ncols: Optional[int] = None,
+        max_ncols: int | None = None,
     ) -> None:
         """Create or replace the legend on *ax*.
 
@@ -86,7 +86,7 @@ class LegendStrategy(ABC):
         """Show or hide the legend without rebuilding it."""
 
     @abstractmethod
-    def apply_theme(self, ax: Axes, theme: Dict[str, Any]) -> None:
+    def apply_theme(self, ax: Axes, theme: dict[str, Any]) -> None:
         """Re-color legend text / frame to match the supplied theme.
 
         Implementations should **not** overwrite per-molecule colors
@@ -106,11 +106,11 @@ class StandardLegend(LegendStrategy):
         self,
         ax: Axes,
         fig: MplFigure,
-        labels: List[str],
-        colors: List[str],
+        labels: list[str],
+        colors: list[str],
         *,
         fontsize: int = 10,
-        max_ncols: Optional[int] = None,
+        max_ncols: int | None = None,
     ) -> None:
         """Build a legend from the visible labelled artists on *ax*.
 
@@ -120,8 +120,8 @@ class StandardLegend(LegendStrategy):
         preserving the standard-plot behaviour.
         """
         handles, ax_labels = ax.get_legend_handles_labels()
-        visible_handles: List[Any] = []
-        visible_labels: List[str] = []
+        visible_handles: list[Any] = []
+        visible_labels: list[str] = []
         for h, lbl in zip(handles, ax_labels):
             try:
                 is_visible = h.get_visible()
@@ -148,7 +148,7 @@ class StandardLegend(LegendStrategy):
         if leg is not None:
             leg.set_visible(visible)
 
-    def apply_theme(self, ax: Axes, theme: Dict[str, Any]) -> None:
+    def apply_theme(self, ax: Axes, theme: dict[str, Any]) -> None:
         """Re-color legend frame and text to match *theme*."""
         legend = ax.get_legend()
         if legend is None:
@@ -180,11 +180,11 @@ class MoleculeColorLegend(LegendStrategy):
         self,
         ax: Axes,
         fig: MplFigure,
-        labels: List[str],
-        colors: List[str],
+        labels: list[str],
+        colors: list[str],
         *,
         fontsize: int = 10,
-        max_ncols: Optional[int] = None,
+        max_ncols: int | None = None,
     ) -> None:
         # Always remove the old legend first.
         self.remove_legend(ax)
@@ -241,7 +241,7 @@ class MoleculeColorLegend(LegendStrategy):
             leg.set_visible(visible)
 
     # ------------------------------------------------------------------
-    def apply_theme(self, ax: Axes, theme: Dict[str, Any]) -> None:
+    def apply_theme(self, ax: Axes, theme: dict[str, Any]) -> None:
         """Re-color legend frame / non-molecule text to match *theme*."""
         legend = ax.get_legend()
         if legend is None:
@@ -263,10 +263,10 @@ class MoleculeColorLegend(LegendStrategy):
     def _compute_ncols(
         ax: Axes,
         fig: MplFigure,
-        labels: List[str],
+        labels: list[str],
         *,
         fontsize: int = 10,
-        max_ncols: Optional[int] = None,
+        max_ncols: int | None = None,
     ) -> int:
         """Determine the number of columns that fit within the panel width.
 
@@ -281,7 +281,7 @@ class MoleculeColorLegend(LegendStrategy):
 
             # Measure each label's width in *display* (pixel) coordinates.
             tmp_texts = []
-            widths_px: List[float] = []
+            widths_px: list[float] = []
             for lbl in labels:
                 t = Text(0, 0, lbl, fontsize=fontsize, fontweight="bold")
                 t.set_figure(fig)

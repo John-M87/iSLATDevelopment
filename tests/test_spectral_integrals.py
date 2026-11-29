@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the integrals behind the line-information printout.
 
 * ``flux_integral`` - the flux density integrated over frequency, in

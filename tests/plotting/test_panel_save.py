@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Saving one panel of a composite view (right-click > Save <panel>...).
 
 Views made of several panels say which panel a right-click is on

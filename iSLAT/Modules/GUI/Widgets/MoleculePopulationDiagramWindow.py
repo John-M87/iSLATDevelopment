@@ -11,7 +11,8 @@ change.
 from __future__ import annotations
 
 import tkinter as tk
-from typing import Any, Callable, Dict, Optional
+from collections.abc import Callable
+from typing import Any
 
 from iSLAT.Modules.GUI.Widgets.FilteredPopulationDiagramWindow import (
     FilteredPopulationDiagramWindow,
@@ -29,7 +30,7 @@ class MoleculePopulationDiagramWindow(FilteredPopulationDiagramWindow):
     """
 
     #: Open windows keyed by ``id(molecule)`` so reopening raises the existing one.
-    _open_windows: Dict[int, "MoleculePopulationDiagramWindow"] = {}
+    _open_windows: dict[int, MoleculePopulationDiagramWindow] = {}
 
     def __init__(self, parent, mol_obj, islat=None, on_close: Callable = None):
         super().__init__(parent, mol_obj, islat=islat, on_close=on_close)
@@ -40,7 +41,7 @@ class MoleculePopulationDiagramWindow(FilteredPopulationDiagramWindow):
         self._render()
 
     @classmethod
-    def open(cls, parent, mol_obj, islat=None) -> "MoleculePopulationDiagramWindow":
+    def open(cls, parent, mol_obj, islat=None) -> MoleculePopulationDiagramWindow:
         """Raise the molecule's open window, or create one."""
         existing = cls._open_windows.get(id(mol_obj))
         if existing is not None and existing.mol_obj is mol_obj and existing._alive():
@@ -61,7 +62,7 @@ class MoleculePopulationDiagramWindow(FilteredPopulationDiagramWindow):
     def _default_figure_name(self) -> str:
         return f"{getattr(self.mol_obj, 'name', 'molecule')}_population_diagram"
 
-    def _create_population_plot(self, color: Optional[str]) -> Any:
+    def _create_population_plot(self, color: str | None) -> Any:
         """Bind the plot to the molecule itself so every redraw reads its current state."""
         from iSLAT.Modules.Plotting.PopulationDiagramPlot import PopulationDiagramPlot
         return PopulationDiagramPlot(

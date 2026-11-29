@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Instrumental LSF profile plugin system for iSLAT.
 

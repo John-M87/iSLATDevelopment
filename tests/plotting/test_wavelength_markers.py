@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """User wavelength markers (Shift+M): rendering, view hooks, controller API, keybind and dialog."""
 
 import matplotlib

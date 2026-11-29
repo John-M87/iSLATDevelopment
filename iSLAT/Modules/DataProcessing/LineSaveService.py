@@ -5,7 +5,7 @@ This module handles the logic for extracting and saving line information,
 separated from GUI concerns to enable reuse and testing.
 """
 
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import numpy as np
 
@@ -31,7 +31,7 @@ class LineSaveService:
         center_wave: float,
         line_flux: float,
         line_err: float = 0.0
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Create a default line info dictionary when no specific line is selected.
         
@@ -65,11 +65,11 @@ class LineSaveService:
     
     def format_line_for_save(
         self,
-        selected_line_info: Dict[str, Any],
+        selected_line_info: dict[str, Any],
         species_name: str,
         xmin: float,
         xmax: float
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Format line information for saving to file.
         
@@ -107,10 +107,10 @@ class LineSaveService:
     
     def get_selection_bounds(
         self,
-        selected_wave: Optional[np.ndarray],
-        current_selection: Tuple[float, float],
+        selected_wave: np.ndarray | None,
+        current_selection: tuple[float, float],
         line_wavelength: float
-    ) -> Tuple[float, float]:
+    ) -> tuple[float, float]:
         """
         Get the wavelength bounds for a selection.
         
@@ -140,10 +140,10 @@ class LineSaveService:
         self,
         main_plot: Any,
         save_type: str = "selected",
-        wave_data: Optional[np.ndarray] = None,
-        flux_data: Optional[np.ndarray] = None,
-        err_data: Optional[np.ndarray] = None
-    ) -> Tuple[Optional[Dict[str, Any]], str]:
+        wave_data: np.ndarray | None = None,
+        flux_data: np.ndarray | None = None,
+        err_data: np.ndarray | None = None
+    ) -> tuple[dict[str, Any] | None, str]:
         """
         Extract line information from the current plot selection.
         

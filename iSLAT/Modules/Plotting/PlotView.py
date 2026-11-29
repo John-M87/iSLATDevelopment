@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import copy
 from abc import ABC, abstractmethod
+from collections.abc import Callable, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any
 
 from ..GUI.KeyBindings import with_shortcut
 from .ArtistTags import OBSERVED_TAG, SUMMED_TAG, iter_molecule_lines, iter_tagged, set_tagged_visible
@@ -67,7 +68,7 @@ class FigurePanel:
 
     label: str
     file_suffix: str
-    axes: Tuple[Any, ...] = ()
+    axes: tuple[Any, ...] = ()
     key: Any = None
 
 def default_save_name(islat: Any, suffix: str, file_format: str) -> str:
@@ -110,8 +111,8 @@ def ask_save_path(
     title: str,
     file_format: str,
     *,
-    initialfile: Optional[str] = None,
-    initialdir: Optional[str] = None,
+    initialfile: str | None = None,
+    initialdir: str | None = None,
     any_file_type: bool = False,
     formats: Sequence[str] = (),
 ) -> str:
@@ -132,7 +133,7 @@ def ask_save_path(
     filetypes = [(_file_type_label(f), f"*.{f}") for f in offered]
     if any_file_type:
         filetypes.append(("All files", "*.*"))
-    options: Dict[str, Any] = {"title": title, "filetypes": filetypes}
+    options: dict[str, Any] = {"title": title, "filetypes": filetypes}
     selected = None
     if len(offered) == 1:
         options["defaultextension"] = f".{file_format}"
@@ -182,14 +183,14 @@ _LABEL_OFFSET_PTS = 3.0
 
 def make_wavelength_marker(
     start: float,
-    end: Optional[float] = None,
+    end: float | None = None,
     label: str = "",
-    color: Optional[str] = None,
-    label_side: Optional[str] = None,
-    linestyle: Optional[str] = None,
-    label_color: Optional[str] = None,
-    opacity: Optional[float] = None,
-) -> Dict[str, Any]:
+    color: str | None = None,
+    label_side: str | None = None,
+    linestyle: str | None = None,
+    label_color: str | None = None,
+    opacity: float | None = None,
+) -> dict[str, Any]:
     """Return a validated marker dict.
 
     Keys: ``start``, ``end``, ``label``, ``color`` (line / band),
@@ -325,13 +326,13 @@ class WavelengthMarkerStoreMixin:
     def add_wavelength_marker(
         self,
         start: float,
-        end: Optional[float] = None,
+        end: float | None = None,
         label: str = "",
-        color: Optional[str] = None,
-        label_side: Optional[str] = None,
-        linestyle: Optional[str] = None,
-        label_color: Optional[str] = None,
-        opacity: Optional[float] = None,
+        color: str | None = None,
+        label_side: str | None = None,
+        linestyle: str | None = None,
+        label_color: str | None = None,
+        opacity: float | None = None,
     ) -> dict:
         """Mark a wavelength (*end* omitted / equal) or a range on every wavelength plot.
 
@@ -362,7 +363,7 @@ class WavelengthMarkerStoreMixin:
     def refresh_wavelength_markers(self) -> None:  # pragma: no cover - hosts override
         """Redraw the markers wherever they are shown."""
 
-def fit_y_limits_to_data(ax: Any, wave: Any, flux: Any) -> Optional[Tuple[float, float]]:
+def fit_y_limits_to_data(ax: Any, wave: Any, flux: Any) -> tuple[float, float] | None:
     """Return ``(ymin, ymax)`` fitting *flux* inside *ax*'s current x-range.
 
     This is the historical main-plot auto-scale rule: the minimum and
@@ -387,7 +388,7 @@ def fit_y_limits_to_data(ax: Any, wave: Any, flux: Any) -> Optional[Tuple[float,
         return None
     return (float(bottom), float(top + top / 8))
 
-def fit_y_limits_to_model(ax: Any) -> Optional[Tuple[float, float]]:
+def fit_y_limits_to_model(ax: Any) -> tuple[float, float] | None:
     """Return ``(ymin, ymax)`` fitting the *drawn model* inside *ax*'s x-range.
 
     Looks at the visible molecule lines (tagged ``_molecule_name``) and the
@@ -431,10 +432,10 @@ def fit_y_limits_to_model(ax: Any) -> Optional[Tuple[float, float]]:
 #: Scopes for ``toggle_state["y_data_sync"]``: the whole spectrum, the
 #: active view's visible wavelength range (one range shared by all of its
 #: panels), or each panel's own wavelength range.
-Y_DATA_SYNC_SCOPES: Tuple[str, ...] = ("global", "view", "panel")
+Y_DATA_SYNC_SCOPES: tuple[str, ...] = ("global", "view", "panel")
 
 
-def normalize_y_data_sync(value: Any) -> Optional[str]:
+def normalize_y_data_sync(value: Any) -> str | None:
     """Return *value* as a Y data-sync scope, or ``None`` when syncing is off.
 
     Accepts the scopes in :data:`Y_DATA_SYNC_SCOPES` in any case; anything
@@ -449,8 +450,8 @@ def normalize_y_data_sync(value: Any) -> Optional[str]:
 def data_y_range(
     wave: Any,
     flux: Any,
-    x_ranges: Optional[Any] = None,
-) -> Optional[Tuple[float, float]]:
+    x_ranges: Any | None = None,
+) -> tuple[float, float] | None:
     """Return the exact ``(min, max)`` of the finite *flux* values.
 
     With *x_ranges* (a sequence of ``(start, end)`` wavelength pairs) only
@@ -487,7 +488,7 @@ def data_synced_y_limits(
     wave: Any,
     flux: Any,
     scope: Any,
-) -> List[Optional[Tuple[float, float]]]:
+) -> list[tuple[float, float] | None]:
     """Return Y limits that sync each of *axes* to the observed data's min / max.
 
     * ``"global"``: every axes gets the min / max of all the data.
@@ -524,11 +525,11 @@ class PlotView(ABC):
     #: The Tk canvas showing this view (``None`` until built).  Views that
     #: own their canvas assign it; :class:`ThreePanelView` overrides it with a
     #: property returning the controller's canvas.
-    _canvas: Optional["FigureCanvasTkAgg"] = None
+    _canvas: FigureCanvasTkAgg | None = None
 
     #: What the view's last frame was drawn from when it was hidden
     #: (see :meth:`_remember_shown_frame`), or ``None``.
-    _shown_inputs: Optional[Tuple[Any, Tuple[Any, ...]]] = None
+    _shown_inputs: tuple[Any, tuple[Any, ...]] | None = None
 
     #: ``toggle_state`` keys this view's picture does not depend on (a change
     #: to them while it is hidden does not force a redraw).
@@ -576,7 +577,7 @@ class PlotView(ABC):
     # ------------------------------------------------------------------
     # Re-activation without a redraw
     # ------------------------------------------------------------------
-    def _display_inputs(self) -> Tuple[Tuple[Any, ...], Tuple[Any, ...]]:
+    def _display_inputs(self) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
         """``(values, objects)`` this view's picture is drawn from, besides its own figure.
 
         *values* (compared with ``==``): the controller's toggle state
@@ -666,8 +667,8 @@ class PlotView(ABC):
         self,
         wave_data: Any,
         flux_data: Any,
-        molecules_dict: "MoleculeDict",
-        error_data: Optional[Any] = None,
+        molecules_dict: MoleculeDict,
+        error_data: Any | None = None,
         **kwargs: Any,
     ) -> None:
         """
@@ -682,10 +683,10 @@ class PlotView(ABC):
         self,
         molecule_name: str,
         is_visible: bool,
-        molecules_dict: "MoleculeDict",
+        molecules_dict: MoleculeDict,
         wave_data: Any,
-        active_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        active_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
         force_rerender: bool = False,
     ) -> None:
         """
@@ -723,8 +724,8 @@ class PlotView(ABC):
     @abstractmethod
     def on_active_molecule_changed(
         self,
-        new_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        new_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """The user selected a different active molecule.
 
@@ -738,7 +739,7 @@ class PlotView(ABC):
         self,
         molecule_name: str,
         parameter_name: str,
-        current_selection: Optional[Tuple[float, float]] = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """A single molecule's parameter changed (not visibility).
 
@@ -781,7 +782,7 @@ class PlotView(ABC):
     def toggle_summed_spectrum(self, visible: bool) -> None:
         """Show or hide the summed model fill across all relevant axes.  Default: no-op."""
 
-    def toggle_legend(self, visible: Optional[bool] = None) -> None:
+    def toggle_legend(self, visible: bool | None = None) -> None:
         """Toggle the legend visibility on all relevant axes.  Default: no-op."""
 
     def toggle_saved_lines(self, show: bool, loaded_lines: Any = None) -> None:
@@ -831,7 +832,7 @@ class PlotView(ABC):
             return "model"
         return "data"
 
-    def _autoscaled_y_limits_for(self, ax: Any) -> Optional[Tuple[float, float]]:
+    def _autoscaled_y_limits_for(self, ax: Any) -> tuple[float, float] | None:
         """Default auto-scale rule for *ax*.
 
         Fits the observed flux inside the x-range, or the drawn model when
@@ -860,7 +861,7 @@ class PlotView(ABC):
         return changed
 
     # --- Y axis synced to the observed data's min / max -------------------
-    def _y_data_sync_scope(self, toggle_state: Optional[dict] = None) -> Optional[str]:
+    def _y_data_sync_scope(self, toggle_state: dict | None = None) -> str | None:
         """The ``y_data_sync`` scope of *toggle_state* (default: the controller's), or ``None``."""
         if not isinstance(toggle_state, dict):
             toggle_state = getattr(getattr(self, "_pm", None), "toggle_state", None)
@@ -868,7 +869,7 @@ class PlotView(ABC):
             return None
         return normalize_y_data_sync(toggle_state.get("y_data_sync"))
 
-    def _y_data_arrays(self) -> Tuple[Any, Any]:
+    def _y_data_arrays(self) -> tuple[Any, Any]:
         """``(wave, flux)`` of the observed spectrum in the Y axes' wavelength coordinates."""
         islat = getattr(self, "_islat", None)
         return getattr(islat, "wave_data", None), getattr(islat, "flux_data", None)
@@ -883,7 +884,7 @@ class PlotView(ABC):
         """
         return iter(())
 
-    def _data_synced_y_limits_by_axes(self, scope: str) -> List[Tuple[Any, Optional[Tuple[float, float]]]]:
+    def _data_synced_y_limits_by_axes(self, scope: str) -> list[tuple[Any, tuple[float, float] | None]]:
         """``(axes, limits)`` for every Y axis and sync-only axis under *scope* (``None`` = no data)."""
         axes = list(self._iter_y_axes())
         followers = list(self._iter_y_sync_only_axes())
@@ -914,7 +915,7 @@ class PlotView(ABC):
         return (sum(1 for _ax in self._iter_y_axes())
                 + sum(1 for _ax in self._iter_y_sync_only_axes()))
 
-    def get_data_y_range(self, scope: str = "global") -> Optional[Tuple[float, float]]:
+    def get_data_y_range(self, scope: str = "global") -> tuple[float, float] | None:
         """The observed data's ``(min, max)`` for *scope*, as one pair of limits.
 
         ``"global"`` covers the whole spectrum and ``"view"`` the visible
@@ -959,7 +960,7 @@ class PlotView(ABC):
             return self._apply_data_synced_y_limits(scope)
         return self._autoscale_y_axes()
 
-    def get_y_limits(self) -> Optional[Tuple[float, float]]:
+    def get_y_limits(self) -> tuple[float, float] | None:
         """Return ``(ymin, ymax)`` of the first Y axis, or ``None`` if the view has none."""
         for ax in self._iter_y_axes():
             lo, hi = ax.get_ylim()
@@ -990,7 +991,7 @@ class PlotView(ABC):
         """Yield wavelength axes that show user markers (defaults to the observed axes)."""
         return self._iter_observed_axes()
 
-    def _apply_wavelength_markers(self, toggle_state: Optional[dict]) -> None:
+    def _apply_wavelength_markers(self, toggle_state: dict | None) -> None:
         """Redraw ``toggle_state['wavelength_markers']`` on every marker axis."""
         markers = []
         if isinstance(toggle_state, dict):
@@ -1011,15 +1012,15 @@ class PlotView(ABC):
     #: Title of the save dialog.
     SAVE_DIALOG_TITLE: str = "Save Figure"
     #: The save dialog suggests ``"<loaded spectrum>_<suffix>.<format>"``; ``None`` suggests no name.
-    SAVE_FILE_SUFFIX: Optional[str] = None
+    SAVE_FILE_SUFFIX: str | None = None
     #: Folder the save dialog opens in (``None``: the dialog's default).
-    SAVE_INITIAL_DIR: Optional[str] = None
+    SAVE_INITIAL_DIR: str | None = None
     #: Formats the save dialog offers after the requested one; the selected type decides the format.
-    SAVE_FORMATS: Tuple[str, ...] = ("pdf", "png", "svg")
+    SAVE_FORMATS: tuple[str, ...] = ("pdf", "png", "svg")
     #: Also offer "All files" in the save dialog, besides the formats.
     SAVE_ANY_FILE_TYPE: bool = False
     #: Data-field message after a successful save (``{path}`` is replaced), or ``None`` for none.
-    SAVE_MESSAGE: Optional[str] = None
+    SAVE_MESSAGE: str | None = None
 
     def save_figure(
         self,
@@ -1094,8 +1095,8 @@ class PlotView(ABC):
 
     def _save_export(
         self,
-        build: Callable[[], Tuple[Optional["Figure"], Optional[Callable[[], None]]]],
-        suffix: Optional[str],
+        build: Callable[[], tuple[Figure | None, Callable[[], None] | None]],
+        suffix: str | None,
         save_path: str | None,
         file_format: str,
         dpi: int | None,
@@ -1147,7 +1148,7 @@ class PlotView(ABC):
 
     def _copy_export(
         self,
-        build: Callable[[], Tuple[Optional["Figure"], Optional[Callable[[], None]]]],
+        build: Callable[[], tuple[Figure | None, Callable[[], None] | None]],
         dpi: int | None,
     ) -> bool:
         """Copy the figure *build* returns to the clipboard, release it, and report the outcome."""
@@ -1166,7 +1167,7 @@ class PlotView(ABC):
         self._notify_user(self.COPY_MESSAGE)
         return True
 
-    def panel_at(self, event: Any) -> Optional[FigurePanel]:
+    def panel_at(self, event: Any) -> FigurePanel | None:
         """The panel under the right-click *event* that can be saved on its own, or ``None``.
 
         Views made of several panels override this (the default: none), and
@@ -1176,7 +1177,7 @@ class PlotView(ABC):
 
     def _build_panel_export_figure(
         self, panel: FigurePanel,
-    ) -> Tuple[Optional["Figure"], Optional[Callable[[], None]]]:
+    ) -> tuple[Figure | None, Callable[[], None] | None]:
         """Return ``(figure, release)`` for saving *panel* alone.
 
         The default saves the panel's axes in the figure they are in, with
@@ -1204,7 +1205,7 @@ class PlotView(ABC):
         """Whether there is anything to save; checked before the dialog opens.  Default: the view has a figure."""
         return self.get_figure() is not None
 
-    def _build_export_figure(self) -> Tuple[Optional["Figure"], Optional[Callable[[], None]]]:
+    def _build_export_figure(self) -> tuple[Figure | None, Callable[[], None] | None]:
         """Return ``(figure, release)``: the figure to save and a callable that frees it afterwards.
 
         The default saves the view's own figure as shown (:meth:`get_figure`)
@@ -1214,7 +1215,7 @@ class PlotView(ABC):
         """
         return self.get_figure(), None
 
-    def _ask_save_path(self, file_format: str, suffix: Optional[str] = None) -> str:
+    def _ask_save_path(self, file_format: str, suffix: str | None = None) -> str:
         """Open the save dialog configured by the ``SAVE_*`` attributes; an empty string when cancelled.
 
         The suggested name ends in *suffix* (default :attr:`SAVE_FILE_SUFFIX`).
@@ -1241,7 +1242,7 @@ class PlotView(ABC):
     # ------------------------------------------------------------------
     # Line-inspection helpers
     # ------------------------------------------------------------------
-    def get_selected_line(self) -> Optional[Dict[str, Any]]:
+    def get_selected_line(self) -> dict[str, Any] | None:
         """Return the currently selected line info dict, or *None*.
 
         Views that track a selected-line (e.g. :class:`ThreePanelView`)
@@ -1252,7 +1253,7 @@ class PlotView(ABC):
     # ------------------------------------------------------------------
     # Interaction context
     # ------------------------------------------------------------------
-    def build_context_menu(self, event: Any, canvas_widget: Any) -> Optional[Any]:
+    def build_context_menu(self, event: Any, canvas_widget: Any) -> Any | None:
         """Build and return a ``tk.Menu`` for a right-click at *event*.
 
         The default creates a minimal menu containing only "Save Figure" and
@@ -1334,11 +1335,11 @@ class PlotView(ABC):
         ...
 
     @abstractmethod
-    def get_canvas(self) -> "FigureCanvasTkAgg":
+    def get_canvas(self) -> FigureCanvasTkAgg:
         """Return the Tk canvas widget for this view."""
         ...
 
     @abstractmethod
-    def get_figure(self) -> "Figure":
+    def get_figure(self) -> Figure:
         """Return the matplotlib Figure for this view."""
         ...

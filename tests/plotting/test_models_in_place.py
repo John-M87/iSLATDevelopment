@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Molecule parameter changes update the spectrum panel's models in place.
 
 MainPlotGrid.update_models_in_place gives the model lines and summed fill

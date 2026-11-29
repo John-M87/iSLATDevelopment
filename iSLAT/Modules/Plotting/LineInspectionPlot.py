@@ -5,7 +5,7 @@ Shows the observed spectrum, overlaid molecule model(s), and optionally individu
 
 Can be used standalone (notebook / script) or embedded in a GUI layout.
 """
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Optional
 
 import numpy as np
 import pandas as pd
@@ -57,14 +57,14 @@ class LineInspectionPlot(SpectrumPanel):
         flux_data: np.ndarray,
         xmin: float,
         xmax: float,
-        error_data: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
         molecule: Optional["Molecule"] = None,
         molecules: Optional["MoleculeDict"] = None,
-        line_data: Optional[List[Tuple["MoleculeLine", float, Optional[float]]]] = None,
+        line_data: list[tuple["MoleculeLine", float, float | None]] | None = None,
         line_threshold: float = 0.0,
-        figsize: Optional[Tuple[float, float]] = None,
-        ax: Optional[Axes] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        figsize: tuple[float, float] | None = None,
+        ax: Axes | None = None,
+        wave_data_obs: np.ndarray | None = None,
         render_all_visible: bool = True,
         **kwargs,
     ):
@@ -153,8 +153,8 @@ class LineInspectionPlot(SpectrumPanel):
         ax: Axes,
         molecule: "Molecule",
         interpolate_to_input: bool = False,
-        target_wavelengths: Optional[np.ndarray] = None,
-    ) -> Optional[float]:
+        target_wavelengths: np.ndarray | None = None,
+    ) -> float | None:
         """Plot one molecule model in the inspection range.
 
         Returns the max flux value in the range, or *None* if nothing was plotted.
@@ -192,7 +192,7 @@ class LineInspectionPlot(SpectrumPanel):
     def _plot_line_markers(
         self,
         ax: Axes,
-        line_data: List[Tuple["MoleculeLine", float, Optional[float]]],
+        line_data: list[tuple["MoleculeLine", float, float | None]],
         max_y: float,
     ) -> float:
         """Draw vertical dashed lines for individual molecular transitions."""
@@ -235,8 +235,8 @@ class LineInspectionPlot(SpectrumPanel):
     # ------------------------------------------------------------------
     def render_active_lines(
         self,
-        line_data: List[Tuple["MoleculeLine", float, Any]],
-        active_lines: List[Any],
+        line_data: list[tuple["MoleculeLine", float, Any]],
+        active_lines: list[Any],
         *,
         max_y: float = 0.1,
         threshold: float = 0.0,
@@ -310,12 +310,12 @@ class LineInspectionPlot(SpectrumPanel):
     def get_line_info(
         line: "MoleculeLine",
         intensity: float,
-        tau: Optional[float] = None,
-        data_flux_in_range: Optional[float] = None,
-        model_flux_in_range: Optional[float] = None,
-        opacity_in_range: Optional[float] = None,
-        molecule: Optional[Any] = None,
-    ) -> Dict[str, Any]:
+        tau: float | None = None,
+        data_flux_in_range: float | None = None,
+        model_flux_in_range: float | None = None,
+        opacity_in_range: float | None = None,
+        molecule: Any | None = None,
+    ) -> dict[str, Any]:
         """Build a structured information dict for a single molecular line.
 
         Delegates to :meth:`~iSLAT.Modules.DataTypes.Intensity.Intensity.get_line_info` so that the data object owns the canonical implementation.
@@ -361,13 +361,13 @@ class LineInspectionPlot(SpectrumPanel):
         )
 
     @staticmethod
-    def format_line_info(info: Dict[str, Any]) -> str:
+    def format_line_info(info: dict[str, Any]) -> str:
         """Return the pre-built formatted text from a :meth:`get_line_info` dict."""
         return info.get("formatted_text", "")
 
     @staticmethod
     def get_line_info_dataframe(
-        line_data: List[Tuple["MoleculeLine", float, Optional[float]]],
+        line_data: list[tuple["MoleculeLine", float, float | None]],
     ) -> "pd.DataFrame":
         """Build a :class:`~pandas.DataFrame` with one row per molecular line.
 

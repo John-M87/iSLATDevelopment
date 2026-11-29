@@ -6,21 +6,20 @@ Stored in ``DATAFILES/CONFIG/LineListSpecies.json`` as ``{file name: species}``.
 import json
 import os
 from pathlib import Path
-from typing import Dict, Optional, Union
 
 from . import config_file_path
 
 species_file_path = config_file_path / "LineListSpecies.json"
 
-_overrides: Optional[Dict[str, str]] = None
+_overrides: dict[str, str] | None = None
 
 
-def species_overrides() -> Dict[str, str]:
+def species_overrides() -> dict[str, str]:
     """All overrides, read from disk once."""
     global _overrides
     if _overrides is None:
         try:
-            with open(species_file_path, "r") as fh:
+            with open(species_file_path) as fh:
                 data = json.load(fh)
             _overrides = {str(k): str(v) for k, v in data.items() if v} if isinstance(data, dict) else {}
         except (OSError, ValueError):
@@ -28,13 +27,13 @@ def species_overrides() -> Dict[str, str]:
     return _overrides
 
 
-def species_override_for_file(filename: Union[str, Path, None]) -> Optional[str]:
+def species_override_for_file(filename: str | Path | None) -> str | None:
     if not filename:
         return None
     return species_overrides().get(os.path.basename(str(filename)))
 
 
-def set_species_override(filename: Union[str, Path], species: Optional[str]) -> None:
+def set_species_override(filename: str | Path, species: str | None) -> None:
     """Assign *species* to the line-list file *filename* (``None`` removes it) and save."""
     overrides = species_overrides()
     name = os.path.basename(str(filename))

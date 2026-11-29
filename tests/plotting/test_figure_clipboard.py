@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Copying a figure to the clipboard as a PNG (right-click > Copy Figure to Clipboard).
 
 The platform helpers (``osascript``, ``wl-copy`` / ``xclip``) are replaced by

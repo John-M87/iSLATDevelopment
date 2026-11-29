@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Saved-line labels: chosen CSV column, prefix / suffix, everywhere saved lines are drawn."""
 
 import matplotlib

@@ -7,8 +7,9 @@ Works with any *marker store*: an object exposing ``wavelength_markers``,
 main plot controller and the Display Full Spectrum window each provide one.
 """
 import tkinter as tk
+from collections.abc import Callable
 from tkinter import ttk
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any
 
 from matplotlib.colors import to_hex
 
@@ -26,7 +27,7 @@ LINESTYLE_CHOICES = (
 )
 
 
-def describe_wavelength_marker(marker: Dict[str, Any]) -> str:
+def describe_wavelength_marker(marker: dict[str, Any]) -> str:
     """One-line summary of a marker for the dialog list."""
     start, end = marker["start"], marker["end"]
     where = f"{start:.5f} \u03bcm" if end == start else f"{start:.5f} \u2013 {end:.5f} \u03bcm"
@@ -46,7 +47,7 @@ def describe_wavelength_marker(marker: Dict[str, Any]) -> str:
     return f"{text}   ({', '.join(style)})"
 
 
-def ask_marker_color(parent: Any, title: str, initial: str) -> Optional[str]:
+def ask_marker_color(parent: Any, title: str, initial: str) -> str | None:
     """Open the system color picker (as for molecule colors); return a hex color or ``None``."""
     from tkinter import colorchooser
     return colorchooser.askcolor(title=title, color=initial, parent=parent)[1]
@@ -55,10 +56,10 @@ def ask_marker_color(parent: Any, title: str, initial: str) -> Optional[str]:
 def open_wavelength_marker_dialog(
     parent: Any,
     store: Any,
-    default_window: Tuple[str, float, float],
-    get_selection: Optional[Callable[[], Optional[Tuple[float, float]]]] = None,
-    on_close: Optional[Callable[[], None]] = None,
-    ask_color: Callable[[Any, str, str], Optional[str]] = ask_marker_color,
+    default_window: tuple[str, float, float],
+    get_selection: Callable[[], tuple[float, float] | None] | None = None,
+    on_close: Callable[[], None] | None = None,
+    ask_color: Callable[[Any, str, str], str | None] = ask_marker_color,
 ) -> tk.Toplevel:
     """Open the non-modal Mark Wavelengths dialog for *store* and return its window.
 

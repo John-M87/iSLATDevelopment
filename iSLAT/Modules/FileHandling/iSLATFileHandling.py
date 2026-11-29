@@ -2,7 +2,7 @@ import csv
 import json
 import os
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -23,7 +23,7 @@ def _load_default_user_settings(file_path=user_configuration_file_path, file_nam
     """Load the DefaultUserSettings.json file and return its contents as a dict."""
     file = os.path.join(file_path, file_name)
     if os.path.exists(file):
-        with open(file, 'r') as f:
+        with open(file) as f:
             return json.load(f)
     return {}
 
@@ -84,7 +84,7 @@ def load_user_settings(file_path=user_configuration_file_path, file_name=user_co
     """ load_user_settings() loads the user settings from the UserSettings.json file."""
     file = os.path.join(file_path, file_name)
     if os.path.exists(file):
-        with open(file, 'r') as f:
+        with open(file) as f:
             user_settings = json.load(f)
     else:
         # No user settings file exists — create one from the defaults
@@ -119,7 +119,7 @@ def load_user_settings(file_path=user_configuration_file_path, file_name=user_co
 
     theme_file = f"{theme_file_path}/{theme_key}.json"
     if os.path.exists(theme_file):
-        with open(theme_file, 'r') as f:
+        with open(theme_file) as f:
             theme_settings = json.load(f)
         user_settings["theme"] = theme_settings
 
@@ -197,7 +197,7 @@ def save_user_settings(user_settings, file_path=user_configuration_file_path, fi
 
 # -- Batch Fitting Config --------------------------------------------------
 
-_BATCH_FITTING_CONFIG_DEFAULTS: Dict[str, Any] = {
+_BATCH_FITTING_CONFIG_DEFAULTS: dict[str, Any] = {
     "use_saved_parameters": True,
     "overrides_enabled": True,
     "save_model_parameters": True,
@@ -214,8 +214,8 @@ _BATCH_FITTING_CONFIG_DEFAULTS: Dict[str, Any] = {
 _LOG_COMPONENT: str = "batch_config"
 
 def load_batch_fitting_config(
-    file_path: Optional[str] = None,
-) -> Dict[str, Any]:
+    file_path: str | None = None,
+) -> dict[str, Any]:
     """Load the batch fitting configuration from JSON.
 
     Parameters
@@ -237,8 +237,8 @@ def load_batch_fitting_config(
         return dict(_BATCH_FITTING_CONFIG_DEFAULTS)
 
     try:
-        with open(file_path, "r") as fh:
-            config: Dict[str, Any] = json.load(fh)
+        with open(file_path) as fh:
+            config: dict[str, Any] = json.load(fh)
     except (json.JSONDecodeError, OSError) as exc:
         debug_config.error(_LOG_COMPONENT, f"Error reading config: {exc}")
         return dict(_BATCH_FITTING_CONFIG_DEFAULTS)
@@ -248,8 +248,8 @@ def load_batch_fitting_config(
         config.setdefault(key, default)
 
     # Back-fill missing global_overrides sub-keys
-    go_defaults: Dict[str, Any] = _BATCH_FITTING_CONFIG_DEFAULTS["global_overrides"]
-    go: Dict[str, Any] = config.get("global_overrides", {})
+    go_defaults: dict[str, Any] = _BATCH_FITTING_CONFIG_DEFAULTS["global_overrides"]
+    go: dict[str, Any] = config.get("global_overrides", {})
     for key, default in go_defaults.items():
         go.setdefault(key, default)
     config["global_overrides"] = go
@@ -258,7 +258,7 @@ def load_batch_fitting_config(
     for entry in config.get("spectra", []):
         entry.setdefault("enabled", True)
         entry.setdefault("parameter_overrides", {})
-        po: Dict[str, Any] = entry["parameter_overrides"]
+        po: dict[str, Any] = entry["parameter_overrides"]
         po.setdefault("enabled", True)
         po.setdefault("distance", None)
         po.setdefault("stellar_rv", None)
@@ -271,8 +271,8 @@ def load_batch_fitting_config(
     return config
 
 def save_batch_fitting_config(
-    config: Dict[str, Any],
-    file_path: Optional[str] = None,
+    config: dict[str, Any],
+    file_path: str | None = None,
 ) -> str:
     """Persist a batch fitting configuration to JSON.
 
@@ -302,9 +302,9 @@ def save_batch_fitting_config(
     return file_path
 
 def resolve_batch_spectrum_files(
-    config: Dict[str, Any],
-    search_dirs: Optional[List[str]] = None,
-) -> List[Dict[str, Any]]:
+    config: dict[str, Any],
+    search_dirs: list[str] | None = None,
+) -> list[dict[str, Any]]:
     """Resolve spectrum file paths from a batch fitting config.
 
     For each enabled spectrum entry, attempts to find the file in the
@@ -338,24 +338,24 @@ def resolve_batch_spectrum_files(
 
     master_overrides: bool = config.get("overrides_enabled", True)
     use_saved: bool = config.get("use_saved_parameters", True)
-    global_ov: Dict[str, Any] = config.get("global_overrides", {})
+    global_ov: dict[str, Any] = config.get("global_overrides", {})
 
     # If the master toggle is off, suppress all overrides
     if not master_overrides:
         global_ov = dict(global_ov)  # shallow copy
         global_ov["enabled"] = False
 
-    resolved: List[Dict[str, Any]] = []
+    resolved: list[dict[str, Any]] = []
     for entry in config.get("spectra", []):
         if not entry.get("enabled", True):
             continue
 
-        raw_file: Optional[str] = entry.get("file")
+        raw_file: str | None = entry.get("file")
         if not raw_file:
             continue
 
         # Resolve the path
-        abs_path: Optional[str] = None
+        abs_path: str | None = None
         if os.path.isabs(raw_file) and os.path.exists(raw_file):
             abs_path = raw_file
         else:
@@ -370,7 +370,7 @@ def resolve_batch_spectrum_files(
             continue
 
         # Build per-spectrum overrides
-        po: Dict[str, Any] = entry.get("parameter_overrides", {})
+        po: dict[str, Any] = entry.get("parameter_overrides", {})
         po_active: bool = master_overrides and po.get("enabled", True)
 
         resolved.append({
@@ -389,14 +389,14 @@ def resolve_batch_spectrum_files(
 
 # -- Sample Config -----------------------------------------------------------
 
-_SAMPLE_CONFIG_DEFAULTS: Dict[str, Any] = {
+_SAMPLE_CONFIG_DEFAULTS: dict[str, Any] = {
     "active_index": 0,
     "spectra": [],
 }
 
 _SAMPLE_LOG_COMPONENT: str = "sample_config"
 
-def load_sample_config(file_path: Optional[str] = None) -> Dict[str, Any]:
+def load_sample_config(file_path: str | None = None) -> dict[str, Any]:
     """Load the persisted spectrum-sample configuration from JSON.
 
     Parameters
@@ -422,8 +422,8 @@ def load_sample_config(file_path: Optional[str] = None) -> Dict[str, Any]:
         return {"active_index": 0, "spectra": []}
 
     try:
-        with open(file_path, "r") as fh:
-            config: Dict[str, Any] = json.load(fh)
+        with open(file_path) as fh:
+            config: dict[str, Any] = json.load(fh)
     except (json.JSONDecodeError, OSError) as exc:
         debug_config.error(_SAMPLE_LOG_COMPONENT, f"Error reading config: {exc}")
         return {"active_index": 0, "spectra": []}
@@ -432,7 +432,7 @@ def load_sample_config(file_path: Optional[str] = None) -> Dict[str, Any]:
         config.setdefault(key, default)
 
     # Normalise entries and drop those whose spectrum file is gone
-    valid_entries: List[Dict[str, Any]] = []
+    valid_entries: list[dict[str, Any]] = []
     for entry in config.get("spectra", []):
         raw_file = entry.get("file")
         if not raw_file:
@@ -468,8 +468,8 @@ def load_sample_config(file_path: Optional[str] = None) -> Dict[str, Any]:
     return config
 
 def save_sample_config(
-    config: Dict[str, Any],
-    file_path: Optional[str] = None,
+    config: dict[str, Any],
+    file_path: str | None = None,
 ) -> str:
     """Persist a spectrum-sample configuration to JSON.
 
@@ -504,7 +504,7 @@ def read_from_csv(file_path=save_folder_path, file_name=molsave_file_name):
     file = os.path.join(file_path, file_name)
     if os.path.exists(file):
         try:
-            with open(file, 'r') as csvfile:
+            with open(file) as csvfile:
                 reader = csv.DictReader(csvfile)
                 return [row for row in reader]
         except FileNotFoundError:
@@ -515,19 +515,19 @@ def read_default_csv(file_path=defaults_file_path, file_name=defaults_file_name)
     file = os.path.join(file_path, file_name)
     if os.path.exists(file):
         try:
-            with open(file, 'r') as csvfile:
+            with open(file) as csvfile:
                 reader = csv.DictReader(csvfile)
                 return {row['Molecule Name']: row for row in reader if 'Molecule Name' in row}
         except FileNotFoundError:
             pass
     return MOLECULES_DATA
 
-def read_from_user_csv(file_path: str = save_folder_path, file_name: str = molecule_list_file_name, update_save_file_names: bool = False) -> Dict[str, Dict[str, Any]]:
+def read_from_user_csv(file_path: str = save_folder_path, file_name: str = molecule_list_file_name, update_save_file_names: bool = False) -> dict[str, dict[str, Any]]:
     file = os.path.join(file_path, file_name)
     defaults_file = os.path.join(defaults_file_path, defaults_file_name)
     if os.path.exists(file):
         try:
-            with open(file, 'r') as csvfile:
+            with open(file) as csvfile:
                 reader = csv.DictReader(csvfile)
                 rows = list(reader)  # Read all rows into memory first
                 
@@ -551,7 +551,7 @@ def read_from_user_csv(file_path: str = save_folder_path, file_name: str = molec
     #return MOLECULES_DATA
     elif os.path.exists(defaults_file):
         try:
-            with open(defaults_file, 'r') as csvfile:
+            with open(defaults_file) as csvfile:
                 reader = csv.DictReader(csvfile)
                 return {row['Molecule Name']: row for row in reader if 'Molecule Name' in row}
         except FileNotFoundError:
@@ -562,7 +562,7 @@ def read_full_molecule_parameters(file_path=config_file_path, file_name=default_
     read_default_molecule_parameters() updates the default molecule parameters from the DefaultMoleculeParameters.json file.
     """
     file = os.path.join(file_path, file_name)
-    with open(file, 'r') as f:
+    with open(file) as f:
         default_molecule_parameters = json.load(f)
     return default_molecule_parameters
 
@@ -571,7 +571,7 @@ def read_default_molecule_parameters(file_path=config_file_path, file_name=defau
     read_default_molecule_parameters() updates the default molecule parameters from the DefaultMoleculeParameters.json file.
     """
     file = os.path.join(file_path, file_name)
-    with open(file, 'r') as f:
+    with open(file) as f:
         default_molecule_parameters = json.load(f)["default_initial_params"]
     return default_molecule_parameters
 
@@ -580,7 +580,7 @@ def read_initial_molecule_parameters(file_path=config_file_path, file_name=defau
     read_initial_molecule_parameters() updates the initial molecule parameters from the DefaultMoleculeParameters.json file.
     """
     file = os.path.join(file_path, file_name)
-    with open(file, 'r') as f:
+    with open(file) as f:
         initial_molecule_parameters = json.load(f)["initial_parameters"]
     return initial_molecule_parameters
 
@@ -625,7 +625,7 @@ def read_HITRAN_data(file_path):
         return []
 
     try:
-        with open(file_path, 'r') as f:
+        with open(file_path) as f:
             lines = f.readlines()
         #print(f"Successfully read HITRAN data from {file_path}")
         return lines
@@ -878,11 +878,11 @@ def read_spectral_data(file_path : str):
                 # check if it is a txt file and if it is check if the first line is % Object Names and Observation Date
                 # if this is the first line, assume spexodisks format and skip to the line % Primary Spectrum
                 if file_path.endswith('.txt'):
-                    with open(file_path, 'r') as f:
+                    with open(file_path) as f:
                         first_line = f.readline().strip()
                     if first_line.startswith('% Object Names'):
                         # now find the line number of % Primary Spectrum and read from there
-                        with open(file_path, 'r') as f:
+                        with open(file_path) as f:
                             lines = f.readlines()
                         for i, line in enumerate(lines):
                             if line.strip().startswith('% Primary Spectrum'):
@@ -1136,7 +1136,7 @@ def load_control_panel_fields_config(file_path=None, file_name="ControlPanelFiel
     
     file = os.path.join(file_path, file_name)
     try:
-        with open(file, 'r') as f:
+        with open(file) as f:
             config = json.load(f)
         
         # Convert string datatype names to actual types
@@ -1160,7 +1160,7 @@ def load_control_panel_fields_config(file_path=None, file_name="ControlPanelFiel
         return {"global_fields": {}, "molecule_fields": {}}
 
 def _resolve_match_pixel_sampling(molecules_data: 'MoleculeDict',
-                                  match_pixel_sampling: Optional[bool]) -> bool:
+                                  match_pixel_sampling: bool | None) -> bool:
     """Resolve the effective matched-pixel-sampling state for model export.
 
     ``None`` (the default) follows the current GUI / MoleculeDict state
@@ -1202,7 +1202,7 @@ def _match_sampling_override(molecules_data: 'MoleculeDict', state: bool):
         if had_suppress:
             molecules_data._suppress_global_callbacks = old_suppress
 
-def _resolve_output_path(output_dir, file_name: Optional[str], default_name: str) -> str:
+def _resolve_output_path(output_dir, file_name: str | None, default_name: str) -> str:
     """Build the CSV output path, falling back to *default_name*.
 
     Any directory component of *file_name* is stripped (the destination
@@ -1272,7 +1272,7 @@ def _write_columns_csv(csv_file_path: str, header, columns) -> None:
         csv_writer.writerows(zip(*columns))
 
 def generate_all_csv(molecules_data: 'MoleculeDict', output_dir=models_folder_path, wave_data=None,
-                     match_pixel_sampling: Optional[bool] = None,
+                     match_pixel_sampling: bool | None = None,
                      save_tau: bool = False,
                      include_hidden: bool = False):
     """
@@ -1349,8 +1349,8 @@ def generate_csv(molecules_data: 'MoleculeDict',
                  output_dir=models_folder_path, 
                  wave_data=None,
                  save_tau: bool = True,
-                 match_pixel_sampling: Optional[bool] = None,
-                 file_name: Optional[str] = None,
+                 match_pixel_sampling: bool | None = None,
+                 file_name: str | None = None,
                  include_hidden: bool = False):
     """
     Generate CSV file for a specific molecule or summed spectrum.

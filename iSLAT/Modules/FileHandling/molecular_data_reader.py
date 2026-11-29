@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 """
 Molecular Data Reader Module
@@ -65,7 +64,7 @@ def parse_par_header(comment_lines):
 def read_par_header(filename):
     """:func:`parse_par_header` of the ``#`` lines at the top of the .par file *filename*."""
     comments = []
-    with open(filename, "r", errors="ignore") as fh:
+    with open(filename, errors="ignore") as fh:
         for line in fh:
             if not line.strip():
                 continue
@@ -324,7 +323,7 @@ class MolecularDataReader:
         """Standard .par file reader (fallback method)."""
         start_time = time.time()
         
-        with open(filename, "r") as f:
+        with open(filename) as f:
             data_raw = f.readlines()
         
         file_read_time = time.time()

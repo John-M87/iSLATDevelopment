@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Dedicated unit tests for ControlField, ControlSurface, and ControlBus.
 
 All tests are fully headless — no Tk display is required.  The tests exercise

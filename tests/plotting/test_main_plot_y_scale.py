@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Main-plot Y-axis auto-scale / manual limits and observed-data visibility."""
 
 import matplotlib

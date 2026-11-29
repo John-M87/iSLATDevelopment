@@ -4,7 +4,7 @@ SpectrumPanel -- Concrete :class:`SpectralPanel` for observed spectrum display.
 Renders observed data, individual molecule models, a summed model spectrum, and optionally line-list annotations and atomic-line markers onto a single axes.
 This is the panel type used by :class:`FullSpectrumPlot` (one per row) and the upper sub-panel in each :class:`ResidualSpectrumPlot` row.
 """
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import numpy as np
 import pandas as pd
@@ -60,15 +60,15 @@ class SpectrumPanel(SpectralPanel):
         flux_data: np.ndarray,
         xmin: float,
         xmax: float,
-        error_data: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
         molecules: Optional["MoleculeDict"] = None,
-        mol_cache: Optional[List[tuple]] = None,
-        summed_wave: Optional[np.ndarray] = None,
-        summed_flux: Optional[np.ndarray] = None,
-        line_list: Optional[pd.DataFrame] = None,
-        atomic_lines: Optional[pd.DataFrame] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
-        ax: Optional[Axes] = None,
+        mol_cache: list[tuple] | None = None,
+        summed_wave: np.ndarray | None = None,
+        summed_flux: np.ndarray | None = None,
+        line_list: pd.DataFrame | None = None,
+        atomic_lines: pd.DataFrame | None = None,
+        wave_data_obs: np.ndarray | None = None,
+        ax: Axes | None = None,
         **kwargs,
     ):
         super().__init__(
@@ -81,12 +81,12 @@ class SpectrumPanel(SpectralPanel):
             ax=ax,
             **kwargs,
         )
-        self.mol_cache: List[tuple] = mol_cache or []
+        self.mol_cache: list[tuple] = mol_cache or []
         self.summed_wave = summed_wave
         self.summed_flux = summed_flux
         self.line_list = line_list
         self.atomic_lines = atomic_lines
-        self.wave_data_obs: Optional[np.ndarray] = (
+        self.wave_data_obs: np.ndarray | None = (
             np.asarray(wave_data_obs) if wave_data_obs is not None else None
         )
 
@@ -139,8 +139,8 @@ class SpectrumPanel(SpectralPanel):
         ax: Axes,
         wave_data: np.ndarray,
         flux_data: np.ndarray,
-        error_data: Optional[np.ndarray] = None,
-        color: Optional[str] = None,
+        error_data: np.ndarray | None = None,
+        color: str | None = None,
         label: str = "Data",
         deduplicate: bool = False,
     ) -> None:
@@ -199,7 +199,7 @@ class SpectrumPanel(SpectralPanel):
         ax: Axes,
         wave_data: np.ndarray,
         summed_flux: np.ndarray,
-        color: Optional[str] = None,
+        color: str | None = None,
         label: str = "Sum",
         deduplicate: bool = False,
     ) -> None:
@@ -223,13 +223,13 @@ class SpectrumPanel(SpectralPanel):
         self,
         ax: Axes,
         molecule: "Molecule",
-        wave_data: Optional[np.ndarray] = None,
-        linewidth: Optional[float] = None,
-        alpha: Optional[float] = None,
+        wave_data: np.ndarray | None = None,
+        linewidth: float | None = None,
+        alpha: float | None = None,
         linestyle: str = "--",
         interpolate_to_input: bool = False,
-        target_wavelengths: Optional[np.ndarray] = None,
-    ) -> Optional[Line2D]:
+        target_wavelengths: np.ndarray | None = None,
+    ) -> Line2D | None:
         """Plot a single molecule's model spectrum on *ax*."""
         if linewidth is None:
             linewidth = self._get_theme_value("model_linewidth", 1.2)
@@ -386,7 +386,7 @@ class SpectrumPanel(SpectralPanel):
         xmin: float,
         xmax: float,
         *,
-        user_settings: Optional[Dict[str, Any]] = None,
+        user_settings: dict[str, Any] | None = None,
         legend_visible: bool = True,
     ) -> None:
         """Overlay Gaussian-fit results on *ax*.

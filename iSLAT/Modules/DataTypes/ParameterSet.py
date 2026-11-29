@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, Iterable, List, Mapping, Optional, Union
+from typing import TYPE_CHECKING, Any, Union
 
 import iSLAT.Constants as c
 
@@ -32,12 +33,12 @@ Rows = Union[Mapping[str, Mapping[str, Any]], Iterable[Mapping[str, Any]]]
 class ApplyResult:
     """Molecule names by what :meth:`ParameterSet.apply_to` did to them."""
 
-    updated: List[str] = field(default_factory=list)
-    unchanged: List[str] = field(default_factory=list)
-    added: List[str] = field(default_factory=list)
-    replaced: List[str] = field(default_factory=list)
-    removed: List[str] = field(default_factory=list)
-    failed: Dict[str, str] = field(default_factory=dict)
+    updated: list[str] = field(default_factory=list)
+    unchanged: list[str] = field(default_factory=list)
+    added: list[str] = field(default_factory=list)
+    replaced: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
+    failed: dict[str, str] = field(default_factory=dict)
 
     @property
     def changed(self) -> bool:
@@ -58,17 +59,17 @@ class ParameterSet:
     def __init__(self, rows: Rows, name: str = "") -> None:
         values = rows.values() if isinstance(rows, Mapping) else rows
         self.name = name
-        self._rows: Dict[str, Dict[str, Any]] = {
+        self._rows: dict[str, dict[str, Any]] = {
             str(row["Molecule Name"]): dict(row) for row in values if row.get("Molecule Name")
         }
 
     @classmethod
-    def capture(cls, molecules_dict: "MoleculeDict", name: str = "") -> "ParameterSet":
+    def capture(cls, molecules_dict: MoleculeDict, name: str = "") -> ParameterSet:
         return cls((_row_for(n, m, molecules_dict) for n, m in molecules_dict.items()), name=name)
 
     @classmethod
     def from_csv(cls, file_path: str, update_save_file_names: bool = False,
-                 name: Optional[str] = None) -> Optional["ParameterSet"]:
+                 name: str | None = None) -> ParameterSet | None:
         """Read a molsave CSV; ``None`` if it is missing or empty."""
         import os
 
@@ -83,10 +84,10 @@ class ParameterSet:
         return cls(rows, name=os.path.basename(file_path) if name is None else name)
 
     @property
-    def names(self) -> List[str]:
+    def names(self) -> list[str]:
         return list(self._rows)
 
-    def rows(self) -> List[Dict[str, Any]]:
+    def rows(self) -> list[dict[str, Any]]:
         return [dict(row) for row in self._rows.values()]
 
     def __len__(self) -> int:
@@ -98,8 +99,8 @@ class ParameterSet:
     def __repr__(self) -> str:
         return f"ParameterSet(name={self.name!r}, molecules={self.names!r})"
 
-    def apply_to(self, molecules_dict: "MoleculeDict",
-                 initial_molecule_parameters: Optional[Mapping[str, Any]] = None) -> ApplyResult:
+    def apply_to(self, molecules_dict: MoleculeDict,
+                 initial_molecule_parameters: Mapping[str, Any] | None = None) -> ApplyResult:
         """Make *molecules_dict* match this set, keeping molecules whose line data is unchanged.
 
         Kept molecules only get the parameters that differ, so their computed models
@@ -118,7 +119,7 @@ class ParameterSet:
                 _to_float(first.get("StellarRV"), c.DEFAULT_STELLAR_RV),
             )
 
-        to_insert: Dict[str, "Molecule"] = {}
+        to_insert: dict[str, Molecule] = {}
         for mol_name, row in self._rows.items():
             try:
                 # Parsing the row like a full load guarantees the same values and defaults.
@@ -155,7 +156,7 @@ class ParameterSet:
         return result
 
 
-def _row_for(mol_name: str, molecule: "Molecule", molecules_dict: Any) -> Dict[str, Any]:
+def _row_for(mol_name: str, molecule: Molecule, molecules_dict: Any) -> dict[str, Any]:
     return {
         "Molecule Name": mol_name,
         "File Path": getattr(molecule, "filepath", getattr(molecule, "hitran_data", "")),
@@ -182,13 +183,13 @@ def _to_float(value: Any, default: float) -> float:
         return float(default)
 
 
-def _same_line_data(existing: "Molecule", fresh: "Molecule") -> bool:
+def _same_line_data(existing: Molecule, fresh: Molecule) -> bool:
     # Line data or a partition function replaced this session isn't saved, so rebuild those.
     return (getattr(existing, "filepath", None) == getattr(fresh, "filepath", None)
             and getattr(existing, "_line_list_version", 0) == 0)
 
 
-def _copy_parameters(source: "Molecule", target: "Molecule") -> bool:
+def _copy_parameters(source: Molecule, target: Molecule) -> bool:
     # Pass only differing values: setting a parameter marks the models dirty even if unchanged.
     changes = {p: getattr(source, p) for p in APPLIED_PARAMETERS
                if getattr(target, p) != getattr(source, p)}
@@ -213,11 +214,11 @@ class ParameterSetStore:
     """
 
     def __init__(self) -> None:
-        self._current: Dict[str, ParameterSet] = {}
-        self._saved: Dict[str, ParameterSet] = {}
-        self._paths: Dict[str, Optional[str]] = {}
-        self.active: Optional[str] = None
-        self._listeners: List[Any] = []
+        self._current: dict[str, ParameterSet] = {}
+        self._saved: dict[str, ParameterSet] = {}
+        self._paths: dict[str, str | None] = {}
+        self.active: str | None = None
+        self._listeners: list[Any] = []
         # "Untitled" sets made for parameters that came from no file; one left
         # unchanged is dropped when another set is shown.
         self._scratch: set = set()
@@ -236,23 +237,23 @@ class ParameterSetStore:
             callback()
 
     @property
-    def names(self) -> List[str]:
+    def names(self) -> list[str]:
         return list(self._current)
 
     def __contains__(self, name: object) -> bool:
         return name in self._current
 
-    def path(self, name: Optional[str] = None) -> Optional[str]:
+    def path(self, name: str | None = None) -> str | None:
         return self._paths.get(name or self.active)
 
-    def find(self, path: Optional[str]) -> Optional[str]:
+    def find(self, path: str | None) -> str | None:
         """The set opened from or saved to *path*, if any."""
         if not path:
             return None
         key = _path_key(path)
         return next((n for n, p in self._paths.items() if p and _path_key(p) == key), None)
 
-    def is_modified(self, molecules_dict: Optional["MoleculeDict"] = None, name: Optional[str] = None) -> bool:
+    def is_modified(self, molecules_dict: MoleculeDict | None = None, name: str | None = None) -> bool:
         """Whether set *name* (default: the active one, read from *molecules_dict*) has unsaved changes."""
         name = name or self.active
         if name not in self._saved:
@@ -263,8 +264,8 @@ class ParameterSetStore:
             current = self._current[name]
         return current.rows() != self._saved[name].rows()
 
-    def open(self, parameter_set: ParameterSet, molecules_dict: "MoleculeDict", apply,
-             path: Optional[str] = None) -> str:
+    def open(self, parameter_set: ParameterSet, molecules_dict: MoleculeDict, apply,
+             path: str | None = None) -> str:
         """Make *parameter_set* (read from *path*) the active set; returns its name.
 
         A set already opened from *path* is switched to instead, keeping its
@@ -288,7 +289,7 @@ class ParameterSetStore:
         self._changed()
         return name
 
-    def ensure_active(self, molecules_dict: "MoleculeDict") -> Optional[str]:
+    def ensure_active(self, molecules_dict: MoleculeDict) -> str | None:
         """Put the molecules' parameters in an "Untitled" set if no set is active (e.g. at startup)."""
         if self.active is None and molecules_dict is not None and len(molecules_dict):
             name = self._unique_name(UNTITLED)
@@ -297,7 +298,7 @@ class ParameterSetStore:
             self._changed()
         return self.active
 
-    def new(self, molecules_dict: "MoleculeDict", name: Optional[str] = None) -> str:
+    def new(self, molecules_dict: MoleculeDict, name: str | None = None) -> str:
         """Make a new set (not tied to a file) holding the current parameters, and make it active."""
         self._stash_active(molecules_dict)
         name = self._unique_name((name or "").strip() or "Set")
@@ -324,7 +325,7 @@ class ParameterSetStore:
         self._changed()
         return new
 
-    def close(self, name: str, molecules_dict: "MoleculeDict", apply) -> None:
+    def close(self, name: str, molecules_dict: MoleculeDict, apply) -> None:
         """Forget set *name* (and its unsaved changes); closing the active set shows a neighbour."""
         if name not in self._current:
             raise KeyError(f"No parameter set named {name!r}")
@@ -338,7 +339,7 @@ class ParameterSetStore:
             self._forget(name)
         self._changed()
 
-    def cycle(self, step: int, molecules_dict: "MoleculeDict", apply) -> Optional[str]:
+    def cycle(self, step: int, molecules_dict: MoleculeDict, apply) -> str | None:
         """Switch to the set *step* places after the active one (wrapping); returns its name."""
         names = self.names
         if not names:
@@ -348,7 +349,7 @@ class ParameterSetStore:
         self.switch(name, molecules_dict, apply)
         return name
 
-    def switch(self, name: str, molecules_dict: "MoleculeDict", apply) -> None:
+    def switch(self, name: str, molecules_dict: MoleculeDict, apply) -> None:
         """Show set *name*, keeping the active set's current parameters in memory."""
         if name not in self._current:
             raise KeyError(f"No parameter set named {name!r}")
@@ -359,7 +360,7 @@ class ParameterSetStore:
         self.active = name
         self._changed()
 
-    def mark_saved(self, molecules_dict: "MoleculeDict", path: str) -> str:
+    def mark_saved(self, molecules_dict: MoleculeDict, path: str) -> str:
         """Record that the molecules' parameters were written to *path*; returns that set's name.
 
         The set for *path* (created if new) becomes active and unmodified.  When
@@ -377,7 +378,7 @@ class ParameterSetStore:
         self._changed()
         return name
 
-    def revert(self, molecules_dict: "MoleculeDict", apply) -> bool:
+    def revert(self, molecules_dict: MoleculeDict, apply) -> bool:
         """Restore the active set's last saved version; returns whether there was one."""
         if self.active not in self._saved:
             return False
@@ -387,12 +388,12 @@ class ParameterSetStore:
         self._changed()
         return True
 
-    def _set(self, name: str, snapshot: ParameterSet, path: Optional[str]) -> None:
+    def _set(self, name: str, snapshot: ParameterSet, path: str | None) -> None:
         self._current[name] = self._saved[name] = snapshot
         self._paths[name] = path
         self.active = name
 
-    def _stash_active(self, molecules_dict: "MoleculeDict") -> None:
+    def _stash_active(self, molecules_dict: MoleculeDict) -> None:
         """Keep the shown parameters before another set is shown."""
         if self.active is None:
             # Parameters in no set (none opened yet, or the last one closed): keep them.

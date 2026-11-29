@@ -1,6 +1,7 @@
 import time
 import tkinter as tk
-from typing import Any, Callable, Dict, Optional, Tuple
+from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 from matplotlib.widgets import SpanSelector
@@ -47,7 +48,7 @@ class SingleDrawSpanSelector(SpanSelector):
     ``update`` blits only from there.  :meth:`_store_background` and
     :meth:`_stored_background` use whichever the installed version reads.
     """
-    _background_view: Optional[Tuple[float, ...]] = None
+    _background_view: tuple[float, ...] | None = None
 
     def _store_background(self, background: Any) -> None:
         """Save *background* where the stock ``update`` will restore it from."""
@@ -64,7 +65,7 @@ class SingleDrawSpanSelector(SpanSelector):
             return load()  # matplotlib >= 3.11
         return getattr(self, "background", None)
 
-    def _axes_view(self) -> Tuple[float, ...]:
+    def _axes_view(self) -> tuple[float, ...]:
         """The axes data limits and on-screen box, which a blitted background must match."""
         return tuple(self.ax.viewLim.bounds) + tuple(self.ax.bbox.bounds)
 
@@ -147,16 +148,16 @@ class InteractionHandler:
         self.canvas = plot_manager.canvas
         
         # Interaction state
-        self.span_selector: Optional[SpanSelector] = None
-        self.selected_range: Optional[Tuple[float, float]] = None
+        self.span_selector: SpanSelector | None = None
+        self.selected_range: tuple[float, float] | None = None
         self.mouse_pressed = False
         self.last_click_time = 0
         self.double_click_threshold = 0.5  # seconds
         
         # Callbacks
-        self.selection_callbacks: Dict[str, Callable] = {}
-        self.click_callbacks: Dict[str, Callable] = {}
-        self.zoom_callbacks: Dict[str, Callable] = {}
+        self.selection_callbacks: dict[str, Callable] = {}
+        self.click_callbacks: dict[str, Callable] = {}
+        self.zoom_callbacks: dict[str, Callable] = {}
         
         # Initialize interactions
         self._setup_interactions()
@@ -558,7 +559,7 @@ class InteractionHandler:
     
     # Action ID -> handler method name.  Methods are resolved at call time so
     # instance-level overrides (e.g. test doubles) are honored.
-    _ACTION_METHODS: Dict[str, str] = {
+    _ACTION_METHODS: dict[str, str] = {
         "toggle_full_spectrum": "_toggle_full_spectrum",
         "open_full_spectrum_window": "_open_full_spectrum_window",
         "output_full_spectrum": "_output_full_spectrum",
@@ -945,7 +946,7 @@ class InteractionHandler:
         if hasattr(self.plot_manager, 'toggle_residuals'):
             self.plot_manager.toggle_residuals()
 
-    def _get_active_plot_range(self) -> Tuple[float, float]:
+    def _get_active_plot_range(self) -> tuple[float, float]:
         """Return the current active (xmin, xmax) of the active plot view.
 
         Views that bind the Plot Start / Plot Range controls (full spectrum,
@@ -1015,7 +1016,7 @@ class InteractionHandler:
     # ------------------------------------------------------------------
     # Center-view helpers (data-point based windows)
     # ------------------------------------------------------------------
-    def _sorted_wave_data(self) -> Optional[np.ndarray]:
+    def _sorted_wave_data(self) -> np.ndarray | None:
         """Return the displayed wavelength grid sorted ascending, or ``None``."""
         wave = getattr(self.islat, 'wave_data', None)
         if wave is None or len(wave) == 0:
@@ -1035,7 +1036,7 @@ class InteractionHandler:
 
     def _range_from_center_points(
         self, center: float, n_points: int,
-    ) -> Optional[Tuple[float, float]]:
+    ) -> tuple[float, float] | None:
         """Return the wavelength window spanning *n_points* data points around *center*.
 
         The point nearest *center* sits in the middle of the window; the
@@ -1174,7 +1175,7 @@ class InteractionHandler:
                     continue
                 entry.bind("<FocusIn>", lambda _e, m=mode: mode_var.set(m), add="+")
 
-        def _resolve_window() -> Optional[Tuple[float, float]]:
+        def _resolve_window() -> tuple[float, float] | None:
             """Translate the dialog state into (start, end), or set an error."""
             mode = mode_var.get()
             if mode == "exact":
@@ -1217,7 +1218,7 @@ class InteractionHandler:
                 return None
             return (center - plot_range / 2.0, center + plot_range / 2.0)
 
-        def _center_of(window: Tuple[float, float]) -> float:
+        def _center_of(window: tuple[float, float]) -> float:
             """The entered center, or the middle of an exact range."""
             if mode_var.get() == "exact":
                 return (window[0] + window[1]) / 2.0
@@ -1303,7 +1304,7 @@ class InteractionHandler:
     # ------------------------------------------------------------------
     # Wavelength markers (Shift+M)
     # ------------------------------------------------------------------
-    def _current_selection(self) -> Optional[Tuple[float, float]]:
+    def _current_selection(self) -> tuple[float, float] | None:
         """Return the controller's current span selection as ``(lo, hi)``, or ``None``."""
         state = getattr(self.plot_manager, 'toggle_state', None)
         sel = state.get("current_selection") if isinstance(state, dict) else None
@@ -1315,7 +1316,7 @@ class InteractionHandler:
             return None
         return (lo, hi) if lo <= hi else (hi, lo)
 
-    def _default_marker_window(self) -> Tuple[str, float, float]:
+    def _default_marker_window(self) -> tuple[str, float, float]:
         """Initial dialog values: the span selection as a range, else the view center as a single mark."""
         sel = self._current_selection()
         if sel is not None and sel[1] > sel[0]:
@@ -1325,12 +1326,12 @@ class InteractionHandler:
         return ("single", center, center)
 
     @staticmethod
-    def _describe_wavelength_marker(marker: Dict[str, Any]) -> str:
+    def _describe_wavelength_marker(marker: dict[str, Any]) -> str:
         from .WavelengthMarkerDialog import describe_wavelength_marker
         return describe_wavelength_marker(marker)
 
     @staticmethod
-    def _ask_marker_color(parent: Any, title: str, initial: str) -> Optional[str]:
+    def _ask_marker_color(parent: Any, title: str, initial: str) -> str | None:
         from .WavelengthMarkerDialog import ask_marker_color
         return ask_marker_color(parent, title, initial)
 
@@ -1375,12 +1376,12 @@ class InteractionHandler:
 
     _open_wavelength_marker_dialog = open_wavelength_marker_dialog
 
-    def _advance_plot_start(self, extra_amount: Optional[float] = None):
+    def _advance_plot_start(self, extra_amount: float | None = None):
         """Advance the plot start by the current plot range value."""
         if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'control_panel'):
             self.islat.GUI.control_panel.advance_plot_start(extra_amount=extra_amount)
 
-    def _retreat_plot_start(self, extra_amount: Optional[float] = None):
+    def _retreat_plot_start(self, extra_amount: float | None = None):
         """Retreat the plot start by the current plot range value."""
         if hasattr(self.islat, 'GUI') and hasattr(self.islat.GUI, 'control_panel'):
             self.islat.GUI.control_panel.retreat_plot_start(extra_amount=extra_amount)
@@ -1597,7 +1598,7 @@ class InteractionHandler:
         if self.span_selector:
             self.span_selector.set_active(False)
     
-    def get_current_selection(self) -> Optional[Tuple[float, float]]:
+    def get_current_selection(self) -> tuple[float, float] | None:
         """Get the current wavelength selection"""
         return self.selected_range
     
@@ -1621,7 +1622,7 @@ class InteractionHandler:
         if hasattr(self.plot_manager, 'clear_selection'):
             self.plot_manager.clear_selection()
     
-    def get_interaction_info(self) -> Dict[str, Any]:
+    def get_interaction_info(self) -> dict[str, Any]:
         """Get information about current interaction state"""
         return {
             'selected_range': self.selected_range,

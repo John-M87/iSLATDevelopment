@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for finding the lines of several files in a wavelength range.
 
 Covers the range-filtered .par reader (``read_par_lines_in_range``), the

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The summed model follows every change that alters a molecule's flux.
 
 ``MoleculeDict.get_summed_flux`` caches the sum and validates the entry

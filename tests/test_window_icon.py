@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The Windows window icon is converted from the logo PNG once and kept.
 
 windows_icon_file writes the ``.ico`` (at ICON_SIZES) to the temp folder

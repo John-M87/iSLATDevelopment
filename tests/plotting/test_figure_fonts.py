@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """FigureFonts: setting the text sizes of a rendered figure by kind of text.
 
 The full-spectrum exports call :func:`apply_figure_font_sizes` on the plots

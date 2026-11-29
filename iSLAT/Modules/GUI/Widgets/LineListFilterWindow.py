@@ -27,10 +27,11 @@ from __future__ import annotations
 
 import dataclasses
 import tkinter as tk
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import TYPE_CHECKING, Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -67,7 +68,7 @@ if TYPE_CHECKING:
 # checkbox, so a negated condition can never be misread and no structurally
 # invalid state is representable.
 
-OP_DISPLAY: Dict[str, str] = {
+OP_DISPLAY: dict[str, str] = {
     "between": "between",
     "not_between": "not between",
     "ge": "≥",
@@ -84,7 +85,7 @@ OP_DISPLAY: Dict[str, str] = {
 }
 
 #: Display label -> (backend op, negate)
-_DISPLAY_TO_OP: Dict[str, Tuple[str, bool]] = {
+_DISPLAY_TO_OP: dict[str, tuple[str, bool]] = {
     "between": ("between", False),
     "not between": ("between", True),
     "≥": ("ge", False),
@@ -101,7 +102,7 @@ _DISPLAY_TO_OP: Dict[str, Tuple[str, bool]] = {
 }
 
 #: Which display operators each condition kind offers, in menu order.
-_DISPLAY_OPS_BY_KIND: Dict[str, Tuple[str, ...]] = {
+_DISPLAY_OPS_BY_KIND: dict[str, tuple[str, ...]] = {
     "range":         ("between", "not between", "≥", "≤", "=", "≠"),
     "derived":       ("between", "not between", "≥", "≤", "=", "≠"),
     "velocity_sep":  ("between", "not between", "≥", "≤", "=", "≠"),
@@ -115,7 +116,7 @@ _DISPLAY_OPS_BY_KIND: Dict[str, Tuple[str, ...]] = {
 _TWO_OPERAND_OPS = frozenset({"between", "not between"})
 
 
-def display_ops_for_kind(kind: str) -> Tuple[str, ...]:
+def display_ops_for_kind(kind: str) -> tuple[str, ...]:
     """Display operator labels offered for *kind*, in menu order."""
     return _DISPLAY_OPS_BY_KIND.get(kind, ())
 
@@ -179,7 +180,7 @@ _MODEL_NOTE = (
 
 #: Filter tooltips, keyed by shared property key.  Properties without one get
 #: a generic tip for their condition kind (see :func:`_property_tip`).
-_PROPERTY_TIPS: Dict[str, str] = {
+_PROPERTY_TIPS: dict[str, str] = {
     "wavelength": "Filter lines by wavelength (µm)." + _ONE_SIDED_NOTE + _RELATIVE_NOTE,
     "eu": "Filter by upper-level energy (in Kelvin)." + _ONE_SIDED_NOTE + _RELATIVE_NOTE,
     "e_low": "Filter by lower-level energy (in Kelvin)." + _ONE_SIDED_NOTE + _RELATIVE_NOTE,
@@ -214,7 +215,7 @@ _PROPERTY_TIPS: Dict[str, str] = {
 }
 
 #: Condition kind -> operand widget shape.
-_EDITOR_BY_KIND: Dict[str, str] = {
+_EDITOR_BY_KIND: dict[str, str] = {
     "range": "num",
     "derived": "num",
     "velocity_sep": "num",
@@ -229,13 +230,13 @@ _RELATIVE_KINDS: frozenset = frozenset({"range", "derived"})
 
 #: Model quantities: the shared properties evaluated from the molecule's
 #: population-diagram data rather than read off a line-list column.
-_DERIVED_KEYS: Tuple[str, ...] = tuple(
+_DERIVED_KEYS: tuple[str, ...] = tuple(
     e.filter_field for e in PlotAxisRegistry.get_property_options(species=[])
     if e.filter_kind == "derived"
 )
 
 #: The properties offered by the "Quick add" menu, in the legacy order.
-QUICK_ADD_KEYS: Tuple[str, ...] = (
+QUICK_ADD_KEYS: tuple[str, ...] = (
     "wavelength", "eu", "e_low", "a_stein", "g_up", "g_low", "velocity_sep",
     "intens", "tau",
 )
@@ -245,7 +246,7 @@ QUICK_ADD_KEYS: Tuple[str, ...] = (
 _LABEL_COLUMNS = frozenset({"species", "lev_up", "lev_low", "nr"})
 
 
-def shared_property_entries(species: Optional[str]) -> List[PlotAxisEntry]:
+def shared_property_entries(species: str | None) -> list[PlotAxisEntry]:
     """The shared line-property list, with quantum numbers scoped to *species*.
 
     The same list (and order) the population diagram's Plot Settings menus
@@ -258,7 +259,7 @@ def shared_property_entries(species: Optional[str]) -> List[PlotAxisEntry]:
     return PlotAxisRegistry.get_property_options(species=[species])
 
 
-def _quantum_field_descriptions(species: Optional[str]) -> Dict[str, str]:
+def _quantum_field_descriptions(species: str | None) -> dict[str, str]:
     """Schema descriptions of *species*' quantum fields, by field name."""
     try:
         import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401
@@ -293,7 +294,7 @@ def _property_tip(entry: PlotAxisEntry, field_desc: Mapping[str, str]) -> str:
 
 
 def _spec_for_entry(entry: PlotAxisEntry, columns: set, derived: set,
-                    field_desc: Mapping[str, str]) -> Optional[PropertySpec]:
+                    field_desc: Mapping[str, str]) -> PropertySpec | None:
     """The condition-row spec for *entry*, or ``None`` when *columns* cannot evaluate it."""
     kind = entry.filter_kind
     if kind not in _EDITOR_BY_KIND:
@@ -318,8 +319,8 @@ def _spec_for_entry(entry: PlotAxisEntry, columns: set, derived: set,
 
 
 def build_property_catalog(df: pd.DataFrame,
-                           species: Optional[str],
-                           derived: Sequence[str] = ()) -> List[PropertySpec]:
+                           species: str | None,
+                           derived: Sequence[str] = ()) -> list[PropertySpec]:
     """Build the selectable property list for *df* and *species*.
 
     The list is the shared line-property list
@@ -343,7 +344,7 @@ def build_property_catalog(df: pd.DataFrame,
     entries = shared_property_entries(species)
     field_desc = _quantum_field_descriptions(species)
     derived_set = set(derived)
-    catalog: List[PropertySpec] = [
+    catalog: list[PropertySpec] = [
         spec for spec in (_spec_for_entry(e, columns, derived_set, field_desc)
                           for e in entries)
         if spec is not None
@@ -394,7 +395,7 @@ def write_line_list(maker: LineListMaker, path: Path) -> Path:
     return maker.to_csv(path)
 
 
-def load_line_list_file(path: Path, fallback_species: Optional[str] = None):
+def load_line_list_file(path: Path, fallback_species: str | None = None):
     """Read any supported line-list file into a :class:`MoleculeLineList`.
 
     The format (HITRAN ``.par``, iSLAT CSV, saved-lines CSV) is detected
@@ -408,7 +409,7 @@ def load_line_list_file(path: Path, fallback_species: Optional[str] = None):
     return line_list
 
 
-def has_quantum_schema(species: Optional[str]) -> bool:
+def has_quantum_schema(species: str | None) -> bool:
     """True when *species* has a registered schema declaring named fields."""
     return bool(_quantum_field_descriptions(species))
 
@@ -417,7 +418,7 @@ def has_quantum_schema(species: Optional[str]) -> bool:
 FORMAT_AUTO = "Auto"
 
 
-def quantum_format_choices() -> List[str]:
+def quantum_format_choices() -> list[str]:
     """Formats a line list can be parsed as: ``FORMAT_AUTO``, then every registered schema."""
     try:
         import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401
@@ -432,7 +433,7 @@ def quantum_format_choices() -> List[str]:
 # Widget-state -> Condition mapping
 # ---------------------------------------------------------------------------
 
-def parse_float_strict(text: str) -> Tuple[Optional[float], Optional[str]]:
+def parse_float_strict(text: str) -> tuple[float | None, str | None]:
     """Parse a numeric entry strictly.
 
     Returns ``(value, error)``: a blank string gives ``(None, None)`` meaning
@@ -452,7 +453,7 @@ def parse_float_strict(text: str) -> Tuple[Optional[float], Optional[str]]:
         return None, f"{text!r} is not a number."
 
 
-def split_unit(text: str) -> Tuple[str, str]:
+def split_unit(text: str) -> tuple[str, str]:
     """Split an operand into its number text and its unit.
 
     ``"5%"`` is 5 percent of the property's largest value; ``"p90"`` (or
@@ -478,7 +479,7 @@ def split_unit(text: str) -> Tuple[str, str]:
 
 
 def _spec_by_label(catalog: Sequence[PropertySpec],
-                   label: str) -> Optional[PropertySpec]:
+                   label: str) -> PropertySpec | None:
     """Look a property spec up by its display label."""
     for spec in catalog:
         if spec.label == label:
@@ -488,7 +489,7 @@ def _spec_by_label(catalog: Sequence[PropertySpec],
 
 def row_state_to_condition(state: Mapping[str, Any],
                            catalog: Sequence[PropertySpec],
-                           ) -> Tuple[Optional[Condition], List[str]]:
+                           ) -> tuple[Condition | None, list[str]]:
     """Map one condition row's widget values to a :class:`Condition`.
 
     Returns ``(condition, errors)``.  A blank row - no property chosen, or no
@@ -496,7 +497,7 @@ def row_state_to_condition(state: Mapping[str, Any],
     evaluation rather than treated as all-True, so a half-finished row can
     never silently widen the result.
     """
-    errors: List[str] = []
+    errors: list[str] = []
     enabled = bool(state.get("enabled", True))
     label = str(state.get("prop", "") or "").strip()
     if not label:
@@ -568,14 +569,14 @@ def row_state_to_condition(state: Mapping[str, Any],
 
 
 def group_row_indices(group_state: Mapping[str, Any],
-                      catalog: Sequence[PropertySpec]) -> List[int]:
+                      catalog: Sequence[PropertySpec]) -> list[int]:
     """GUI row indices that produced a condition, in condition order.
 
     Blank rows yield no condition, so a condition's position inside a group is
     NOT its row position.  Built with the same mapper :func:`build_expression`
     uses, so the two can never drift apart and flag the wrong row.
     """
-    indices: List[int] = []
+    indices: list[int] = []
     for row_index, row_state in enumerate(group_state.get("rows", ())):
         cond, _errors = row_state_to_condition(row_state, catalog)
         if cond is not None:
@@ -586,16 +587,16 @@ def group_row_indices(group_state: Mapping[str, Any],
 def build_expression(outer_join: str,
                      group_states: Sequence[Mapping[str, Any]],
                      catalog: Sequence[PropertySpec],
-                     ) -> Tuple[FilterExpression, List[str]]:
+                     ) -> tuple[FilterExpression, list[str]]:
     """Assemble the full expression from GUI state.
 
     Returns ``(expression, errors)``.  All errors are collected rather than
     stopping at the first, so every bad row can be flagged at once.
     """
-    errors: List[str] = []
-    groups: List[ConditionGroup] = []
+    errors: list[str] = []
+    groups: list[ConditionGroup] = []
     for gs in group_states:
-        conditions: List[Condition] = []
+        conditions: list[Condition] = []
         for rs in gs.get("rows", ()):
             cond, errs = row_state_to_condition(rs, catalog)
             errors.extend(errs)
@@ -704,7 +705,7 @@ def model_quantity_frame(data: Mapping[str, Any], index: pd.Index) -> pd.DataFra
 
 
 def diagnose_empty_group(g: ConditionGroup, df: pd.DataFrame,
-                         ctx: MaskContext) -> Optional[str]:
+                         ctx: MaskContext) -> str | None:
     """Explain an empty group, but only when the diagnosis is a computed fact.
 
     Returns a message **only** when folding the group with AND selects nothing
@@ -733,7 +734,7 @@ def diagnose_empty_group(g: ConditionGroup, df: pd.DataFrame,
 class _ConditionRow(ttk.Frame):
     """One predicate: [x] [property] [operator] [value] [value] (⧉) (×)."""
 
-    def __init__(self, parent, group: "_GroupRow", catalog: Sequence[PropertySpec],
+    def __init__(self, parent, group: _GroupRow, catalog: Sequence[PropertySpec],
                  on_change, on_delete, on_duplicate):
         super().__init__(parent)
         self._group = group
@@ -836,7 +837,7 @@ class _ConditionRow(ttk.Frame):
         super().destroy()
 
     # -- state ---------------------------------------------------------
-    def to_state(self) -> Dict[str, Any]:
+    def to_state(self) -> dict[str, Any]:
         """Return this row's widget values as a plain dict."""
         return {
             "prop": self.prop_var.get(),
@@ -873,7 +874,7 @@ class _ConditionRow(ttk.Frame):
             self.prop_var.set("")
         self._sync_editor()
 
-    def spec(self) -> Optional[PropertySpec]:
+    def spec(self) -> PropertySpec | None:
         """The currently selected property spec, if any."""
         return _spec_by_label(self._catalog, self.prop_var.get())
 
@@ -969,7 +970,7 @@ class _GroupRow(ttk.LabelFrame):
         self._catalog = list(catalog)
         self._on_change = on_change
         self._on_delete = on_delete
-        self._rows: List[_ConditionRow] = []
+        self._rows: list[_ConditionRow] = []
         self._collapsed = False
 
         self.join_var = tk.StringVar(value="All")
@@ -1023,7 +1024,7 @@ class _GroupRow(ttk.LabelFrame):
 
     # -- structure -----------------------------------------------------
     @property
-    def rows(self) -> List[_ConditionRow]:
+    def rows(self) -> list[_ConditionRow]:
         """The condition rows in this group, top to bottom."""
         return list(self._rows)
 
@@ -1031,8 +1032,8 @@ class _GroupRow(ttk.LabelFrame):
         """Renumber this group's header caption."""
         self._index_lbl.configure(text=f"Group {index}")
 
-    def add_condition(self, at: Optional[int] = None,
-                      state: Optional[Mapping[str, Any]] = None,
+    def add_condition(self, at: int | None = None,
+                      state: Mapping[str, Any] | None = None,
                       ) -> _ConditionRow:
         """Append (or insert) a condition row.
 
@@ -1102,7 +1103,7 @@ class _GroupRow(ttk.LabelFrame):
             self._collapse_btn.configure(text="∧")
 
     # -- state ---------------------------------------------------------
-    def to_state(self) -> Dict[str, Any]:
+    def to_state(self) -> dict[str, Any]:
         """Return this group's state, including every condition row."""
         return {
             "join": self.join_var.get(),
@@ -1111,7 +1112,7 @@ class _GroupRow(ttk.LabelFrame):
         }
 
     # -- feedback ------------------------------------------------------
-    def set_count(self, count: Optional[int], prefix: str = "") -> None:
+    def set_count(self, count: int | None, prefix: str = "") -> None:
         """Update the footer with this group's own matching-line count."""
         n = len(self._rows)
         noun = "condition" if n == 1 else "conditions"
@@ -1120,7 +1121,7 @@ class _GroupRow(ttk.LabelFrame):
         else:
             self.footer_var.set(f"{n} {noun} · {prefix}{count} lines")
 
-    def set_hint(self, hint: Optional[str]) -> None:
+    def set_hint(self, hint: str | None) -> None:
         """Append a diagnostic hint to the footer, when there is one."""
         if hint:
             self.footer_var.set(f"{self.footer_var.get()} — {hint}")
@@ -1159,17 +1160,17 @@ class LineListFilterWindow(tk.Toplevel):
     """
 
     #: Live windows, keyed by (iSLAT instance, molecule name).
-    _instances: Dict[Tuple[int, str], "LineListFilterWindow"] = {}
+    _instances: dict[tuple[int, str], LineListFilterWindow] = {}
     #: Line-list format overrides, keyed like ``_instances`` so a molecule's
     #: choice survives closing and reopening its window.
-    _format_overrides: Dict[Tuple[int, str], str] = {}
+    _format_overrides: dict[tuple[int, str], str] = {}
     #: Molecules whose window filters the whole line list rather than only
     #: the lines inside the model's wavelength range; keyed the same way.
-    _whole_list_choices: Dict[Tuple[int, str], bool] = {}
+    _whole_list_choices: dict[tuple[int, str], bool] = {}
 
     @classmethod
-    def open(cls, parent, mol_obj: "Molecule", data_field=None, islat=None,
-             theme=None) -> "LineListFilterWindow":
+    def open(cls, parent, mol_obj: Molecule, data_field=None, islat=None,
+             theme=None) -> LineListFilterWindow:
         """Open the filter window for *mol_obj*, or raise the existing one."""
         key = (id(islat), str(getattr(mol_obj, "name", "")))
         win = cls._instances.get(key)
@@ -1187,17 +1188,17 @@ class LineListFilterWindow(tk.Toplevel):
         win._instance_key = key
         return win
 
-    def __init__(self, parent, mol_obj: "Molecule", data_field=None, islat=None,
+    def __init__(self, parent, mol_obj: Molecule, data_field=None, islat=None,
                  theme=None):
         super().__init__(parent)
         self.mol_obj = mol_obj
         self.data_field = data_field
         self._islat = islat
         self._theme = theme
-        self._instance_key: Optional[Tuple[int, str]] = None
-        self._preview_job: Optional[str] = None
+        self._instance_key: tuple[int, str] | None = None
+        self._preview_job: str | None = None
         # File loaded via 'Load Line List…' (None = the molecule's own list)
-        self._loaded_source: Optional[Path] = None
+        self._loaded_source: Path | None = None
 
         mol_name = getattr(mol_obj, "name", "Molecule")
         self.title(f"Filter Line List: {mol_name}")
@@ -1218,14 +1219,14 @@ class LineListFilterWindow(tk.Toplevel):
         self._maker.quantum_format = type(self)._format_overrides.get(self._choice_key)
         self._baseline_id = self._baseline_fingerprint()
         self._total_lines = len(self._maker)
-        self._derived_cache: Optional[pd.DataFrame] = None
-        self._derived_id: Optional[Tuple] = None
+        self._derived_cache: pd.DataFrame | None = None
+        self._derived_id: tuple | None = None
         self._catalog = build_property_catalog(self._maker.original_df,
                                                self._maker.schema_species,
                                                derived=_DERIVED_KEYS)
 
-        self._group_rows: List[_GroupRow] = []
-        self._separators: List[ttk.Label] = []
+        self._group_rows: list[_GroupRow] = []
+        self._separators: list[ttk.Label] = []
         # Companion views of the filtered result, driven by the preview pass.
         self._table_view = None
         self._pop_window = None
@@ -1504,7 +1505,7 @@ class LineListFilterWindow(tk.Toplevel):
         self._repack_groups()
         self._schedule_preview()
 
-    def _add_group(self, *_args) -> "_GroupRow":
+    def _add_group(self, *_args) -> _GroupRow:
         """Append a new group with one blank condition, and focus it."""
         group = _GroupRow(self._groups_host, len(self._group_rows) + 1,
                           self._catalog, self._schedule_preview,
@@ -1514,7 +1515,7 @@ class LineListFilterWindow(tk.Toplevel):
         group.add_condition()
         return group
 
-    def _delete_group(self, group: "_GroupRow") -> None:
+    def _delete_group(self, group: _GroupRow) -> None:
         if group in self._group_rows:
             self._group_rows.remove(group)
         group.destroy()
@@ -1546,7 +1547,7 @@ class LineListFilterWindow(tk.Toplevel):
         row = group.add_condition(state={"prop": label})
         row.focus_value()
 
-    def _group_states(self) -> List[Dict[str, Any]]:
+    def _group_states(self) -> list[dict[str, Any]]:
         return [g.to_state() for g in self._group_rows]
 
     # ------------------------------------------------------------------
@@ -1657,7 +1658,7 @@ class LineListFilterWindow(tk.Toplevel):
     # ------------------------------------------------------------------
     # Model quantities (line intensity, optical depth)
     # ------------------------------------------------------------------
-    def _model_fingerprint(self) -> Tuple:
+    def _model_fingerprint(self) -> tuple:
         """What the model quantities depend on, beyond the line list itself.
 
         The molecule's parameters can be edited in the control panel while
@@ -1738,7 +1739,7 @@ class LineListFilterWindow(tk.Toplevel):
         ctx = self._mask_context()
         base, prefix = self._preview_frame(base)
 
-        masks: List[pd.Series] = []
+        masks: list[pd.Series] = []
         ok = True
         any_flagged = False
         for gi, (grow, g) in enumerate(zip(self._group_rows, expr.groups)):
@@ -1785,14 +1786,14 @@ class LineListFilterWindow(tk.Toplevel):
                     flagged = True
         return flagged
 
-    def _preview_frame(self, base: pd.DataFrame) -> Tuple[pd.DataFrame, str]:
+    def _preview_frame(self, base: pd.DataFrame) -> tuple[pd.DataFrame, str]:
         """Subsample very large frames so the preview stays responsive."""
         if len(base) > 200_000:
             step = max(len(base) // 20_000, 1)
             return base.iloc[::step], "≈"
         return base, ""
 
-    def _flag_group_error(self, grow: "_GroupRow", group_index: int,
+    def _flag_group_error(self, grow: _GroupRow, group_index: int,
                           g: ConditionGroup, base: pd.DataFrame,
                           ctx: MaskContext, exc: ConditionError) -> bool:
         """Mark the condition rows in *grow* that cannot be evaluated.
@@ -2318,7 +2319,7 @@ class LineListFilterWindow(tk.Toplevel):
             return
         self._write_line_list(Path(path))
 
-    def _write_line_list(self, path: Path) -> Optional[Path]:
+    def _write_line_list(self, path: Path) -> Path | None:
         """Write the filtered lines to *path*; the extension picks the format."""
         if len(self._maker) == 0:
             messagebox.showwarning(

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Sync Y to Data Min/Max: the shared menu / dialog controls and the main window's Views menu and dialog."""
 
 import matplotlib

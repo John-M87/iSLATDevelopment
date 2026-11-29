@@ -2,8 +2,9 @@
 LineAnalyzer - Line detection, identification, and analysis functionality
 """
 
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Any, Callable, Dict, Optional, Tuple
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -248,7 +249,7 @@ class LineAnalyzer:
         calc_flux_data: np.ndarray,
         err_data: np.ndarray,
         sig_det_lim: float
-    ) -> Tuple[int, Dict[str, Any], Any, np.ndarray, np.ndarray]:
+    ) -> tuple[int, dict[str, Any], Any, np.ndarray, np.ndarray]:
         """
         Fit a single line - worker method for parallel execution.
         
@@ -325,14 +326,14 @@ class LineAnalyzer:
         self,
         saved_lines_file: str,
         fitting_engine,
-        output_file: Optional[str] = None,
-        wavedata: Optional[np.ndarray] = None,
-        fluxdata: Optional[np.ndarray] = None,
-        err_data: Optional[np.ndarray] = None,
-        progress_callback: Optional[Callable[[int, int], None]] = None,
-        output_path: Optional[str] = None,
-        parallel: Optional[bool] = None,
-        max_workers: Optional[int] = None
+        output_file: str | None = None,
+        wavedata: np.ndarray | None = None,
+        fluxdata: np.ndarray | None = None,
+        err_data: np.ndarray | None = None,
+        progress_callback: Callable[[int, int], None] | None = None,
+        output_path: str | None = None,
+        parallel: bool | None = None,
+        max_workers: int | None = None
     ):
         """
         Comprehensive analysis of saved lines using data already present in the saved lines file.

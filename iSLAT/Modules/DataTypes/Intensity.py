@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 """
 The class Intensity calculates the intensities
@@ -17,7 +16,7 @@ The class Intensity calculates the intensities
 """
 import threading
 import time
-from typing import TYPE_CHECKING, Any, Literal, Optional
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
@@ -60,7 +59,7 @@ class Intensity(WavelengthRangeMixin):
                  '_full_range_helper', '_table_strings')
     
     def __init__(self, molecule_line_list: 'MoleculeLineList',
-                 wavelength_range: Optional[tuple] = None) -> None:
+                 wavelength_range: tuple | None = None) -> None:
         """Initialize an intensity class which calculates the intensities for a given molecule and provided
         physical parameters.
 
@@ -74,7 +73,7 @@ class Intensity(WavelengthRangeMixin):
             The range is propagated to the underlying MoleculeLineList.
         """
         if TYPE_CHECKING:
-            self._molecule: "MoleculeLineList" = molecule_line_list
+            self._molecule: MoleculeLineList = molecule_line_list
         else:
             # Runtime: accept any compatible object
             self._molecule = molecule_line_list
@@ -83,26 +82,26 @@ class Intensity(WavelengthRangeMixin):
         if wavelength_range is not None:
             self._molecule.wavelength_range = wavelength_range
             
-        self._intensity: Optional[np.ndarray] = None
-        self._tau: Optional[np.ndarray] = None
-        self._t_kin: Optional[float] = None
-        self._n_mol: Optional[float] = None
-        self._dv: Optional[float] = None
-        self._method: Optional[str] = None  # calculation method of the cached result
+        self._intensity: np.ndarray | None = None
+        self._tau: np.ndarray | None = None
+        self._t_kin: float | None = None
+        self._n_mol: float | None = None
+        self._dv: float | None = None
+        self._method: str | None = None  # calculation method of the cached result
         self._cache_valid: bool = False
-        self._sorted_idx: Optional[np.ndarray] = None
-        self._sorted_freq: Optional[np.ndarray] = None
+        self._sorted_idx: np.ndarray | None = None
+        self._sorted_freq: np.ndarray | None = None
         # Pre-computed line constants (molecule-dependent, not parameter-dependent)
-        self._cached_line_scalar: Optional[np.ndarray] = None
-        self._cached_e_delta: Optional[np.ndarray] = None
-        self._cached_dv_star: Optional[np.ndarray] = None  # per-neighbor dv thresholds for overlap
-        self._cached_freq_ratio: Optional[np.ndarray] = None  # freq / c, shape (1, n_lines)
+        self._cached_line_scalar: np.ndarray | None = None
+        self._cached_e_delta: np.ndarray | None = None
+        self._cached_dv_star: np.ndarray | None = None  # per-neighbor dv thresholds for overlap
+        self._cached_freq_ratio: np.ndarray | None = None  # freq / c, shape (1, n_lines)
         # (raw lines, (t_kin, n_mol, dv, method), intensity, tau) of the last
         # full-range calculation (see _compute_full_range_intensity).
-        self._full_range_cache: Optional[tuple] = None
+        self._full_range_cache: tuple | None = None
         # (raw lines, file name, Intensity): the unfiltered line list and its
         # Intensity, kept between parameter changes (see _compute_full_range_intensity).
-        self._full_range_helper: Optional[tuple] = None
+        self._full_range_helper: tuple | None = None
         # {"full" / "active": (raw lines, lev_up, lev_low)}: the level labels
         # converted to pandas strings once per line array (see _build_table).
         self._table_strings: dict = {}
@@ -831,8 +830,8 @@ class Intensity(WavelengthRangeMixin):
 
         return intensity, center_tau
 
-    def calc_intensity(self, t_kin: Optional[float] = None, n_mol: Optional[float] = None, 
-                      dv: Optional[float] = None, method: Literal["curve_growth", "radex", "curve_growth_no_overlap"] = "curve_growth") -> None:
+    def calc_intensity(self, t_kin: float | None = None, n_mol: float | None = None, 
+                      dv: float | None = None, method: Literal["curve_growth", "radex", "curve_growth_no_overlap"] = "curve_growth") -> None:
         """Calculate the intensity for a given set of physical parameters. This implements Eq. A1 and A2 in Banzatti et al. 2012.
 
         The calculation method to obtain the intensity from the opacity can be switched between the curve-of-growth
@@ -1014,12 +1013,12 @@ class Intensity(WavelengthRangeMixin):
         return result
 
     @property
-    def tau(self) -> Optional[np.ndarray]:
+    def tau(self) -> np.ndarray | None:
         """np.ndarray: Opacities per line"""
         return self._tau
 
     @property
-    def intensity(self) -> Optional[np.ndarray]:
+    def intensity(self) -> np.ndarray | None:
         """np.ndarray: Calculated intensity per line in erg/s/cm**2/sr/Hz"""
         return self._intensity
 
@@ -1029,17 +1028,17 @@ class Intensity(WavelengthRangeMixin):
         return self._molecule
 
     @property
-    def t_kin(self) -> Optional[float]:
+    def t_kin(self) -> float | None:
         """float: Kinetic temperature in K used for calculation"""
         return self._t_kin
 
     @property
-    def n_mol(self) -> Optional[float]:
+    def n_mol(self) -> float | None:
         """float: Molecular column density in cm**-2 used for calculation"""
         return self._n_mol
 
     @property
-    def dv(self) -> Optional[float]:
+    def dv(self) -> float | None:
         """float: Line width in km/s used for calculation"""
         return self._dv
 
@@ -1065,7 +1064,7 @@ class Intensity(WavelengthRangeMixin):
         self,
         *,
         full_range: bool = False,
-        wavelength_range: Optional[tuple[float, float]] = None,
+        wavelength_range: tuple[float, float] | None = None,
     ) -> "pandas.DataFrame":
         """Build a DataFrame of line data with computed intensity and tau.
 
@@ -1292,7 +1291,7 @@ class Intensity(WavelengthRangeMixin):
 
     # ---- Batch evaluation API ------------------------------------
 
-    def prepare_batch_context(self, line_indices: Optional[np.ndarray] = None) -> dict:
+    def prepare_batch_context(self, line_indices: np.ndarray | None = None) -> dict:
         """Pre-extract all line-level data into a flat dict for fast batch evaluation.
 
         The returned context dict contains NumPy arrays that are
@@ -1774,7 +1773,7 @@ class Intensity(WavelengthRangeMixin):
         """Alias for ``build_table()`` (active range only)."""
         return self.build_table()
 
-    def _repr_html_(self) -> Optional[str]:
+    def _repr_html_(self) -> str | None:
         # noinspection PyProtectedMember
         pd = _get_pandas()
         return self.build_table()._repr_html_() if pd is not None else None
@@ -1789,9 +1788,9 @@ class Intensity(WavelengthRangeMixin):
         radius: float,
         distance: float,
         *,
-        molecule: Optional[Any] = None,
+        molecule: Any | None = None,
         full_range: bool = True,
-    ) -> Optional[dict]:
+    ) -> dict | None:
         """Compute all arrays needed for a Boltzmann / rotation diagram.
 
         This is the canonical source of population-diagram data.  The
@@ -1868,8 +1867,8 @@ class Intensity(WavelengthRangeMixin):
         valid_mask = threshold < F
 
         # Per-line FWHM (instrumental + Keplerian convolution)
-        fwhm_instrumental_kms: Optional[np.ndarray] = None
-        fwhm_convolved_kms:    Optional[np.ndarray] = None
+        fwhm_instrumental_kms: np.ndarray | None = None
+        fwhm_convolved_kms:    np.ndarray | None = None
         if molecule is not None and len(wavelength) > 0:
             try:
                 from iSLAT.Modules.DataProcessing.InstrumentalProfiles import (
@@ -1929,11 +1928,11 @@ class Intensity(WavelengthRangeMixin):
     def get_line_info(
         line: Any,
         intensity: float,
-        tau: Optional[float] = None,
-        data_flux_in_range: Optional[float] = None,
-        model_flux_in_range: Optional[float] = None,
-        opacity_in_range: Optional[float] = None,
-        molecule: Optional[Any] = None,
+        tau: float | None = None,
+        data_flux_in_range: float | None = None,
+        model_flux_in_range: float | None = None,
+        opacity_in_range: float | None = None,
+        molecule: Any | None = None,
     ) -> dict:
         """Build a structured information dict for a single molecular line.
 

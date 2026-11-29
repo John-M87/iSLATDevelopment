@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Unit tests for iSLAT.Modules.DataProcessing.DeblendingService.
 
@@ -6,7 +5,6 @@ Tests component extraction, formatting, and display.
 """
 
 from unittest.mock import MagicMock
-
 
 from iSLAT.Modules.DataProcessing.DeblendingService import DeblendingService
 

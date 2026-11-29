@@ -9,8 +9,9 @@ that is the described line.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Mapping, Optional, Sequence, Tuple
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -25,7 +26,7 @@ LAM_RTOL = 1e-6
 DEFAULT_HALF_WINDOW = 0.015
 
 
-def _text(value: Any) -> Optional[str]:
+def _text(value: Any) -> str | None:
     """*value* as stripped text, or ``None`` for a blank or missing value."""
     if value is None:
         return None
@@ -38,7 +39,7 @@ def _text(value: Any) -> Optional[str]:
     return text or None
 
 
-def _number(value: Any) -> Optional[float]:
+def _number(value: Any) -> float | None:
     """*value* as a finite float, or ``None``."""
     try:
         number = float(value)
@@ -65,13 +66,13 @@ class LineRef:
         range.
     """
     lam: float
-    molecule: Optional[str] = None
-    lev_up: Optional[str] = None
-    lev_low: Optional[str] = None
-    window: Optional[Tuple[float, float]] = None
+    molecule: str | None = None
+    lev_up: str | None = None
+    lev_low: str | None = None
+    window: tuple[float, float] | None = None
 
     @classmethod
-    def from_info(cls, info: Optional[Mapping[str, Any]]) -> Optional["LineRef"]:
+    def from_info(cls, info: Mapping[str, Any] | None) -> LineRef | None:
         """From a line inspection / population diagram info dict, or ``None`` without a wavelength.
 
         Reads ``lam``, ``molecule_name`` and the level labels (``up_lev`` /
@@ -91,7 +92,7 @@ class LineRef:
 
     @classmethod
     def from_row(cls, row: Mapping[str, Any],
-                 molecule: Optional[str] = None) -> Optional["LineRef"]:
+                 molecule: str | None = None) -> LineRef | None:
         """From a line-table row, or ``None`` when it has no wavelength.
 
         Reads ``lam``, ``lev_up`` / ``lev_low``, the molecule from *molecule*
@@ -126,8 +127,8 @@ def _as_floats(values: Sequence[Any]) -> np.ndarray:
 
 
 def match_line(ref: LineRef, lams: Sequence[Any],
-               lev_up: Optional[Sequence[Any]] = None,
-               lev_low: Optional[Sequence[Any]] = None) -> Optional[int]:
+               lev_up: Sequence[Any] | None = None,
+               lev_low: Sequence[Any] | None = None) -> int | None:
     """Position in *lams* of the line *ref* describes, or ``None``.
 
     A line whose level labels equal *ref*'s and whose wavelength is within
@@ -150,7 +151,7 @@ def match_line(ref: LineRef, lams: Sequence[Any],
             lo, hi = ref.window
             near = close | ((lam >= lo) & (lam <= hi))
 
-    def nearest(idx: np.ndarray) -> Optional[int]:
+    def nearest(idx: np.ndarray) -> int | None:
         return int(idx[np.argmin(diff[idx])]) if idx.size else None
 
     if ref.lev_up is not None or ref.lev_low is not None:
@@ -165,14 +166,14 @@ def match_line(ref: LineRef, lams: Sequence[Any],
     return nearest(np.flatnonzero(close))
 
 
-def _positional(values: Optional[Sequence[Any]]) -> Optional[Sequence[Any]]:
+def _positional(values: Sequence[Any] | None) -> Sequence[Any] | None:
     """*values* indexable by position (a pandas Series is indexed by label)."""
     to_numpy = getattr(values, "to_numpy", None)
     return to_numpy() if callable(to_numpy) else values
 
 
-def _level_matches(labels: Optional[Sequence[Any]], i: int,
-                   wanted: Optional[str]) -> bool:
+def _level_matches(labels: Sequence[Any] | None, i: int,
+                   wanted: str | None) -> bool:
     """Whether label *i* of *labels* is *wanted* (always, when nothing is wanted)."""
     if wanted is None:
         return True

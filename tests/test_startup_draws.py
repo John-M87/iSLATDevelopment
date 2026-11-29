@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Plot canvases are drawn once their widget is laid out, and blit opaque figures without alpha.
 
 * HoldableFigureCanvasTkAgg remembers draw requests (and resize draws)

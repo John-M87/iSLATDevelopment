@@ -8,8 +8,9 @@ With ``show_flux=True`` each row also gets a :class:`SpectrumPanel` directly ben
 
 Can also be combined with :class:`FullSpectrumPlot` using the ``+`` operator or :meth:`stack_with` to produce a composite flux + τ overview.
 """
+from collections.abc import Callable
 from functools import partial
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Optional
 
 import numpy as np
 from matplotlib.axes import Axes
@@ -90,7 +91,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         Forwarded to :class:`StackedSpectralPanel`.
     """
     #: Per-cell Y limits of the flux sub-panels (``None``: no flux sub-panels).
-    _flux_ylims: Optional[List[Tuple[float, float]]] = None
+    _flux_ylims: list[tuple[float, float]] | None = None
 
     default_fig_width = 12.0
 
@@ -99,10 +100,10 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         wave_data: np.ndarray,
         flux_data: np.ndarray,
         molecules: Optional["MoleculeDict"] = None,
-        error_data: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
         n_panels: int = 10,
-        step: Optional[float] = None,
-        xlim_range: Optional[Tuple[float, float]] = None,
+        step: float | None = None,
+        xlim_range: tuple[float, float] | None = None,
         ymax_factor: float = 0.2,
         uniform_ylim: bool = False,
         display_mode: str = "profile",
@@ -113,8 +114,8 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         fraction_min_tau: float = 1e-6,
         show_flux: bool = False,
         flux_height_ratio: float = 1.0,
-        figsize: Optional[Tuple[float, float]] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        figsize: tuple[float, float] | None = None,
+        wave_data_obs: np.ndarray | None = None,
         **kwargs,
     ):
         flux_height_ratio = float(flux_height_ratio)
@@ -164,14 +165,14 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
     # ------------------------------------------------------------------
     # Axes accessors
     # ------------------------------------------------------------------
-    def get_tau_axes(self) -> Dict[int, Axes]:
+    def get_tau_axes(self) -> dict[int, Axes]:
         """Return ``{row_index: Axes}`` for the τ panels."""
         return {
             idx: (val[0] if isinstance(val, tuple) else val)
             for idx, val in self.subplots.items()
         }
 
-    def get_flux_axes(self) -> Dict[int, Axes]:
+    def get_flux_axes(self) -> dict[int, Axes]:
         """Return ``{row_index: Axes}`` for the flux sub-panels (empty unless *show_flux*)."""
         return {
             idx: val[1]
@@ -184,8 +185,8 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
     # ------------------------------------------------------------------
     def _build_mol_data_cache(
         self,
-        getter: Callable[..., Tuple[Optional[np.ndarray], Optional[np.ndarray]]],
-    ) -> Tuple[List[tuple], List[str], List[str]]:
+        getter: Callable[..., tuple[np.ndarray | None, np.ndarray | None]],
+    ) -> tuple[list[tuple], list[str], list[str]]:
         """Pre-compute per-molecule ``(wavelengths, values)`` with *getter*.
 
         *getter* is :meth:`BasePlot.get_molecule_tau_data` or
@@ -200,7 +201,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
 
     def _build_mol_tau_cache(
         self,
-    ) -> Tuple[List[tuple], List[str], List[str]]:
+    ) -> tuple[list[tuple], list[str], list[str]]:
         """Pre-compute molecule tau data, labels, and colors.
 
         The tau is in the normalization of :attr:`display_mode` (τ per
@@ -215,7 +216,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
             normalization=tau_normalization(self.display_mode),
         ))
 
-    def _build_mol_flux_cache(self) -> List[tuple]:
+    def _build_mol_flux_cache(self) -> list[tuple]:
         """Pre-compute the molecule model fluxes for the flux sub-panels.
 
         Entries are ``(wavelengths, flux, color, label, name)``, the format
@@ -227,7 +228,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
     # ------------------------------------------------------------------
     # Y-limit functions
     # ------------------------------------------------------------------
-    def _tau_ylim_fn(self, mask: np.ndarray) -> Tuple[float, float]:
+    def _tau_ylim_fn(self, mask: np.ndarray) -> tuple[float, float]:
         """Per-panel τ limits from the cached traces (see :func:`tau_ylim`); shares always span 0 to 1."""
         if self.display_mode == "fraction":
             return FRACTION_YLIM
@@ -238,7 +239,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         return tau_ylim(cache, float(np.nanmin(wave)), float(np.nanmax(wave)),
                         stacked=self.stacked_fill, log_scale=self.log_scale, tau_floor=self.tau_floor)
 
-    def compute_flux_ylims(self) -> List[Tuple[float, float]]:
+    def compute_flux_ylims(self) -> list[tuple[float, float]]:
         """Return the automatic ``(ymin, ymax)`` of every flux sub-panel (each scaled independently)."""
         return self._compute_panel_ylims(uniform=False)
 
@@ -275,7 +276,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         xmax: float,
         gs_slot: "SubplotSpec",
         **kwargs,
-    ) -> List[SpectralPanel]:
+    ) -> list[SpectralPanel]:
         """Create the τ panel for a row, plus its flux sub-panel when *show_flux* is set.
 
         With flux the slot is split by a nested ``GridSpecFromSubplotSpec``
@@ -294,7 +295,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
             ax_tau = self.fig.add_subplot(gs_slot)
             ax_flux = None
 
-        panels: List[SpectralPanel] = [OpticalDepthPanel(
+        panels: list[SpectralPanel] = [OpticalDepthPanel(
             wave_data=self.wave_data,
             flux_data=self.flux_data,
             xmin=xmin,
@@ -326,12 +327,12 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
         return panels
 
     # ------------------------------------------------------------------
-    def _apply_cell_ylims(self, idx: int, cell_panels: List[SpectralPanel]) -> None:
+    def _apply_cell_ylims(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
         for panel, ylims in zip(cell_panels, (self._panel_ylims, self._flux_ylims)):
             if ylims is not None and idx < len(ylims):
                 panel.ax.set_ylim(*ylims[idx])
 
-    def _style_cell(self, cell_panels: List[SpectralPanel], is_last: bool) -> None:
+    def _style_cell(self, cell_panels: list[SpectralPanel], is_last: bool) -> None:
         fg = self._get_theme_value("foreground", "black")
         ax = cell_panels[0].ax
         flux_ax = cell_panels[1].ax if len(cell_panels) > 1 else None
@@ -362,7 +363,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
     # ------------------------------------------------------------------
     # Render hooks
     # ------------------------------------------------------------------
-    def _prepare_render(self) -> Dict[str, Any]:
+    def _prepare_render(self) -> dict[str, Any]:
         """Compute the τ cache and limits, plus the flux sub-panels' models and limits with *show_flux*."""
         mol_tau_cache, mol_labels, mol_colors = self._build_mol_tau_cache()
         self._mol_tau_cache = mol_tau_cache  # store for _tau_ylim_fn
@@ -372,7 +373,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
             ylim_fn=self._tau_ylim_fn,
         )
 
-        cell_kwargs: Dict[str, Any] = {"mol_tau_cache": mol_tau_cache}
+        cell_kwargs: dict[str, Any] = {"mol_tau_cache": mol_tau_cache}
         if self.show_flux:
             summed_wave, summed_flux = self._summed_model_flux()
             self._flux_ylims = self.compute_flux_ylims()
@@ -387,7 +388,7 @@ class OpticalDepthSpectrumPlot(StackedSpectralPanel):
             self._flux_ylims = None
         return cell_kwargs
 
-    def _legend_entries(self) -> Optional[Tuple[List[str], List[str]]]:
+    def _legend_entries(self) -> tuple[list[str], list[str]] | None:
         """The molecules in the τ cache built by :meth:`_prepare_render`."""
         return self._mol_legend
 

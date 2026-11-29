@@ -3,7 +3,7 @@ import tkinter as tk
 import tkinter.ttk as ttk
 import traceback
 from tkinter import filedialog, messagebox
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any
 
 import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
 from iSLAT.Modules.DataProcessing.BatchFittingService import BatchFittingService
@@ -136,7 +136,7 @@ class ViewsMenuSurface(ControlSurface):
         The label -> tooltip dict of the menu's :class:`MenuToolTip`.  The
         fields' tips are added to it while they are shown.
     """
-    def __init__(self, menu: tk.Menu, tips: Optional[Dict[str, str]] = None) -> None:
+    def __init__(self, menu: tk.Menu, tips: dict[str, str] | None = None) -> None:
         super().__init__()
         self._menu = menu
         self._tips = tips if tips is not None else {}
@@ -144,7 +144,7 @@ class ViewsMenuSurface(ControlSurface):
         # Submenus of cascade entries (e.g. a DropdownField) are widgets of
         # their own; tracked here because unregistering drops a field's refs
         # before the rebuild that removes its entry.
-        self._submenus: List[tk.Menu] = []
+        self._submenus: list[tk.Menu] = []
         end = menu.index("end")
         self._start = 0 if end is None else end + 1
 
@@ -200,11 +200,11 @@ class TopBar(ResizableFrame):
         self, 
         master: tk.Widget, 
         islat: Any, 
-        theme: Dict[str, Any], 
+        theme: dict[str, Any], 
         main_plot: 'iSLATPlot', 
         data_field: Any, 
         control_panel: Any,
-        config: Dict[str, Any]
+        config: dict[str, Any]
     ) -> None:
         # Initialize the ResizableFrame with theme
         super().__init__(master, theme=theme, borderwidth=1, relief="groove")
@@ -1639,12 +1639,12 @@ class TopBar(ResizableFrame):
 
         self._save_parameters_to(selected_file)
 
-    def retreat_plot_start(self, extra_amount: Optional[float] = None):
+    def retreat_plot_start(self, extra_amount: float | None = None):
         """Retreat the plot start by the current range value."""
         if self.control_panel:
             self.control_panel.retreat_plot_start(extra_amount=extra_amount)
     
-    def advance_plot_start(self, extra_amount: Optional[float] = None):
+    def advance_plot_start(self, extra_amount: float | None = None):
         """Advance the plot start by the current range value."""
         if self.control_panel:
             self.control_panel.advance_plot_start(extra_amount=extra_amount)
@@ -1827,7 +1827,7 @@ class TopBar(ResizableFrame):
         win.grab_set()
         pad = {"padx": 8, "pady": 4}
 
-        def _fmt(value: Optional[float]) -> str:
+        def _fmt(value: float | None) -> str:
             return "" if value is None else f"{value:g}"
 
         tk.Label(win, text="Figure width (in):").grid(row=0, column=0, sticky="w", **pad)
@@ -1847,8 +1847,8 @@ class TopBar(ResizableFrame):
         # --- Font sizes: one per kind of text (FigureFonts.FONT_SIZE_KINDS) ---
         fonts_frame = ttk.LabelFrame(win, text="Font sizes (pt)")
         fonts_frame.grid(row=2, column=0, columnspan=3, sticky="ew", **pad)
-        font_vars: Dict[str, tk.StringVar] = {}
-        font_entries: List[tk.Entry] = []
+        font_vars: dict[str, tk.StringVar] = {}
+        font_entries: list[tk.Entry] = []
         for row, (kind, text, hint) in enumerate((
             ("ticks", "Tick labels:", "blank = default (7 pt)"),
             ("labels", "Axis labels:", "blank = default (8\u201310 pt)"),

@@ -36,17 +36,13 @@ Consumers (plot classes, GUI dialogs, the line-list filter) call:
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
     ClassVar,
-    Dict,
-    Iterable,
-    List,
     Literal,
-    Optional,
 )
 
 import numpy as np
@@ -124,15 +120,15 @@ class PlotAxisEntry:
     available_as_axis: bool = True
     available_as_color: bool = True
     suggest_log: bool = False
-    resolve_array: Optional[Callable[[Dict[str, Any]], Optional[np.ndarray]]] = field(
+    resolve_array: Callable[[dict[str, Any]], np.ndarray | None] | None = field(
         default=None, repr=False
     )
-    resolve_scalar: Optional[Callable[["MoleculeLine", Optional[str]], Optional[float]]] = field(
+    resolve_scalar: Callable[[MoleculeLine, str | None], float | None] | None = field(
         default=None, repr=False
     )
     group: str = ""
-    quantum_field: Optional[str] = None
-    filter_kind: Optional[str] = None
+    quantum_field: str | None = None
+    filter_kind: str | None = None
     filter_field: str = ""
     filter_state: str = "upper"
 
@@ -142,7 +138,7 @@ class PlotAxisEntry:
 # ═══════════════════════════════════════════════════════════════════
 
 #: Legacy / alternative keys accepted wherever a property key is.
-_KEY_ALIASES: Dict[str, str] = {
+_KEY_ALIASES: dict[str, str] = {
     "lam": "wavelength",
     "e_up": "eu",
     "component": "molecule",
@@ -160,7 +156,7 @@ class PlotAxisRegistry:
     legacy keys ``"lam"``, ``"e_up"`` and ``"component"``.
     """
 
-    _entries: ClassVar[Dict[str, PlotAxisEntry]] = {}
+    _entries: ClassVar[dict[str, PlotAxisEntry]] = {}
 
     # ── Registration ─────────────────────────────────────────────────
 
@@ -182,7 +178,7 @@ class PlotAxisRegistry:
         return _KEY_ALIASES.get(key, key)
 
     @classmethod
-    def get(cls, key: str) -> Optional[PlotAxisEntry]:
+    def get(cls, key: str) -> PlotAxisEntry | None:
         """Return the entry for *key* (or its alias), or ``None`` if not registered."""
         return cls._entries.get(cls.canonical_key(key))
 
@@ -223,8 +219,8 @@ class PlotAxisRegistry:
 
     @classmethod
     def resolve_array(
-        cls, key: str, cdata: Dict[str, Any]
-    ) -> Optional[np.ndarray]:
+        cls, key: str, cdata: dict[str, Any]
+    ) -> np.ndarray | None:
         """Extract a per-line numpy array from a component data dict.
 
         Calls ``entry.resolve_array(cdata)`` when registered; falls back to
@@ -250,9 +246,9 @@ class PlotAxisRegistry:
     def resolve_scalar(
         cls,
         key: str,
-        line: "MoleculeLine",
-        mol_id: Optional[str] = None,
-    ) -> Optional[float]:
+        line: MoleculeLine,
+        mol_id: str | None = None,
+    ) -> float | None:
         """Extract a float value from a single ``MoleculeLine``.
 
         Returns ``None`` when no scalar resolver is registered for *key* or
@@ -269,8 +265,8 @@ class PlotAxisRegistry:
     def filter_for_species(
         cls,
         entries: Iterable[PlotAxisEntry],
-        species: Optional[Iterable[Optional[str]]],
-    ) -> List[PlotAxisEntry]:
+        species: Iterable[str | None] | None,
+    ) -> list[PlotAxisEntry]:
         """Keep only the *entries* that apply to the given *species*.
 
         Species-independent entries always pass.  A quantum-field entry
@@ -288,10 +284,10 @@ class PlotAxisRegistry:
                 if e.quantum_field is None or e.quantum_field in allowed]
 
     @staticmethod
-    def _schema_field_order(species: Iterable[Optional[str]]) -> List[str]:
+    def _schema_field_order(species: Iterable[str | None]) -> list[str]:
         """Quantum field names declared by *species*' schemas, in schema order."""
         from iSLAT.Modules.DataTypes.QuantumStateSchema import QuantumStateRegistry
-        order: List[str] = []
+        order: list[str] = []
         for mid in species:
             for f in QuantumStateRegistry.get_fields(mid):
                 if f.name not in order:
@@ -300,8 +296,8 @@ class PlotAxisRegistry:
 
     @classmethod
     def get_property_options(
-        cls, species: Optional[Iterable[Optional[str]]] = None,
-    ) -> List[PlotAxisEntry]:
+        cls, species: Iterable[str | None] | None = None,
+    ) -> list[PlotAxisEntry]:
         """Return the shared, ordered property list.
 
         The population-diagram X / Y axis, color-by and marker-shape settings
@@ -328,20 +324,20 @@ class PlotAxisRegistry:
 
     @classmethod
     def get_axis_options(
-        cls, species: Optional[Iterable[Optional[str]]] = None,
-    ) -> List[PlotAxisEntry]:
+        cls, species: Iterable[str | None] | None = None,
+    ) -> list[PlotAxisEntry]:
         """Return the :meth:`get_property_options` entries usable as a plot axis."""
         return [e for e in cls.get_property_options(species) if e.available_as_axis]
 
     @classmethod
     def get_color_options(
-        cls, species: Optional[Iterable[Optional[str]]] = None,
-    ) -> List[PlotAxisEntry]:
+        cls, species: Iterable[str | None] | None = None,
+    ) -> list[PlotAxisEntry]:
         """Return the :meth:`get_property_options` entries usable for color-by."""
         return [e for e in cls.get_property_options(species) if e.available_as_color]
 
     @classmethod
-    def keys(cls) -> List[str]:
+    def keys(cls) -> list[str]:
         """Return all registered keys in insertion order."""
         return list(cls._entries.keys())
 

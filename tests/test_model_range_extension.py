@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Models must be drawn over the full global wavelength range even when
 "Match Pix. Sampling" resamples them onto an observed grid that is narrower.
 

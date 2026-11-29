@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for the BulkApplyPropertiesWindow helper logic."""
 from iSLAT.Modules.GUI.Widgets.BulkApplyWindow import (
     MODE_ADD,

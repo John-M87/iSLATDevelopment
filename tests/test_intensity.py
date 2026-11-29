@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for the Intensity class."""
 
 import numpy as np

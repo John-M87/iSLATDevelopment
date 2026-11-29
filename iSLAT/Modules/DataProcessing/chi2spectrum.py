@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 """
 The class Chi2Spectrum calculates the chi2 statistics from a spectrum

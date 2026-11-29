@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for PopulationDiagramPlot axis-change, color-by and active-line
 scatter behaviour.
 

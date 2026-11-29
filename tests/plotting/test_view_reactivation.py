@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Switching back to a view that nothing changed in does not re-sync or redraw it.
 
 A hidden canvas keeps its last frame, so a view whose figure was not modified

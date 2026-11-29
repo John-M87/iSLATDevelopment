@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for iSLAT.Modules.DataProcessing.LineIdentity.
 
 A LineRef is what the plots and the line list tables hand each other to say

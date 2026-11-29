@@ -38,7 +38,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from .ControlField import ControlField
 
@@ -57,7 +57,7 @@ class ControlSurface(ABC):
         # Ordered so that fields appear in registration order.
         self._fields: OrderedDict[str, ControlField] = OrderedDict()
         # widget_refs[key] = list of tk.Widget returned by field.build_widget()
-        self._widget_refs: Dict[str, list] = {}
+        self._widget_refs: dict[str, list] = {}
 
     # ------------------------------------------------------------------
     # Public API
@@ -71,7 +71,7 @@ class ControlSurface(ABC):
         self._fields[field.key] = field
         self._rebuild()
 
-    def register_many(self, fields: List[ControlField]) -> None:
+    def register_many(self, fields: list[ControlField]) -> None:
         """Add multiple fields in one operation and trigger a single rebuild.
 
         More efficient than calling :meth:`register` in a loop when adding
@@ -120,11 +120,11 @@ class ControlSurface(ABC):
         if field is not None and refs is not None:
             field.refresh(refs)
 
-    def get_field(self, key: str) -> Optional[ControlField]:
+    def get_field(self, key: str) -> ControlField | None:
         """Return the registered field for *key*, or ``None``."""
         return self._fields.get(key)
 
-    def fields(self) -> List[ControlField]:
+    def fields(self) -> list[ControlField]:
         """Return a snapshot list of all registered fields in order."""
         return list(self._fields.values())
 
@@ -153,7 +153,7 @@ class ControlBus:
     """
 
     def __init__(self) -> None:
-        self._surfaces: Dict[str, ControlSurface] = {}
+        self._surfaces: dict[str, ControlSurface] = {}
 
     # ------------------------------------------------------------------
     # Surface management
@@ -166,11 +166,11 @@ class ControlBus:
         """
         self._surfaces[name] = surface
 
-    def get_surface(self, name: str) -> Optional[ControlSurface]:
+    def get_surface(self, name: str) -> ControlSurface | None:
         """Return the surface registered as *name*, or ``None``."""
         return self._surfaces.get(name)
 
-    def surface_names(self) -> List[str]:
+    def surface_names(self) -> list[str]:
         """Return the names of all registered surfaces."""
         return list(self._surfaces.keys())
 
@@ -189,7 +189,7 @@ class ControlBus:
         if surface is not None:
             surface.register(field)
 
-    def register_many(self, fields: List[ControlField], surface_name: str) -> None:
+    def register_many(self, fields: list[ControlField], surface_name: str) -> None:
         """Register multiple fields on a surface in one rebuild cycle."""
         surface = self._surfaces.get(surface_name)
         if surface is not None:

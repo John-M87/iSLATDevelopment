@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ThemeFonts: the GUI font sizes of a theme's ``"fonts"`` block.
 
 ``size`` sets the GUI text (``TkDefaultFont``) and scales the other Tk named

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the line list table's links to the main window's spectrum.
 
 Each row of a LineListViewWindow keeps its position in the loaded frame as

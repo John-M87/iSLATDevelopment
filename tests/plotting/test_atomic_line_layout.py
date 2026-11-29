@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Atomic-line labels stay out of the figure layout.
 
 The Three Panel view draws a label for every atomic line in the table, most

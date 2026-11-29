@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Tests for the multi-format line-list reader infrastructure.
 

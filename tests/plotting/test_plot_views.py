@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for PlotView hierarchy, MainPlotGrid, PopulationDiagramPlot,
 LineInspectionPlot, CompositeStackedPanel, and other previously-untested
 plotting view / composite classes.

@@ -1,7 +1,7 @@
 import platform as _plat
 import tkinter as tk
 from tkinter import ttk
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
@@ -22,7 +22,7 @@ SUBPLOT_HEIGHT_INCHES = 1.5
 
 class PlotGridWindow(tk.Toplevel):
     def __init__(self, parent, 
-                 plot_grid_list: List[FitLinesPlotGrid] = None,
+                 plot_grid_list: list[FitLinesPlotGrid] = None,
                  **kwargs):
         super().__init__(parent)
         

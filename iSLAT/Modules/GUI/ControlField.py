@@ -22,8 +22,9 @@ from __future__ import annotations
 import tkinter as tk
 import tkinter.ttk as ttk
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from enum import Enum
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Any
 
 # ---------------------------------------------------------------------------
 # Render-context enum
@@ -60,7 +61,7 @@ class ControlField(ABC):
         key: str,
         label: str,
         owner: Any,
-        tip: Optional[str] = None,
+        tip: str | None = None,
     ) -> None:
         self.key = key
         self.label = label
@@ -72,7 +73,7 @@ class ControlField(ABC):
         self,
         parent: tk.Widget,
         context: RenderContext,
-    ) -> List[tk.Widget]:
+    ) -> list[tk.Widget]:
         """Build widget(s) inside *parent* for the given surface *context*.
 
         Implementations should *not* call ``grid()`` / ``pack()`` on the
@@ -94,7 +95,7 @@ class ControlField(ABC):
         """
         ...
 
-    def refresh(self, widget_refs: List[tk.Widget]) -> None:
+    def refresh(self, widget_refs: list[tk.Widget]) -> None:
         """Re-read the current value via the getter and update widget state.
 
         The default implementation is a no-op.  Subclasses with live state
@@ -106,7 +107,7 @@ class ControlField(ABC):
             The same list that was returned by :meth:`build_widget`.
         """
 
-    def build_menu_entry(self, menu: tk.Menu) -> List[Any]:
+    def build_menu_entry(self, menu: tk.Menu) -> list[Any]:
         """Append this field to *menu* as menu entries.
 
         Returns the references that :meth:`refresh` needs later (for
@@ -138,7 +139,7 @@ class ToggleField(ControlField):
         getter: Callable[[], bool],
         setter: Callable[[bool], None],
         owner: Any = None,
-        tip: Optional[str] = None,
+        tip: str | None = None,
     ) -> None:
         super().__init__(key, label, owner, tip)
         self.getter = getter
@@ -149,7 +150,7 @@ class ToggleField(ControlField):
         self,
         parent: tk.Widget,
         context: RenderContext,
-    ) -> List[tk.Widget]:
+    ) -> list[tk.Widget]:
         if context == RenderContext.CONTROL_PANEL:
             var = tk.BooleanVar(value=bool(self.getter()))
 
@@ -178,7 +179,7 @@ class ToggleField(ControlField):
             return [widget]
 
     # ------------------------------------------------------------------
-    def build_menu_entry(self, menu: tk.Menu) -> List[Any]:
+    def build_menu_entry(self, menu: tk.Menu) -> list[Any]:
         var = tk.BooleanVar(master=menu, value=bool(self.getter()))
 
         def _on_toggle() -> None:
@@ -193,12 +194,12 @@ class ToggleField(ControlField):
         return [var]
 
     # ------------------------------------------------------------------
-    def refresh(self, widget_refs: List[Any]) -> None:
+    def refresh(self, widget_refs: list[Any]) -> None:
         if not widget_refs:
             return
         ref = widget_refs[0]
         # Menu entries store the variable itself; widgets carry it as _field_var.
-        var: Optional[tk.Variable] = ref if isinstance(ref, tk.Variable) else getattr(ref, "_field_var", None)
+        var: tk.Variable | None = ref if isinstance(ref, tk.Variable) else getattr(ref, "_field_var", None)
         if var is not None:
             try:
                 var.set(bool(self.getter()))
@@ -223,7 +224,7 @@ class EntryField(ControlField):
         datatype: str = "float",
         width: int = 7,
         owner: Any = None,
-        tip: Optional[str] = None,
+        tip: str | None = None,
     ) -> None:
         super().__init__(key, label, owner, tip)
         self.getter = getter
@@ -254,7 +255,7 @@ class EntryField(ControlField):
         self,
         parent: tk.Widget,
         context: RenderContext,
-    ) -> List[tk.Widget]:
+    ) -> list[tk.Widget]:
         lbl = ttk.Label(parent, text=self.label)
         if self.tip:
             _tooltip(lbl, self.tip)
@@ -276,10 +277,10 @@ class EntryField(ControlField):
         return [lbl, entry]
 
     # ------------------------------------------------------------------
-    def refresh(self, widget_refs: List[tk.Widget]) -> None:
+    def refresh(self, widget_refs: list[tk.Widget]) -> None:
         for w in widget_refs:
             if isinstance(w, tk.Entry):
-                var: Optional[tk.StringVar] = getattr(w, "_field_var", None)
+                var: tk.StringVar | None = getattr(w, "_field_var", None)
                 if var is not None:
                     try:
                         var.set(self._format(self.getter()))
@@ -303,7 +304,7 @@ class DisplayRangeField(ControlField):
     def __init__(
         self,
         key: str,
-        getter: Callable[[], Tuple[float, float]],
+        getter: Callable[[], tuple[float, float]],
         setter: Callable[[float, float], None],
         owner: Any = None,
     ) -> None:
@@ -316,7 +317,7 @@ class DisplayRangeField(ControlField):
         self,
         parent: tk.Widget,
         context: RenderContext,
-    ) -> List[tk.Widget]:
+    ) -> list[tk.Widget]:
         # Purely metadata — no widget to create.
         return []
 
@@ -334,9 +335,9 @@ class DropdownField(ControlField):
         label: str,
         getter: Callable[[], str],
         setter: Callable[[str], None],
-        options: List[str],
+        options: list[str],
         owner: Any = None,
-        tip: Optional[str] = None,
+        tip: str | None = None,
     ) -> None:
         super().__init__(key, label, owner, tip)
         self.getter = getter
@@ -348,7 +349,7 @@ class DropdownField(ControlField):
         self,
         parent: tk.Widget,
         context: RenderContext,
-    ) -> List[tk.Widget]:
+    ) -> list[tk.Widget]:
         lbl = ttk.Label(parent, text=self.label)
         if self.tip:
             _tooltip(lbl, self.tip)
@@ -369,7 +370,7 @@ class DropdownField(ControlField):
         return [lbl, combo]
 
     # ------------------------------------------------------------------
-    def build_menu_entry(self, menu: tk.Menu) -> List[Any]:
+    def build_menu_entry(self, menu: tk.Menu) -> list[Any]:
         """Add a cascade entry whose submenu has one radio button per option.
 
         The submenu copies *menu*'s colors.  Returns ``[variable, submenu]``;
@@ -397,7 +398,7 @@ class DropdownField(ControlField):
         return [var, sub]
 
     # ------------------------------------------------------------------
-    def refresh(self, widget_refs: List[Any]) -> None:
+    def refresh(self, widget_refs: list[Any]) -> None:
         if widget_refs and isinstance(widget_refs[0], tk.Variable):
             # Menu entry: the variable itself
             try:
@@ -407,7 +408,7 @@ class DropdownField(ControlField):
             return
         for w in widget_refs:
             if isinstance(w, ttk.Combobox):
-                var: Optional[tk.StringVar] = getattr(w, "_field_var", None)
+                var: tk.StringVar | None = getattr(w, "_field_var", None)
                 if var is not None:
                     try:
                         var.set(self.getter())
@@ -431,7 +432,7 @@ class ActionField(ControlField):
         label: str,
         command: Callable[[], Any],
         owner: Any = None,
-        tip: Optional[str] = None,
+        tip: str | None = None,
     ) -> None:
         super().__init__(key, label, owner, tip)
         self.command = command
@@ -444,14 +445,14 @@ class ActionField(ControlField):
         self,
         parent: tk.Widget,
         context: RenderContext,
-    ) -> List[tk.Widget]:
+    ) -> list[tk.Widget]:
         button = ttk.Button(parent, text=self.label, command=self._invoke)
         if self.tip:
             _tooltip(button, self.tip)
         return [button]
 
     # ------------------------------------------------------------------
-    def build_menu_entry(self, menu: tk.Menu) -> List[Any]:
+    def build_menu_entry(self, menu: tk.Menu) -> list[Any]:
         """Add a command entry; nothing to refresh, so no references are returned."""
         menu.add_command(label=self.label, command=self._invoke)
         return []
@@ -471,7 +472,7 @@ class LabelField(ControlField):
         label: str,
         getter: Callable[[], Any],
         owner: Any = None,
-        tip: Optional[str] = None,
+        tip: str | None = None,
     ) -> None:
         super().__init__(key, label, owner, tip)
         self.getter = getter
@@ -481,7 +482,7 @@ class LabelField(ControlField):
         self,
         parent: tk.Widget,
         context: RenderContext,
-    ) -> List[tk.Widget]:
+    ) -> list[tk.Widget]:
         name_lbl = ttk.Label(parent, text=self.label)
         if self.tip:
             _tooltip(name_lbl, self.tip)
@@ -492,10 +493,10 @@ class LabelField(ControlField):
         return [name_lbl, val_lbl]
 
     # ------------------------------------------------------------------
-    def refresh(self, widget_refs: List[tk.Widget]) -> None:
+    def refresh(self, widget_refs: list[tk.Widget]) -> None:
         if len(widget_refs) < 2:
             return
-        var: Optional[tk.StringVar] = getattr(widget_refs[1], "_field_var", None)
+        var: tk.StringVar | None = getattr(widget_refs[1], "_field_var", None)
         if var is not None:
             try:
                 var.set(str(self.getter()))

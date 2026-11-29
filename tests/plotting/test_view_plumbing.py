@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Shared view plumbing: the owned-canvas mixin, ToggleMixin syncing, the
 save-figure template, data-field messages and the shared debug logger."""
 

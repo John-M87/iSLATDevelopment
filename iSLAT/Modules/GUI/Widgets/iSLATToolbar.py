@@ -17,7 +17,7 @@ from __future__ import annotations
 import tkinter as tk
 import tkinter.ttk as ttk
 import weakref
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from matplotlib import cbook
 from matplotlib.backend_bases import _Mode
@@ -46,7 +46,7 @@ class ConfigureSubplotsSurface(ControlSurface):
     """
     def __init__(self) -> None:
         super().__init__()
-        self._field_frame: Optional[tk.Widget] = None
+        self._field_frame: tk.Widget | None = None
 
     # ------------------------------------------------------------------
     # Dialog lifecycle
@@ -124,7 +124,7 @@ class iSLATConfigureSubplotsDialog(tk.Toplevel):
         self,
         parent: tk.Widget,
         figure: Any,
-        configure_subplots_surface: Optional[ConfigureSubplotsSurface],
+        configure_subplots_surface: ConfigureSubplotsSurface | None,
     ) -> None:
         super().__init__(parent)
         self.title("Configure Subplots")
@@ -204,21 +204,21 @@ class iSLATNavigationToolbar(NavigationToolbar2Tk):
     """
     def __init__(
         self,
-        canvas: "FigureCanvasTkAgg",
+        canvas: FigureCanvasTkAgg,
         window: tk.Widget,
-        configure_subplots_surface: Optional[ConfigureSubplotsSurface] = None,
+        configure_subplots_surface: ConfigureSubplotsSurface | None = None,
     ) -> None:
         super().__init__(canvas, window)
         self._configure_subplots_surface = configure_subplots_surface
-        self._configure_subplots_dialog: Optional[iSLATConfigureSubplotsDialog] = None
+        self._configure_subplots_dialog: iSLATConfigureSubplotsDialog | None = None
         # Per-canvas view history, so Back / Forward / Home survive view switches.
-        self._nav_stacks: "weakref.WeakKeyDictionary[Any, cbook._Stack]" = weakref.WeakKeyDictionary()
+        self._nav_stacks: weakref.WeakKeyDictionary[Any, cbook._Stack] = weakref.WeakKeyDictionary()
 
     # ------------------------------------------------------------------
     # Canvas retargeting
     # ------------------------------------------------------------------
 
-    def set_canvas(self, canvas: Optional["FigureCanvasTkAgg"], reset_history: bool = False) -> None:
+    def set_canvas(self, canvas: FigureCanvasTkAgg | None, reset_history: bool = False) -> None:
         """Drive *canvas* (e.g. the active plot view's) instead of the current one.
 
         The Pan / Zoom mode carries over; each canvas keeps its own view
@@ -247,7 +247,7 @@ class iSLATNavigationToolbar(NavigationToolbar2Tk):
         self._set_axes_navigate_mode(self.canvas, getattr(self.mode, "_navigate_mode", None))
 
     @staticmethod
-    def _set_axes_navigate_mode(canvas: Any, value: Optional[str]) -> None:
+    def _set_axes_navigate_mode(canvas: Any, value: str | None) -> None:
         # matplotlib < 3.11 mirrors the toolbar mode on each axes; 3.11 dropped
         # that (and deprecated Axes.set_navigate_mode), so there is nothing to do.
         if not hasattr(_Mode.NONE, "_navigate_mode"):
@@ -278,7 +278,7 @@ class iSLATNavigationToolbar(NavigationToolbar2Tk):
         self._pan_info = None
         self._zoom_info = None
 
-    def _set_mode(self, mode: "_Mode") -> None:
+    def _set_mode(self, mode: _Mode) -> None:
         """Enter *mode* on the current canvas (falls back to no mode if the canvas is locked)."""
         if mode != _Mode.NONE and not self.canvas.widgetlock.available(self):
             mode = _Mode.NONE

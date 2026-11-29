@@ -32,7 +32,7 @@ runs the real layout, and the next screen draw lays out again.
 The caching lives in :class:`CachedLayoutMixin`, which also serves the
 stacked plots' :class:`~iSLAT.Modules.Plotting.StackedLayout.StackedPanelLayoutEngine`.
 """
-from typing import Any, List, Optional, Tuple
+from typing import Any
 
 import numpy as np
 from matplotlib import artist as martist
@@ -86,14 +86,14 @@ class CachedLayoutMixin:
         """Whether something not in the key needs a new layout: an x tick label cut off at the figure edge."""
         return x_tick_labels_cut_off(fig)
 
-    def _layout_key(self, fig) -> Tuple:
+    def _layout_key(self, fig) -> tuple:
         """Everything the layout depends on, except the x limits."""
         return (
             _figure_key(self, fig),
             tuple(_axes_key(ax) for ax in fig.axes),
         )
 
-    def _layout_unchanged(self, fig, key: Tuple) -> bool:
+    def _layout_unchanged(self, fig, key: tuple) -> bool:
         """Whether the layout would come out the same although the cheap key changed to *key*."""
         return False
 
@@ -116,7 +116,7 @@ class CachedConstrainedLayoutEngine(CachedLayoutMixin, ConstrainedLayoutEngine):
 
     def __init__(self, **kwargs: Any) -> None:
         super().__init__(**kwargs)
-        self._reaches: Optional[List[Any]] = None
+        self._reaches: list[Any] | None = None
 
     def _remember_layout(self, fig) -> None:
         renderer = fig._get_renderer()
@@ -125,7 +125,7 @@ class CachedConstrainedLayoutEngine(CachedLayoutMixin, ConstrainedLayoutEngine):
     def _forget_layout(self) -> None:
         self._reaches = None
 
-    def _layout_unchanged(self, fig, key: Tuple) -> bool:
+    def _layout_unchanged(self, fig, key: tuple) -> bool:
         if self._reaches is None or self._last_key is None:
             return False
         figure_key, axes_keys = key
@@ -155,7 +155,7 @@ def _decorations_depend_on_other_axes(fig) -> bool:
             return True
     return False
 
-def _figure_key(engine, fig) -> Tuple:
+def _figure_key(engine, fig) -> tuple:
     return (
         tuple(fig.get_size_inches()), fig.dpi,
         repr(sorted(engine.get().items())),
@@ -181,7 +181,7 @@ def x_tick_labels_cut_off(fig, tolerance: float = EDGE_TOLERANCE_PX) -> bool:
                     return True
     return False
 
-def _axes_placement_key(ax) -> Tuple:
+def _axes_placement_key(ax) -> tuple:
     """The axes, its grid placement, scales and aspect."""
     spec = ax.get_subplotspec()
     if spec is None:
@@ -198,7 +198,7 @@ def _axes_placement_key(ax) -> Tuple:
         ax.get_xscale(), ax.get_yscale(), repr(ax.get_aspect()), repr(ax.get_box_aspect()),
     )
 
-def _axes_key(ax) -> Tuple:
+def _axes_key(ax) -> tuple:
     """Cheap key: the placement plus the decorations' text and settings (not their extents)."""
     return (
         _axes_placement_key(ax),
@@ -208,7 +208,7 @@ def _axes_key(ax) -> Tuple:
         tuple(_artist_key(a) for a in ax.get_default_bbox_extra_artists()),
     )
 
-def _axis_key(axis, with_tick_labels: bool) -> Tuple:
+def _axis_key(axis, with_tick_labels: bool) -> tuple:
     ticks = axis._update_ticks()
     labels = ()
     if with_tick_labels:
@@ -225,7 +225,7 @@ def _axis_key(axis, with_tick_labels: bool) -> Tuple:
         labels,
     )
 
-def axes_reach(ax, renderer) -> Optional[Tuple[float, float, float, float]]:
+def axes_reach(ax, renderer) -> tuple[float, float, float, float] | None:
     """How far (pixels) *ax*'s decorations stick out of it: ``(left, right, bottom, top)``.
 
     Measured like constrained layout measures an axes (``Axes.get_tightbbox``
@@ -290,14 +290,14 @@ def _legend_fits_inside(legend: Legend, ax, axbox: Bbox, renderer) -> bool:
     pad = 2 * legend.borderaxespad * renderer.points_to_pixels(legend._fontsize)
     return box.width <= axbox.width - pad and box.height <= axbox.height - pad
 
-def _artist_key(artist) -> Tuple:
+def _artist_key(artist) -> tuple:
     if isinstance(artist, Legend):
         return _legend_key(artist)
     if isinstance(artist, Text):
         return _text_key(artist)
     return (type(artist).__name__, artist.get_visible())
 
-def _legend_key(legend) -> Tuple:
+def _legend_key(legend) -> tuple:
     return (
         "Legend", legend.get_visible(), repr(getattr(legend, "_loc", None)),
         getattr(legend, "_ncols", None),
@@ -305,7 +305,7 @@ def _legend_key(legend) -> Tuple:
         _text_key(legend.get_title(), placed=False),
     )
 
-def _text_key(text, placed: bool = True) -> Tuple:
+def _text_key(text, placed: bool = True) -> tuple:
     """Key for *text*; *placed* = False for texts matplotlib positions itself
     (titles, axis labels, legend entries), whose positions follow the layout."""
     position = None

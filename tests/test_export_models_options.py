@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Export Models: the optical depth and hidden molecule options.
 
 "Include optical depth (tau) column" adds a ``tau`` column to single-molecule

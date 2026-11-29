@@ -12,7 +12,7 @@ uses the same theme keys:
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, Optional
+from typing import TYPE_CHECKING, Any
 
 from .ArtistTags import OBSERVED_TAG, SUMMED_TAG, iter_tagged
 
@@ -26,9 +26,9 @@ DEFAULT_CANVAS_BACKGROUND = "#181A1B"
 
 
 def apply_figure_theme(
-    fig: Optional["Figure"],
-    theme: Dict[str, Any],
-    legend_strategy: Optional["LegendStrategy"] = None,
+    fig: Figure | None,
+    theme: dict[str, Any],
+    legend_strategy: LegendStrategy | None = None,
 ) -> None:
     """Color *fig* and all its axes from *theme*.
 
@@ -65,7 +65,7 @@ def apply_figure_theme(
             legend_strategy.apply_theme(ax, theme)
 
 
-def apply_canvas_theme(canvas: Any, theme: Dict[str, Any]) -> None:
+def apply_canvas_theme(canvas: Any, theme: dict[str, Any]) -> None:
     """Set the Tk widget behind *canvas* to the theme background (ignored without a widget)."""
     if canvas is None:
         return

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Full Spectrum Export Settings dialog: the font sizes and the multi-page PDF section.
 
 Font sizes (points) are set for the tick labels, axis labels, legend and

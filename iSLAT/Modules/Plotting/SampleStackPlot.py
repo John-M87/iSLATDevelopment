@@ -30,8 +30,9 @@ Usage (notebook)::
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from matplotlib import transforms
@@ -50,8 +51,8 @@ if TYPE_CHECKING:
     from iSLAT.Modules.DataProcessing.SampleStack import SampleSpectrum
 
 #: Layouts and model modes, in the order the GUI lists them.
-STACK_LAYOUTS: Tuple[str, ...] = ("offset", "rows")
-STACK_MODEL_MODES: Tuple[str, ...] = ("data", "total", "molecules")
+STACK_LAYOUTS: tuple[str, ...] = ("offset", "rows")
+STACK_MODEL_MODES: tuple[str, ...] = ("data", "total", "molecules")
 
 #: Tag of the spectrum-name labels.
 STACK_LABEL_TAG = "_islat_stack_label"
@@ -77,12 +78,12 @@ def normalize_stack_model_mode(value: Any) -> str:
 @dataclass
 class StackModels:
     """The models drawn for one spectrum: per-molecule cache and the summed model."""
-    mol_cache: List[tuple] = field(default_factory=list)
-    summed_wave: Optional[np.ndarray] = None
-    summed_flux: Optional[np.ndarray] = None
+    mol_cache: list[tuple] = field(default_factory=list)
+    summed_wave: np.ndarray | None = None
+    summed_flux: np.ndarray | None = None
 
 
-def compute_stack_models(spectrum: "SampleSpectrum", model_mode: str) -> StackModels:
+def compute_stack_models(spectrum: SampleSpectrum, model_mode: str) -> StackModels:
     """Compute the models *model_mode* draws for *spectrum*, from its own parameter set."""
     model_mode = normalize_stack_model_mode(model_mode)
     molecules = getattr(spectrum, "molecules", None)
@@ -105,7 +106,7 @@ def compute_stack_models(spectrum: "SampleSpectrum", model_mode: str) -> StackMo
     return models
 
 
-def _models_key(spectrum: "SampleSpectrum", model_mode: str) -> Tuple[Any, ...]:
+def _models_key(spectrum: SampleSpectrum, model_mode: str) -> tuple[Any, ...]:
     """Spectra sharing a parameter set share their models, unless the models follow each spectrum's sampling."""
     molecules = getattr(spectrum, "molecules", None)
     if molecules is not None and getattr(molecules, "match_spectral_sampling", False):
@@ -113,7 +114,7 @@ def _models_key(spectrum: "SampleSpectrum", model_mode: str) -> Tuple[Any, ...]:
     return (model_mode, id(molecules))
 
 
-def _primary(spectra: Sequence["SampleSpectrum"]) -> "SampleSpectrum":
+def _primary(spectra: Sequence[SampleSpectrum]) -> SampleSpectrum:
     """The active spectrum, or the first one."""
     for spectrum in spectra:
         if getattr(spectrum, "is_active", False):
@@ -121,7 +122,7 @@ def _primary(spectra: Sequence["SampleSpectrum"]) -> "SampleSpectrum":
     return spectra[0]
 
 
-def _in_range(x: np.ndarray, xr: Tuple[float, float]) -> np.ndarray:
+def _in_range(x: np.ndarray, xr: tuple[float, float]) -> np.ndarray:
     return (x >= xr[0]) & (x <= xr[1])
 
 
@@ -142,8 +143,8 @@ class StackSpectrumPanel(SpectrumPanel):
         ax: Axes,
         wave_data: np.ndarray,
         flux_data: np.ndarray,
-        error_data: Optional[np.ndarray] = None,
-        color: Optional[str] = None,
+        error_data: np.ndarray | None = None,
+        color: str | None = None,
         label: str = "Data",
         deduplicate: bool = False,
     ) -> None:
@@ -189,11 +190,11 @@ class SampleOffsetPanel(StackSpectrumPanel):
 
     def __init__(
         self,
-        spectra: Sequence["SampleSpectrum"],
+        spectra: Sequence[SampleSpectrum],
         models: Sequence[StackModels],
         xmin: float,
         xmax: float,
-        ax: Optional[Axes] = None,
+        ax: Axes | None = None,
         stack_gap: float = DEFAULT_STACK_GAP,
         **kwargs,
     ) -> None:
@@ -205,19 +206,19 @@ class SampleOffsetPanel(StackSpectrumPanel):
         self.spectra = list(spectra)
         self.models = list(models)
         self.stack_gap = float(stack_gap)
-        self.offsets: List[float] = []
+        self.offsets: list[float] = []
         #: ``(bottom, top)`` of each spectrum's slot in data coordinates.
-        self.slots: List[Tuple[float, float]] = []
-        self.stack_ylim: Optional[Tuple[float, float]] = None
+        self.slots: list[tuple[float, float]] = []
+        self.stack_ylim: tuple[float, float] | None = None
 
-    def spectrum_at(self, y: float) -> Optional["SampleSpectrum"]:
+    def spectrum_at(self, y: float) -> SampleSpectrum | None:
         """The spectrum whose slot is nearest to the height *y* (``None`` before rendering)."""
         if not self.slots:
             return None
         distances = [max(lo - y, y - hi, 0.0) for lo, hi in self.slots]
         return self.spectra[int(np.argmin(distances))]
 
-    def _spectrum_data(self, spectrum: "SampleSpectrum"):
+    def _spectrum_data(self, spectrum: SampleSpectrum):
         """``(wave, flux, err)`` of *spectrum* in this panel (with gap breaks in ``GapMode.SKIP``)."""
         helper = SpectrumPanel(
             wave_data=spectrum.wave, flux_data=spectrum.flux,
@@ -227,7 +228,7 @@ class SampleOffsetPanel(StackSpectrumPanel):
         return helper.get_panel_data_with_gaps()
 
     @staticmethod
-    def _extent(flux: np.ndarray, models: StackModels, xr: Tuple[float, float]) -> Tuple[float, float]:
+    def _extent(flux: np.ndarray, models: StackModels, xr: tuple[float, float]) -> tuple[float, float]:
         """``(low, high)`` of the data and drawn models in range; the low end is at most 0."""
         parts = [np.asarray(flux, dtype=float)]
         if models.summed_wave is not None and models.summed_flux is not None:
@@ -240,7 +241,7 @@ class SampleOffsetPanel(StackSpectrumPanel):
             return 0.0, 0.0
         return min(0.0, float(values.min())), max(0.0, float(values.max()))
 
-    def compute_offsets(self, data: List[Tuple[np.ndarray, np.ndarray, Any]]) -> None:
+    def compute_offsets(self, data: list[tuple[np.ndarray, np.ndarray, Any]]) -> None:
         """Set :attr:`offsets` and :attr:`stack_ylim` for the panel data *data* (one per spectrum)."""
         xr = self.xlim
         extents = [self._extent(d[1], m, xr) for d, m in zip(data, self.models)]
@@ -290,7 +291,7 @@ class SampleOffsetPanel(StackSpectrumPanel):
             self._draw_label(ax, spectrum, off)
         ax.set_xlim(*xr)
 
-    def _draw_label(self, ax: Axes, spectrum: "SampleSpectrum", baseline: float) -> None:
+    def _draw_label(self, ax: Axes, spectrum: SampleSpectrum, baseline: float) -> None:
         draw_boxed_label(
             ax, 0.004, baseline, spectrum.name,
             transform=transforms.blended_transform_factory(ax.transAxes, ax.transData),
@@ -329,7 +330,7 @@ class SampleStackPlot(FullSpectrumPlot):
 
     def __init__(
         self,
-        spectra: Sequence["SampleSpectrum"],
+        spectra: Sequence[SampleSpectrum],
         layout: str = "offset",
         model_mode: str = "total",
         stack_gap: float = DEFAULT_STACK_GAP,
@@ -347,18 +348,18 @@ class SampleStackPlot(FullSpectrumPlot):
             wave_data_obs=primary.wave_obs,
             **kwargs,
         )
-        self.spectra: List["SampleSpectrum"] = spectra
+        self.spectra: list[SampleSpectrum] = spectra
         self.layout: str = "offset"
         self.model_mode: str = "total"
         self.set_options(layout=layout, model_mode=model_mode)
         self.stack_gap: float = float(stack_gap)
-        self._models: List[StackModels] = []
-        self._axes_spectrum: Dict[Axes, "SampleSpectrum"] = {}
+        self._models: list[StackModels] = []
+        self._axes_spectrum: dict[Axes, SampleSpectrum] = {}
 
     # ------------------------------------------------------------------
     # Mutators (call generate_plot afterwards)
     # ------------------------------------------------------------------
-    def set_spectra(self, spectra: Sequence["SampleSpectrum"]) -> bool:
+    def set_spectra(self, spectra: Sequence[SampleSpectrum]) -> bool:
         """Replace the spectra, keeping the display range.  Returns ``True`` if the panel edges changed."""
         spectra = list(spectra)
         if not spectra:
@@ -370,7 +371,7 @@ class SampleStackPlot(FullSpectrumPlot):
             error_data=primary.err, wave_data_obs=primary.wave_obs,
         )
 
-    def set_options(self, layout: Optional[str] = None, model_mode: Optional[str] = None) -> None:
+    def set_options(self, layout: str | None = None, model_mode: str | None = None) -> None:
         """Change the layout and / or model mode."""
         if layout is not None:
             self.layout = normalize_stack_layout(layout)
@@ -384,15 +385,15 @@ class SampleStackPlot(FullSpectrumPlot):
     # Accessors
     # ------------------------------------------------------------------
     @property
-    def primary(self) -> "SampleSpectrum":
+    def primary(self) -> SampleSpectrum:
         """The active spectrum (or the first)."""
         return _primary(self.spectra)
 
-    def spectrum_for_axes(self, ax: Axes) -> Optional["SampleSpectrum"]:
+    def spectrum_for_axes(self, ax: Axes) -> SampleSpectrum | None:
         """The spectrum drawn on row axes *ax* (``"rows"`` layout), else ``None``."""
         return self._axes_spectrum.get(ax)
 
-    def spectrum_at(self, ax: Optional[Axes], y: Optional[float] = None) -> Optional["SampleSpectrum"]:
+    def spectrum_at(self, ax: Axes | None, y: float | None = None) -> SampleSpectrum | None:
         """The spectrum shown at height *y* (data coordinates) on *ax*, in either layout."""
         if ax is None:
             return None
@@ -405,13 +406,13 @@ class SampleStackPlot(FullSpectrumPlot):
                     return panel.spectrum_at(float(y))
         return None
 
-    def row_axes(self) -> List[Tuple[Axes, "SampleSpectrum"]]:
+    def row_axes(self) -> list[tuple[Axes, SampleSpectrum]]:
         """``(axes, spectrum)`` for every row of every panel (``"rows"`` layout)."""
         return list(self._axes_spectrum.items())
 
-    def axes_by_spectrum(self) -> List[Tuple["SampleSpectrum", List[Axes]]]:
+    def axes_by_spectrum(self) -> list[tuple[SampleSpectrum, list[Axes]]]:
         """Every spectrum with its row axes (``"rows"`` layout), in display order."""
-        groups: Dict[int, List[Axes]] = {}
+        groups: dict[int, list[Axes]] = {}
         for ax, spectrum in self._axes_spectrum.items():
             groups.setdefault(id(spectrum), []).append(ax)
         return [(s, groups[id(s)]) for s in self.spectra if id(s) in groups]
@@ -419,14 +420,14 @@ class SampleStackPlot(FullSpectrumPlot):
     # ------------------------------------------------------------------
     # Rendering
     # ------------------------------------------------------------------
-    def _prepare_render(self) -> Dict[str, Any]:
+    def _prepare_render(self) -> dict[str, Any]:
         """Compute every spectrum's models (shared by spectra with the same parameter set).
 
         Replaces :meth:`FullSpectrumPlot._prepare_render`: the stack draws
         each spectrum's own models, not the primary spectrum's cache.
         """
         self._axes_spectrum.clear()
-        computed: Dict[Tuple[Any, ...], StackModels] = {}
+        computed: dict[tuple[Any, ...], StackModels] = {}
         self._models = []
         for spectrum in self.spectra:
             key = _models_key(spectrum, self.model_mode)
@@ -435,7 +436,7 @@ class SampleStackPlot(FullSpectrumPlot):
             self._models.append(computed[key])
         return self._model_style_kwargs()
 
-    def _legend_entries(self) -> Optional[Tuple[List[str], List[str]]]:
+    def _legend_entries(self) -> tuple[list[str], list[str]] | None:
         """The primary spectrum's visible molecules in ``"molecules"`` mode, else none (removes the legend)."""
         if self.model_mode != "molecules" or self.primary.molecules is None:
             return [], []
@@ -454,9 +455,9 @@ class SampleStackPlot(FullSpectrumPlot):
         idx: int,
         xmin: float,
         xmax: float,
-        gs_slot: "SubplotSpec",
+        gs_slot: SubplotSpec,
         **kwargs,
-    ) -> List[SpectralPanel]:
+    ) -> list[SpectralPanel]:
         common = self._panel_kwargs()
         if self.layout == "offset":
             ax = self.fig.add_subplot(gs_slot)
@@ -470,8 +471,8 @@ class SampleStackPlot(FullSpectrumPlot):
         inner = GridSpecFromSubplotSpec(
             len(self.spectra), 1, subplot_spec=gs_slot, hspace=0.0,
         )
-        axes: List[Axes] = []
-        panels: List[SpectralPanel] = []
+        axes: list[Axes] = []
+        panels: list[SpectralPanel] = []
         for k, (spectrum, models) in enumerate(zip(self.spectra, self._models)):
             ax = self.fig.add_subplot(inner[k, 0], sharex=axes[0] if axes else None)
             panels.append(StackSpectrumPanel(
@@ -486,7 +487,7 @@ class SampleStackPlot(FullSpectrumPlot):
         self.subplots[idx] = tuple(axes)
         return panels
 
-    def _apply_cell_ylims(self, idx: int, cell_panels: List[SpectralPanel]) -> None:
+    def _apply_cell_ylims(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
         for panel in cell_panels:
             if panel.ax is not None:
                 self._apply_display_visibility(panel.ax)
@@ -494,7 +495,7 @@ class SampleStackPlot(FullSpectrumPlot):
                 if lims is not None:
                     panel.ax.set_ylim(*lims)
 
-    def _style_cell(self, cell_panels: List[SpectralPanel], is_last: bool) -> None:
+    def _style_cell(self, cell_panels: list[SpectralPanel], is_last: bool) -> None:
         rows = self.layout == "rows"
         for p_idx, panel in enumerate(cell_panels):
             if panel.ax is None:
@@ -506,11 +507,11 @@ class SampleStackPlot(FullSpectrumPlot):
             if rows:
                 self._draw_row_label(panel.ax, self._axes_spectrum.get(panel.ax))
 
-    def _draw_cell_gaps(self, cell_panels: List[SpectralPanel]) -> None:
+    def _draw_cell_gaps(self, cell_panels: list[SpectralPanel]) -> None:
         if self.layout == "rows":
             super()._draw_cell_gaps(cell_panels)
 
-    def _annotate_cell(self, idx: int, cell_panels: List[SpectralPanel]) -> None:
+    def _annotate_cell(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
         if self.atomic_lines is not None and len(self.atomic_lines) > 0:
             self._plot_cell_atomic_lines(cell_panels, self.atomic_lines, "_islat_atomic_line")
         if self.line_list is not None and len(self.line_list) > 0:
@@ -518,7 +519,7 @@ class SampleStackPlot(FullSpectrumPlot):
                 cell_panels, self.line_list, "_islat_saved_line", self._saved_line_labels_shown(),
             )
 
-    def _draw_row_label(self, ax: Axes, spectrum: Optional["SampleSpectrum"]) -> None:
+    def _draw_row_label(self, ax: Axes, spectrum: SampleSpectrum | None) -> None:
         if spectrum is None:
             return
         draw_boxed_label(
@@ -533,7 +534,7 @@ class SampleStackPlot(FullSpectrumPlot):
     # ------------------------------------------------------------------
     # Y limits
     # ------------------------------------------------------------------
-    def _stack_panel_ylim(self, panel: SpectralPanel) -> Optional[Tuple[float, float]]:
+    def _stack_panel_ylim(self, panel: SpectralPanel) -> tuple[float, float] | None:
         """Y limits of *panel*: the stack's own range, or the row rule for its spectrum."""
         if isinstance(panel, SampleOffsetPanel):
             return panel.stack_ylim
@@ -542,7 +543,7 @@ class SampleStackPlot(FullSpectrumPlot):
             return None
         return self.row_ylim(panel.ax, spectrum)
 
-    def row_ylim(self, ax: Axes, spectrum: "SampleSpectrum") -> Optional[Tuple[float, float]]:
+    def row_ylim(self, ax: Axes, spectrum: SampleSpectrum) -> tuple[float, float] | None:
         """Y limits of the row *ax* showing *spectrum*, under the plot's Y options.
 
         Manual :attr:`y_limits` win; then :attr:`y_data_sync` uses this
@@ -571,9 +572,9 @@ class SampleStackPlot(FullSpectrumPlot):
         flux = np.asarray(spectrum.flux, dtype=float)[_in_range(np.asarray(spectrum.wave), xr)]
         return peak_ylim(flux, self.ymax_factor)
 
-    def stack_ylims(self) -> List[Tuple[Axes, Optional[Tuple[float, float]]]]:
+    def stack_ylims(self) -> list[tuple[Axes, tuple[float, float] | None]]:
         """``(axes, limits)`` for every axes, recomputed with the current options."""
-        out: List[Tuple[Axes, Optional[Tuple[float, float]]]] = []
+        out: list[tuple[Axes, tuple[float, float] | None]] = []
         for cell_panels in self.panels.values():
             for panel in cell_panels:
                 if panel.ax is not None:
@@ -608,7 +609,7 @@ class SampleStackPlot(FullSpectrumPlot):
         self,
         line_data: Any,
         tag: str = "_islat_saved_line",
-        show_labels: Optional[bool] = None,
+        show_labels: bool | None = None,
     ) -> None:
         if line_data is None or (hasattr(line_data, "__len__") and len(line_data) == 0):
             return

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 
 """
 The class Intensity calculates the intensities
@@ -11,7 +10,7 @@ The class Intensity calculates the intensities
 
 """
 
-from typing import TYPE_CHECKING, Any, Literal, Optional
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
@@ -66,16 +65,16 @@ class Intensity:
             Molecular line list data to calculate the intensity
         """
         if TYPE_CHECKING:
-            self._molecule: "MoleculeLineList" = molecule_line_list
+            self._molecule: MoleculeLineList = molecule_line_list
         else:
             # Runtime: accept any compatible object
             self._molecule = molecule_line_list
             
-        self._intensity: Optional[np.ndarray] = None
-        self._tau: Optional[np.ndarray] = None
-        self._t_kin: Optional[float] = None
-        self._n_mol: Optional[float] = None
-        self._dv: Optional[float] = None
+        self._intensity: np.ndarray | None = None
+        self._tau: np.ndarray | None = None
+        self._t_kin: float | None = None
+        self._n_mol: float | None = None
+        self._dv: float | None = None
         self._cache_valid: bool = False
 
     @staticmethod
@@ -292,8 +291,8 @@ class Intensity:
             
         return intensity, tau
 
-    def calc_intensity(self, t_kin: Optional[float] = None, n_mol: Optional[float] = None, 
-                      dv: Optional[float] = None, method: Literal["curve_growth", "radex"] = "curve_growth") -> None:
+    def calc_intensity(self, t_kin: float | None = None, n_mol: float | None = None, 
+                      dv: float | None = None, method: Literal["curve_growth", "radex"] = "curve_growth") -> None:
         """Calculate the intensity for a given set of physical parameters. This implements Eq. A1 and A2 in
         Banzatti et al. 2012.
 
@@ -467,12 +466,12 @@ class Intensity:
         return result
 
     @property
-    def tau(self) -> Optional[np.ndarray]:
+    def tau(self) -> np.ndarray | None:
         """np.ndarray: Opacities per line"""
         return self._tau
 
     @property
-    def intensity(self) -> Optional[np.ndarray]:
+    def intensity(self) -> np.ndarray | None:
         """np.ndarray: Calculated intensity per line in erg/s/cm**2/sr/Hz"""
         return self._intensity
 
@@ -482,17 +481,17 @@ class Intensity:
         return self._molecule
 
     @property
-    def t_kin(self) -> Optional[float]:
+    def t_kin(self) -> float | None:
         """float: Kinetic temperature in K used for calculation"""
         return self._t_kin
 
     @property
-    def n_mol(self) -> Optional[float]:
+    def n_mol(self) -> float | None:
         """float: Molecular column density in cm**-2 used for calculation"""
         return self._n_mol
 
     @property
-    def dv(self) -> Optional[float]:
+    def dv(self) -> float | None:
         """float: Line width in km/s used for calculation"""
         return self._dv
 
@@ -538,7 +537,7 @@ class Intensity:
             'g_up': lines.g_up
         })
 
-    def _repr_html_(self) -> Optional[str]:
+    def _repr_html_(self) -> str | None:
         # noinspection PyProtectedMember
         pd = _get_pandas()
         return self.get_table._repr_html_() if pd is not None else None

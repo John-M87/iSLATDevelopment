@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the links between the line inspection plot and the line list tables.
 
 "Show in Line List" (right-click menu of the line inspection plot) names the

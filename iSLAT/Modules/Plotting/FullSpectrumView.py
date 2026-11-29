@@ -19,10 +19,11 @@ from __future__ import annotations
 import os
 import re
 import warnings
+from collections.abc import Callable, Iterator, Sequence
 from os.path import dirname
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -113,18 +114,18 @@ MAX_ROWS_PER_PAGE: int = 50
 DEFAULT_ROWS_PER_PAGE: int = 10
 
 #: ``toggle_state`` keys (and defaults) for stacking the sample's spectra in the Full Spectrum view.
-SAMPLE_STACK_DEFAULTS: Dict[str, Any] = {
+SAMPLE_STACK_DEFAULTS: dict[str, Any] = {
     "sample_stack": False,              # draw every sample spectrum (SampleStackPlot)
     "sample_stack_layout": "offset",    # "offset" (same panel, offset) or "rows" (one row each)
     "sample_stack_models": "total",     # "data", "total" or "molecules"
 }
 
 #: Views-menu labels of the stack layouts and model modes (value -> label).
-SAMPLE_STACK_LAYOUT_LABELS: Dict[str, str] = {
+SAMPLE_STACK_LAYOUT_LABELS: dict[str, str] = {
     "offset": "Offset in Each Panel",
     "rows": "One Row per Spectrum",
 }
-SAMPLE_STACK_MODEL_LABELS: Dict[str, str] = {
+SAMPLE_STACK_MODEL_LABELS: dict[str, str] = {
     "data": "Data Only",
     "total": "Total Model",
     "molecules": "Each Molecule + Total",
@@ -203,9 +204,9 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
 
     # Save dialog and message (see PlotView.save_figure).
     SAVE_DIALOG_TITLE: str = "Save Spectrum Output"
-    SAVE_FILE_SUFFIX: Optional[str] = "full_output"
-    SAVE_INITIAL_DIR: Optional[str] = absolute_data_files_path
-    SAVE_MESSAGE: Optional[str] = "Spectrum output saved to: {path}"
+    SAVE_FILE_SUFFIX: str | None = "full_output"
+    SAVE_INITIAL_DIR: str | None = absolute_data_files_path
+    SAVE_MESSAGE: str | None = "Spectrum output saved to: {path}"
 
     def __init__(self, plot_manager: Any) -> None:
         # Shared view state (_pm, _islat, _parent_frame, _initialised,
@@ -214,33 +215,33 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
 
         # The composed plot -- created on first activation.
         # Typed as the abstract base so the view can drive any subclass.
-        self._plot: Optional[StackedSpectralPanel] = None
+        self._plot: StackedSpectralPanel | None = None
 
         # Span selectors for interactive inspection
-        self.span_selectors: Dict[int, SpanSelector] = {}
+        self.span_selectors: dict[int, SpanSelector] = {}
 
         # Line data (for saved-line annotations in interactive mode)
-        self.line_data: Optional[pd.DataFrame] = None
+        self.line_data: pd.DataFrame | None = None
 
         # Explicit per-panel wavelength ranges (see set_panel_ranges), or
         # None for the automatic split; every plot the view builds uses them.
-        self.panel_ranges: Optional[List[Tuple[float, float]]] = None
+        self.panel_ranges: list[tuple[float, float]] | None = None
         self._ranges_dialog: Any = None
         # Picking ranges on the plot (see start_range_picking): who is told
         # about each drag, and the shading of the ranges picked so far.
-        self._range_picker: Optional[Callable[[float, float], None]] = None
-        self._picked_range_artists: List[Any] = []
+        self._range_picker: Callable[[float, float], None] | None = None
+        self._picked_range_artists: list[Any] = []
 
         # What the last drawing of each overlay ("atomic_lines" /
         # "saved_lines") made and depended on: (artists, key).  Lets
         # sync_toggle_state keep overlays that are still current
         # (see _overlay_drawn).
-        self._overlay_records: Dict[str, Tuple[Tuple[Any, ...], Any]] = {}
+        self._overlay_records: dict[str, tuple[tuple[Any, ...], Any]] = {}
 
         # Stack Sample Spectra: cached spectra / parameter sets and the
         # sample configuration they were built from.
         self._sample_stack_builder: Any = None
-        self._sample_stack_spectra: List[Any] = []
+        self._sample_stack_spectra: list[Any] = []
         self._sample_stack_signature: Any = None
 
     # --- helpers used by _register_control_fields ---
@@ -305,7 +306,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         self._regenerate_layout()
 
     # --- Explicit per-panel ranges (Views menu > Panel Ranges...) --------
-    def set_panel_ranges(self, ranges: Optional[Sequence[Tuple[float, float]]]) -> None:
+    def set_panel_ranges(self, ranges: Sequence[tuple[float, float]] | None) -> None:
         """Show one panel per ``(start, end)`` of *ranges*, or ``None`` for the automatic split.
 
         The ranges may come in any order and overlap or leave gaps.  Every
@@ -345,13 +346,13 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         """:meth:`_create_standalone_plot` with the explicit panel ranges: how exports build their plot."""
         return self._apply_panel_ranges(self._create_standalone_plot(*args, **kwargs))
 
-    def shown_panel_ranges(self) -> List[Tuple[float, float]]:
+    def shown_panel_ranges(self) -> list[tuple[float, float]]:
         """The ``(start, end)`` of every panel shown, in order (empty before the first render)."""
         if self._plot is None:
             return []
         return [(float(lo), float(hi)) for lo, hi in zip(self._plot._panel_edges, self._plot._panel_ends)]
 
-    def observed_data_bounds(self) -> Tuple[Optional[float], Optional[float]]:
+    def observed_data_bounds(self) -> tuple[float | None, float | None]:
         """First and last observed wavelength as plotted (RV-corrected), or ``(None, None)``."""
         wave = getattr(self._plot, "wave_data", None) if self._plot is not None else None
         if wave is None:
@@ -380,7 +381,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
     def open_panel_ranges_dialog(
         self,
         parent: Any = None,
-        on_change: Optional[Callable[[], None]] = None,
+        on_change: Callable[[], None] | None = None,
     ) -> Any:
         """Open the *Panel Ranges* dialog for this view (or raise the open one) and return it.
 
@@ -395,7 +396,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         if raise_dialog(self._ranges_dialog):
             return self._ranges_dialog
 
-        def _set_ranges(ranges: Optional[List[Tuple[float, float]]]) -> None:
+        def _set_ranges(ranges: list[tuple[float, float]] | None) -> None:
             self.set_panel_ranges(ranges)
             if on_change is not None:
                 on_change()
@@ -513,7 +514,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         self._regenerate_layout()
 
     # --- Stack Sample Spectra -------------------------------------------
-    def _sample_stack_on(self, toggle_state: Optional[dict] = None) -> bool:
+    def _sample_stack_on(self, toggle_state: dict | None = None) -> bool:
         """Whether this view draws the whole sample (*Stack Sample Spectra* on, residuals off)."""
         ts = toggle_state if isinstance(toggle_state, dict) else self._pm.toggle_state
         return (
@@ -575,7 +576,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
             self._plot.set_options(model_mode=value)
             self._regenerate_layout()
 
-    def _build_sample_spectra(self) -> List[Any]:
+    def _build_sample_spectra(self) -> list[Any]:
         """(Re)build the sample's spectra and parameter sets, reporting entries that were skipped."""
         from iSLAT.Modules.DataProcessing.SampleStack import SampleStackBuilder, sample_signature
         if self._sample_stack_builder is None:
@@ -643,11 +644,11 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
     # Convenience accessors (delegate to composed plot)
     # ==================================================================
     @property
-    def fig(self) -> Optional["Figure"]:
+    def fig(self) -> Figure | None:
         return self._plot.fig if self._plot is not None else None
 
     @property
-    def subplots(self) -> Dict[int, "Axes"]:
+    def subplots(self) -> dict[int, Axes]:
         """Return a ``{idx: Axes}`` mapping for every panel in the plot.
 
         For single-axes-per-cell layouts (e.g. :class:`FullSpectrumPlot`) this returns the dict directly.
@@ -666,12 +667,12 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
             return {k: v[0] for k, v in raw.items()}
         return raw
 
-    def _iter_all_axes(self) -> List["Axes"]:
+    def _iter_all_axes(self) -> list[Axes]:
         """Yield every axes object across all cells (flat)."""
         if self._plot is None:
             return []
         raw = getattr(self._plot, "subplots", {})
-        axes: List["Axes"] = []
+        axes: list[Axes] = []
         for val in raw.values():
             if isinstance(val, tuple):
                 axes.extend(val)
@@ -797,7 +798,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
     # ==================================================================
     # Data loading
     # ==================================================================
-    def _load_spectrum_data(self) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def _load_spectrum_data(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Return observed spectrum arrays from in-memory iSLAT data.
 
         Returns
@@ -814,7 +815,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         flux = np.array(self._islat.flux_data, copy=True)
         return wave, flux, wave_obs
 
-    def _load_line_data(self) -> Optional[pd.DataFrame]:
+    def _load_line_data(self) -> pd.DataFrame | None:
         """Load the saved line list (for annotations)."""
         try:
             return pd.read_csv(self._islat.input_line_list, sep=",")
@@ -931,14 +932,14 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
 
     def _compute_interactive_figsize(
         self, wave: np.ndarray
-    ) -> Tuple[float, float]:
+    ) -> tuple[float, float]:
         """Return a ``(width, height)`` suitable for the embedded GUI canvas.
 
         Uses the Tk screen height (if available) to cap the figure so it fits within the application window.
         Falls back to sensible defaults when no Tk root is reachable.
         """
         # Try to read screen dimensions from the Tk root
-        screen_h_px: Optional[int] = None
+        screen_h_px: int | None = None
         try:
             root = getattr(self._islat, "root", None)
             if root is not None:
@@ -1162,7 +1163,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
             )
             self.span_selectors[key] = span
 
-    def _panel_index_of(self, ax: Any) -> Optional[int]:
+    def _panel_index_of(self, ax: Any) -> int | None:
         """Return the panel index whose cell contains *ax* (any of its sub-axes), or ``None``."""
         if ax is None or self._plot is None:
             return None
@@ -1257,7 +1258,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         self._append_save_figure_item(menu, event)
         return menu
 
-    def panel_at(self, event: Any) -> Optional[FigurePanel]:
+    def panel_at(self, event: Any) -> FigurePanel | None:
         """The panel (cell: spectrum and any sub-panels) under *event*, saved as its wavelength range."""
         idx = self._panel_index_of(getattr(event, "inaxes", None))
         if idx is None:
@@ -1370,7 +1371,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
             *self._view_menu_fields(),
         ], "views_menu")
 
-    def _view_menu_fields(self) -> List[Any]:
+    def _view_menu_fields(self) -> list[Any]:
         """This view's own fields for its Views-menu section, after *Panel Ranges...*.
 
         The Full Spectrum view: *Residuals*, *Data Density X-Scale* and, with
@@ -1387,7 +1388,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
             if value != pm.toggle_state.get("show_residuals", False):
                 pm.toggle_residuals()
 
-        fields: List[Any] = [
+        fields: list[Any] = [
             ToggleField(
                 "show_residuals", with_shortcut("Residuals", "toggle_residuals"),
                 getter=_residuals_getter,
@@ -1489,8 +1490,8 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         self,
         wave_data: Any = None,
         flux_data: Any = None,
-        molecules_dict: "MoleculeDict" = None,
-        error_data: Optional[Any] = None,
+        molecules_dict: MoleculeDict = None,
+        error_data: Any | None = None,
         **kwargs: Any,
     ) -> None:
         if not self._initialised:
@@ -1515,8 +1516,8 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
     # ------------------------------------------------------------------
     def on_active_molecule_changed(
         self,
-        new_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        new_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """Nothing to do: the full spectrum draws nothing that depends on the active molecule.
 
@@ -1529,7 +1530,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         self,
         molecule_name: str,
         parameter_name: str,
-        current_selection: Optional[Tuple[float, float]] = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """Re-render immediately if this view is active, otherwise mark stale."""
         if parameter_name == 'is_visible':
@@ -1577,7 +1578,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
     # Artist-manipulation helpers (replace removed PlotRenderer calls)
     # ------------------------------------------------------------------
     def _set_molecule_visibility(
-        self, molecule_name: str, is_visible: bool, ax: "Axes"
+        self, molecule_name: str, is_visible: bool, ax: Axes
     ) -> bool:
         """Toggle visibility of every Line2D tagged with *molecule_name* on *ax*.
 
@@ -1585,12 +1586,12 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         """
         return set_molecule_visible(ax, molecule_name, is_visible)
 
-    def _remove_molecule_lines(self, molecule_name: str, ax: "Axes") -> None:
+    def _remove_molecule_lines(self, molecule_name: str, ax: Axes) -> None:
         """Remove all Line2D artists tagged with *molecule_name* from *ax*."""
         remove_molecule_lines(ax, molecule_name)
 
     def _render_molecule_spectrum(
-        self, molecule: "Molecule", wave_data: "np.ndarray", ax: "Axes"
+        self, molecule: Molecule, wave_data: np.ndarray, ax: Axes
     ) -> None:
         """Plot *molecule*'s spectrum onto *ax* using the composed plot's styling.
 
@@ -1627,10 +1628,10 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         self,
         molecule_name: str,
         is_visible: bool,
-        molecules_dict: "MoleculeDict",
+        molecules_dict: MoleculeDict,
         wave_data: Any,
-        active_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        active_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
         force_rerender: bool = False,
     ) -> None:
         if not self._initialised or not self.subplots:
@@ -1803,7 +1804,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
     # ------------------------------------------------------------------
     _OVERLAY_TAGS = {"atomic_lines": ATOMIC_LINE_TAG, "saved_lines": SAVED_LINE_TAG}
 
-    def _overlay_artists(self, kind: str) -> Tuple[Any, ...]:
+    def _overlay_artists(self, kind: str) -> tuple[Any, ...]:
         """The *kind* overlay's lines, collections and texts on every panel axes."""
         tag = self._OVERLAY_TAGS[kind]
         return tuple(
@@ -1844,7 +1845,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         """Remember the artists the *kind* overlay drew and what they were drawn from."""
         self._overlay_records[kind] = (self._overlay_artists(kind), self._overlay_key(kind))
 
-    def _overlay_drawn(self, kind: str) -> Optional[bool]:
+    def _overlay_drawn(self, kind: str) -> bool | None:
         """Whether the *kind* overlay is on the panels and still current (ToggleMixin hook).
 
         ``True`` when exactly the artists of its last drawing are on the axes
@@ -1874,12 +1875,12 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         flux: np.ndarray,
         wave_obs: np.ndarray,
         *,
-        line_list: Optional[pd.DataFrame] = None,
-        atomic_lines: Optional[pd.DataFrame] = None,
-        figsize: Tuple[float, float] = (DEFAULT_EXPORT_WIDTH, DEFAULT_EXPORT_HEIGHT),
-        xlim_range: Optional[Tuple[float, float]] = None,
-        n_panels: Optional[int] = None,
-        display_options: Optional[Dict[str, Any]] = None,
+        line_list: pd.DataFrame | None = None,
+        atomic_lines: pd.DataFrame | None = None,
+        figsize: tuple[float, float] = (DEFAULT_EXPORT_WIDTH, DEFAULT_EXPORT_HEIGHT),
+        xlim_range: tuple[float, float] | None = None,
+        n_panels: int | None = None,
+        display_options: dict[str, Any] | None = None,
     ) -> StackedSpectralPanel:
         """Build a fresh standalone :class:`StackedSpectralPanel` for export, of the kind the view shows.
 
@@ -1940,7 +1941,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         plot = self._create_panel_export_plot(panel.key)
         return plot.fig, plot.close
 
-    def _create_panel_export_plot(self, panel_range: Tuple[float, float]) -> StackedSpectralPanel:
+    def _create_panel_export_plot(self, panel_range: tuple[float, float]) -> StackedSpectralPanel:
         """Build and render a standalone figure of the single panel *panel_range* (``(start, end)``).
 
         As *Save Figure* draws that panel (same kind of plot and toggle
@@ -1960,14 +1961,14 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
             total_chi2=False,
         )
 
-    def _export_range(self) -> Tuple[Optional[Tuple[float, float]], Optional[int]]:
+    def _export_range(self) -> tuple[tuple[float, float] | None, int | None]:
         """``(xlim_range, n_panels)`` of the live plot, so the saved figure matches what the user sees.
 
         Before the first render (no live plot) the molecules' global
         wavelength range and the default panel count are used.
         """
-        xlim_range: Optional[Tuple[float, float]] = None
-        n_panels: Optional[int] = None
+        xlim_range: tuple[float, float] | None = None
+        n_panels: int | None = None
         if self._plot is not None:
             x_start = getattr(self._plot, '_xlim_start', None)
             x_end   = getattr(self._plot, '_xlim_end',   None)
@@ -1993,12 +1994,12 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
 
     def _create_output_plot(
         self,
-        xlim_range: Optional[Tuple[float, float]] = None,
-        n_panels: Optional[int] = None,
+        xlim_range: tuple[float, float] | None = None,
+        n_panels: int | None = None,
         *,
-        panel_ranges: Optional[Sequence[Tuple[float, float]]] = None,
-        export_settings: Optional[Dict[str, Optional[float]]] = None,
-        font_sizes: Optional[Dict[str, Optional[float]]] = None,
+        panel_ranges: Sequence[tuple[float, float]] | None = None,
+        export_settings: dict[str, float | None] | None = None,
+        font_sizes: dict[str, float | None] | None = None,
         total_chi2: bool = True,
     ) -> StackedSpectralPanel:
         """Build and render a standalone figure of what the view shows, for saving to a file.
@@ -2060,18 +2061,18 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
     # ==================================================================
     # Figure (draw and get_canvas come from OwnedCanvasMixin)
     # ==================================================================
-    def get_figure(self) -> "Figure":
+    def get_figure(self) -> Figure:
         return self.fig  # type: ignore[return-value]
 
     # ==================================================================
     # Internal legend helper
     # ==================================================================
-    def _get_legend(self) -> Optional["Legend"]:
+    def _get_legend(self) -> Legend | None:
         if self.subplots and 0 in self.subplots:
             return self.subplots[0].legend_
         return None
 
-    def _update_full_spectrum_legend(self, molecules_dict: "MoleculeDict") -> None:
+    def _update_full_spectrum_legend(self, molecules_dict: MoleculeDict) -> None:
         visible_mols = molecules_dict.get_visible_molecules(return_objects=True)
         mol_labels = [BasePlot.get_molecule_display_name(mol) for mol in visible_mols]
         mol_colors = [BasePlot.get_molecule_color(mol) for mol in visible_mols]
@@ -2108,7 +2109,7 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
 _EXPORT_SETTINGS_ATTR = "full_spectrum_export_settings"
 
 
-def toggle_state_display_kwargs(toggle_state: Optional[dict]) -> Dict[str, Any]:
+def toggle_state_display_kwargs(toggle_state: dict | None) -> dict[str, Any]:
     """Translate the GUI *toggle_state* into :class:`FullSpectrumPlot` display options.
 
     Mirrors what the interactive views show: observed-data and summed-model
@@ -2119,7 +2120,7 @@ def toggle_state_display_kwargs(toggle_state: Optional[dict]) -> Dict[str, Any]:
     (``data_density``) ``x_scaling="data_density"``.
     """
     ts = toggle_state if isinstance(toggle_state, dict) else {}
-    kw: Dict[str, Any] = {
+    kw: dict[str, Any] = {
         "show_observed": bool(ts.get("observed", True)),
         "show_summed": bool(ts.get("summed", True)),
         "y_autoscale_source": ts.get("y_autoscale_source", "data"),
@@ -2141,7 +2142,7 @@ def toggle_state_display_kwargs(toggle_state: Optional[dict]) -> Dict[str, Any]:
     return kw
 
 
-def draw_toggle_state_markers(fig: Any, toggle_state: Optional[dict]) -> None:
+def draw_toggle_state_markers(fig: Any, toggle_state: dict | None) -> None:
     """Draw the GUI's user wavelength markers on every axes of *fig* (exports / standalone plots)."""
     if fig is None or not isinstance(toggle_state, dict):
         return
@@ -2152,7 +2153,7 @@ def draw_toggle_state_markers(fig: Any, toggle_state: Optional[dict]) -> None:
         draw_wavelength_markers(ax, markers)
 
 
-def _validate_export_dim(name: str, value: Any, maximum: float) -> Optional[float]:
+def _validate_export_dim(name: str, value: Any, maximum: float) -> float | None:
     """Return *value* as a float in ``(0, maximum]``, or ``None`` for "use the default"."""
     if value is None or (isinstance(value, str) and not value.strip()):
         return None
@@ -2167,14 +2168,14 @@ def _validate_export_dim(name: str, value: Any, maximum: float) -> Optional[floa
     return value
 
 
-def get_export_settings(plot_manager: Any) -> Dict[str, Optional[float]]:
+def get_export_settings(plot_manager: Any) -> dict[str, float | None]:
     """Return the session's full-spectrum export size overrides.
 
     ``{"width": ..., "panel_height": ...}`` in inches, where ``None`` means
     the default (:data:`DEFAULT_EXPORT_WIDTH` wide, :data:`DEFAULT_EXPORT_HEIGHT`
     tall in total).  Invalid stored values fall back to the defaults.
     """
-    settings: Dict[str, Optional[float]] = {"width": None, "panel_height": None}
+    settings: dict[str, float | None] = {"width": None, "panel_height": None}
     raw = getattr(plot_manager, _EXPORT_SETTINGS_ATTR, None)
     if isinstance(raw, dict):
         for key, maximum in (("width", MAX_EXPORT_WIDTH), ("panel_height", MAX_EXPORT_PANEL_HEIGHT)):
@@ -2189,7 +2190,7 @@ def set_export_settings(
     plot_manager: Any,
     width: Any = None,
     panel_height: Any = None,
-) -> Dict[str, Optional[float]]:
+) -> dict[str, float | None]:
     """Validate and remember the full-spectrum export size for the session.
 
     *width* is the figure width and *panel_height* the height of each panel,
@@ -2211,7 +2212,7 @@ def set_export_settings(
 _EXPORT_FONTS_ATTR = "full_spectrum_export_fonts"
 
 
-def get_export_fonts(plot_manager: Any) -> Dict[str, Optional[float]]:
+def get_export_fonts(plot_manager: Any) -> dict[str, float | None]:
     """Return the session's full-spectrum export font sizes.
 
     One size in points per kind of text of
@@ -2232,8 +2233,8 @@ def get_export_fonts(plot_manager: Any) -> Dict[str, Optional[float]]:
 
 def set_export_fonts(
     plot_manager: Any,
-    sizes: Optional[Dict[str, Any]] = None,
-) -> Dict[str, Optional[float]]:
+    sizes: dict[str, Any] | None = None,
+) -> dict[str, float | None]:
     """Validate and remember the full-spectrum export font sizes for the session.
 
     *sizes* maps kinds of text (see :func:`get_export_fonts`) to sizes in
@@ -2255,8 +2256,8 @@ def set_export_fonts(
 
 def apply_export_size(
     plot: StackedSpectralPanel,
-    settings: Optional[Dict[str, Optional[float]]] = None,
-) -> Tuple[float, float]:
+    settings: dict[str, float | None] | None = None,
+) -> tuple[float, float]:
     """Size *plot* for export and return the resulting ``(width, height)``.
 
     Defaults to :data:`DEFAULT_EXPORT_WIDTH` x :data:`DEFAULT_EXPORT_HEIGHT`.
@@ -2278,9 +2279,9 @@ def apply_export_size(
 def output_full_spectrum(
     islat_ref: Any,
     rasterized: bool = False,
-    figure_width: Optional[float] = None,
-    panel_height: Optional[float] = None,
-    font_sizes: Optional[Dict[str, Optional[float]]] = None,
+    figure_width: float | None = None,
+    panel_height: float | None = None,
+    font_sizes: dict[str, float | None] | None = None,
 ) -> str | None:
     """
     Create a fresh full-spectrum figure (PDF, PNG or SVG) and a companion parameters CSV.
@@ -2318,7 +2319,7 @@ def output_full_spectrum(
 
     # Respect the GUI's wavelength range so the saved figure matches
     # what is shown on screen rather than always spanning all data.
-    xlim_range: Optional[Tuple[float, float]] = None
+    xlim_range: tuple[float, float] | None = None
     mol_range = getattr(islat_ref.molecules_dict, '_global_wavelength_range', None)
     if mol_range is not None:
         xlim_range = (float(mol_range[0]), float(mol_range[1]))
@@ -2361,7 +2362,7 @@ PAGES_MESSAGE = "Multi-page spectrum output ({pages} pages) saved to: {path}"
 PAGES_FILES_MESSAGE = "Multi-page spectrum output ({pages} pages) saved to: {first} ... {last}"
 
 
-def get_page_settings(plot_manager: Any) -> Dict[str, str]:
+def get_page_settings(plot_manager: Any) -> dict[str, str]:
     """The session's multi-page export entries, as typed: ``{"pages": ..., "rows": ...}``.
 
     ``"pages"`` holds the page ranges (one ``start end`` per line, as in the
@@ -2377,12 +2378,12 @@ def get_page_settings(plot_manager: Any) -> Dict[str, str]:
     return settings
 
 
-def set_page_settings(plot_manager: Any, pages: Optional[str] = "", rows: Optional[str] = "") -> None:
+def set_page_settings(plot_manager: Any, pages: str | None = "", rows: str | None = "") -> None:
     """Remember the multi-page export entries (as typed) for the session."""
     setattr(plot_manager, _PAGE_SETTINGS_ATTR, {"pages": str(pages or ""), "rows": str(rows or "")})
 
 
-def rows_per_page_list(rows_per_page: Union[int, str, Sequence[int]], n_pages: int) -> List[int]:
+def rows_per_page_list(rows_per_page: int | str | Sequence[int], n_pages: int) -> list[int]:
     """One panel count per page.
 
     *rows_per_page* is one count for every page, or one per page: an int, a
@@ -2398,12 +2399,12 @@ def rows_per_page_list(rows_per_page: Union[int, str, Sequence[int]], n_pages: i
         parts = [p for p in re.split(r"[\s,;]+", rows_per_page.strip()) if p]
         if not parts:
             raise ValueError("Enter the number of rows per page.")
-        values: List[Any] = parts
+        values: list[Any] = parts
     elif isinstance(rows_per_page, (int, np.integer)):
         values = [rows_per_page]
     else:
         values = list(rows_per_page)
-    counts: List[int] = []
+    counts: list[int] = []
     for value in values:
         try:
             number = float(value)
@@ -2424,7 +2425,7 @@ def rows_per_page_list(rows_per_page: Union[int, str, Sequence[int]], n_pages: i
     return counts
 
 
-def observed_wavelength_bounds(islat_ref: Any) -> Tuple[Optional[float], Optional[float]]:
+def observed_wavelength_bounds(islat_ref: Any) -> tuple[float | None, float | None]:
     """First and last observed wavelength as the plots show them (rest frame), or ``(None, None)``.
 
     What the ``DATASTART`` / ``DATAEND`` page-range keywords stand for.
@@ -2440,7 +2441,7 @@ def observed_wavelength_bounds(islat_ref: Any) -> Tuple[Optional[float], Optiona
     return float(wave.min()), float(wave.max())
 
 
-def validate_page_ranges(page_ranges: Sequence[Tuple[float, float]]) -> List[Tuple[float, float]]:
+def validate_page_ranges(page_ranges: Sequence[tuple[float, float]]) -> list[tuple[float, float]]:
     """*page_ranges* as floats; raises ``ValueError`` for none, too many, or a start not below its end."""
     pages = [(float(lo), float(hi)) for lo, hi in page_ranges]
     if not pages:
@@ -2455,14 +2456,14 @@ def validate_page_ranges(page_ranges: Sequence[Tuple[float, float]]) -> List[Tup
 
 def output_full_spectrum_pages(
     islat_ref: Any,
-    page_ranges: Sequence[Tuple[float, float]],
-    rows_per_page: Union[int, str, Sequence[int]],
+    page_ranges: Sequence[tuple[float, float]],
+    rows_per_page: int | str | Sequence[int],
     rasterized: bool = False,
-    figure_width: Optional[float] = None,
-    panel_height: Optional[float] = None,
-    save_path: Optional[str] = None,
-    font_sizes: Optional[Dict[str, Optional[float]]] = None,
-) -> Optional[str]:
+    figure_width: float | None = None,
+    panel_height: float | None = None,
+    save_path: str | None = None,
+    font_sizes: dict[str, float | None] | None = None,
+) -> str | None:
     """Save a multi-page full-spectrum PDF (or one PNG / SVG per page) and a companion parameters CSV.
 
     The format is *save_path*'s extension, or the file type chosen in the
@@ -2546,9 +2547,9 @@ def output_full_spectrum_pages(
 # ----------------------------------------------------------------------
 def _output_inputs(
     islat_ref: Any,
-    figure_width: Optional[float] = None,
-    panel_height: Optional[float] = None,
-    font_sizes: Optional[Dict[str, Optional[float]]] = None,
+    figure_width: float | None = None,
+    panel_height: float | None = None,
+    font_sizes: dict[str, float | None] | None = None,
 ) -> SimpleNamespace:
     """What the full-spectrum PDF exports draw from: the data, the GUI's toggle state, theme, export size, font sizes and overlays.
 
@@ -2563,7 +2564,7 @@ def _output_inputs(
 
     # Read toggle state and export settings if available
     ts: dict = {}
-    theme: Optional[dict] = None
+    theme: dict | None = None
     gui_plot: Any = None
     if hasattr(islat_ref, "GUI") and hasattr(islat_ref.GUI, "plot"):
         gui_plot = islat_ref.GUI.plot
@@ -2588,14 +2589,14 @@ def _output_inputs(
     if not isinstance(view, FullSpectrumView):
         view = None
 
-    line_list_df: Optional[pd.DataFrame] = None
+    line_list_df: pd.DataFrame | None = None
     if view is None and ts.get("saved_lines", False):
         try:
             line_list_df = pd.read_csv(islat_ref.input_line_list, sep=",")
         except Exception:
             pass
 
-    atomic_lines_df: Optional[pd.DataFrame] = None
+    atomic_lines_df: pd.DataFrame | None = None
     if view is None and ts.get("atomic_lines", False):
         atomic_lines_df = load_atomic_lines()
 
@@ -2608,9 +2609,9 @@ def _output_inputs(
 
 def _render_output_plot(
     inputs: SimpleNamespace,
-    xlim_range: Optional[Tuple[float, float]] = None,
-    n_panels: Optional[int] = None,
-    panel_ranges: Optional[Sequence[Tuple[float, float]]] = None,
+    xlim_range: tuple[float, float] | None = None,
+    n_panels: int | None = None,
+    panel_ranges: Sequence[tuple[float, float]] | None = None,
 ) -> StackedSpectralPanel:
     """Build, size and render one standalone export figure from :func:`_output_inputs`; the caller closes it.
 
@@ -2629,7 +2630,7 @@ def _render_output_plot(
         )
 
     # Uses BasePlot._ensure_figure (non-pyplot MplFigure).
-    kwargs: Dict[str, Any] = dict(
+    kwargs: dict[str, Any] = dict(
         wave_data=inputs.wave,
         flux_data=inputs.flux,
         molecules=inputs.molecules,
@@ -2659,7 +2660,7 @@ def _render_output_plot(
     return plot
 
 
-def live_panel_count(islat_ref: Any) -> Optional[int]:
+def live_panel_count(islat_ref: Any) -> int | None:
     """The Full Spectrum view's current panel count, or ``None`` before it was shown."""
     try:
         gui_plot = islat_ref.GUI.plot
@@ -2675,7 +2676,7 @@ def live_panel_count(islat_ref: Any) -> Optional[int]:
     return None
 
 
-def live_panel_ranges(islat_ref: Any) -> Optional[List[Tuple[float, float]]]:
+def live_panel_ranges(islat_ref: Any) -> list[tuple[float, float]] | None:
     """The Full Spectrum view's explicit panel ranges (see :meth:`FullSpectrumView.set_panel_ranges`), or ``None``."""
     gui = getattr(islat_ref, "GUI", None)
     view = getattr(getattr(gui, "plot", None), "_full_spectrum_view", None)

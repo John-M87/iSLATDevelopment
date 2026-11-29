@@ -12,7 +12,7 @@ The axes and canvas are still owned by the :class:`iSLATPlot` controller
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
 
 
-def _rest_frame_wave_data(islat: Any, mol_dict: "MoleculeDict", wave_data_obs: Any) -> Any:
+def _rest_frame_wave_data(islat: Any, mol_dict: MoleculeDict, wave_data_obs: Any) -> Any:
     """The rest-frame wavelengths for the display, reusing ``islat.wave_data`` when its values are unchanged.
 
     ``apply_stellar_rv`` returns a new array on every call when the stellar
@@ -84,29 +84,29 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self._grid: MainPlotGrid | None = None
 
         # Active-line state (line inspection markers + pop-diagram scatter)
-        self.active_lines: List[Any] = []
-        self.selected_line: Optional[Dict[str, Any]] = None
+        self.active_lines: list[Any] = []
+        self.selected_line: dict[str, Any] | None = None
         self._pick_event_connected: bool = False
 
         # Multi-molecule line inspection state
         # Stores the last (xmin, xmax) selection so comparison-molecule
         # changes can re-trigger on_selection without user interaction.
-        self._current_selection: Optional[Tuple[float, float]] = None
+        self._current_selection: tuple[float, float] | None = None
         # Per-molecule scatter collections keyed by molecule name:
         #   {mol_name: (PathCollection, scatter_point_count)}
-        self._active_scatter_collections: Dict[str, Any] = {}
+        self._active_scatter_collections: dict[str, Any] = {}
         # Cache of {mol_name: line_data} from the last on_selection call, used when switching the pop-diagram on line-click.
-        self._mol_line_data_cache: Dict[str, List[Any]] = {}
+        self._mol_line_data_cache: dict[str, list[Any]] = {}
         self._comparison_callback_registered: bool = False
 
     # ------------------------------------------------------------------
     # Line-inspection helpers
     # ------------------------------------------------------------------
-    def get_selected_line(self) -> Optional[Dict[str, Any]]:
+    def get_selected_line(self) -> dict[str, Any] | None:
         """Return the currently selected line info dict, or *None*."""
         return self.selected_line
 
-    def select_line(self, ref: "LineRef") -> bool:
+    def select_line(self, ref: LineRef) -> bool:
         """Select the inspected line *ref* describes, as clicking it does.
 
         Highlights it orange in both panels (showing its molecule on the
@@ -174,20 +174,20 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         return self._grid
 
     @property
-    def _canvas(self) -> "FigureCanvasTkAgg":
+    def _canvas(self) -> FigureCanvasTkAgg:
         """The controller's canvas (this view draws on the controller's figure)."""
         return self._pm.canvas
 
     @property
-    def ax1(self) -> "Axes":
+    def ax1(self) -> Axes:
         return self._pm.ax1
 
     @property
-    def ax2(self) -> "Axes":
+    def ax2(self) -> Axes:
         return self._pm.ax2
 
     @property
-    def ax3(self) -> "Axes":
+    def ax3(self) -> Axes:
         return self._pm.ax3
 
     # ------------------------------------------------------------------
@@ -275,8 +275,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         wave_data: Any = None,
         flux_data: Any = None,
-        molecules_dict: "MoleculeDict" = None,
-        error_data: Optional[Any] = None,
+        molecules_dict: MoleculeDict = None,
+        error_data: Any | None = None,
         **kwargs: Any,
     ) -> None:
         self._do_update_model_plot()
@@ -373,10 +373,10 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         molecule_name: str,
         is_visible: bool,
-        molecules_dict: "MoleculeDict",
+        molecules_dict: MoleculeDict,
         wave_data: Any,
-        active_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        active_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
         force_rerender: bool = False,
     ) -> None:
         """
@@ -423,7 +423,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         all_mols = self._get_all_active_molecules()
 
         # Collect line data for every active molecule
-        mol_line_data: List[Tuple["Molecule", List[Any]]] = []
+        mol_line_data: list[tuple[Molecule, list[Any]]] = []
         self._mol_line_data_cache = {}
         for mol in all_mols:
             try:
@@ -490,8 +490,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
     # ------------------------------------------------------------------
     def on_active_molecule_changed(
         self,
-        new_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        new_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """The user selected a different active molecule."""
         debug_config.info("active_molecule", "ThreePanelView.on_active_molecule_changed()")
@@ -512,7 +512,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         molecule_name: str,
         parameter_name: str,
-        current_selection: Optional[Tuple[float, float]] = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """A molecule parameter changed - update spectrum + possibly line inspection."""
         # Visibility changes are handled separately
@@ -571,7 +571,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         values, objects = super()._display_inputs()
         return values + (self._get_line_threshold(),), objects
 
-    def _get_all_active_molecules(self) -> List["Molecule"]:
+    def _get_all_active_molecules(self) -> list[Molecule]:
         """Return the primary molecule followed by all comparison molecules.
 
         Delegates to MoleculeDict.get_active_set() when available, with a
@@ -581,7 +581,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         if mol_dict is not None and hasattr(mol_dict, 'get_active_set'):
             return mol_dict.get_active_set()
         # Fallback: reconstruct manually from islat attributes
-        result: List["Molecule"] = []
+        result: list[Molecule] = []
         primary = getattr(self._islat, 'active_molecule', None)
         if primary is not None:
             result.append(primary)
@@ -597,8 +597,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
             self.on_selection(xmin, xmax)
 
     def _get_molecule_line_data(
-        self, molecule: "Molecule", xmin: float, xmax: float,
-    ) -> List[Tuple["MoleculeLine", float, Optional[float]]]:
+        self, molecule: Molecule, xmin: float, xmax: float,
+    ) -> list[tuple[MoleculeLine, float, float | None]]:
         """Get molecule lines in a wavelength range (pure data-access)."""
         return self._pm.get_molecule_line_data(molecule, xmin, xmax)
 
@@ -606,7 +606,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         xmin: float,
         xmax: float,
-        line_data: List[Tuple["MoleculeLine", float, Any]],
+        line_data: list[tuple[MoleculeLine, float, Any]],
     ) -> None:
         """Render the line-inspection panel (ax2) with vertical markers.
 
@@ -622,7 +622,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         self,
         xmin: float,
         xmax: float,
-        mol_line_data: List[Tuple["Molecule", List[Any]]],
+        mol_line_data: list[tuple[Molecule, list[Any]]],
     ) -> None:
         """Render line inspection for *all* active molecules.
 
@@ -677,8 +677,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
 
     def _render_population_diagram_with_lines(
         self,
-        line_data: List[Tuple["MoleculeLine", float, Any]],
-        molecule: Optional["Molecule"] = None,
+        line_data: list[tuple[MoleculeLine, float, Any]],
+        molecule: Molecule | None = None,
     ) -> None:
         """Render pop-diagram base + scatter points for *line_data*.
 
@@ -819,7 +819,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
                 count = sum(1 for e in self.active_lines if len(e) > 2 and e[2] is sc)
                 self._active_scatter_collections[mol_name] = (sc, count)
 
-    def _population_diagram_molecule_name(self) -> Optional[str]:
+    def _population_diagram_molecule_name(self) -> str | None:
         """Name of the molecule the population diagram (ax3) shows.
 
         Falls back to the active molecule while the diagram shows no single
@@ -842,13 +842,13 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         Returns the value data dict of the picked line, or *None*.
         """
         picked_value = None
-        picked_mol_name: Optional[str] = None
+        picked_mol_name: str | None = None
         picked_artist = event.artist
 
         self._rebuild_active_scatter_collections()
 
         # Determine which scatter collection (if any) was clicked
-        scatter_point_clicked: Optional[int] = None
+        scatter_point_clicked: int | None = None
         for mol_name, (sc, _) in self._active_scatter_collections.items():
             if picked_artist is sc and hasattr(event, 'ind') and len(event.ind) > 0:
                 scatter_point_clicked = event.ind[0]
@@ -902,7 +902,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         if strongest:
             self._display_line_info(strongest)
 
-    def _line_info_selection(self) -> Optional[Tuple[float, float]]:
+    def _line_info_selection(self) -> tuple[float, float] | None:
         """The controller's current selection (the span the line inspection panel shows)."""
         return self._pm.toggle_state.get("current_selection")
 
@@ -1083,7 +1083,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         ("ax3", "Population Diagram Panel", "population_diagram"),
     )
 
-    def panel_at(self, event: Any) -> Optional[FigurePanel]:
+    def panel_at(self, event: Any) -> FigurePanel | None:
         """The upper spectrum, line inspection or population diagram panel under *event*."""
         inaxes = getattr(event, "inaxes", None)
         if inaxes is None:
@@ -1100,8 +1100,8 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
     def draw(self) -> None:
         self._canvas.draw_idle()
 
-    def get_canvas(self) -> "FigureCanvasTkAgg":
+    def get_canvas(self) -> FigureCanvasTkAgg:
         return self._canvas
 
-    def get_figure(self) -> "Figure":
+    def get_figure(self) -> Figure:
         return self._pm.fig

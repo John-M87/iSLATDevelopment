@@ -14,13 +14,13 @@ from __future__ import annotations
 import tkinter as tk
 import tkinter.ttk as ttk
 from tkinter import messagebox
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from iSLAT.Modules.DataProcessing.InstrumentalProfiles import PROFILE_DISPLAY_NAMES
 
 # Ordered mapping of display label -> molecule attribute. Each property is a
 # numeric physical parameter accepted by ``MoleculeDict.bulk_update_parameters``.
-BULK_PROPERTIES: List[Tuple[str, str]] = [
+BULK_PROPERTIES: list[tuple[str, str]] = [
     ("Temperature", "temp"),
     ("Radius", "radius"),
     ("Column Density", "n_mol"),
@@ -38,11 +38,11 @@ UNCHANGED_CHOICE = "(unchanged)"
 MODE_SET = "Set"
 MODE_ADD = "Add"
 MODE_SCALE = "Scale"
-BULK_MODES: List[str] = [MODE_SET, MODE_ADD, MODE_SCALE]
+BULK_MODES: list[str] = [MODE_SET, MODE_ADD, MODE_SCALE]
 
 # Ordered mapping of display label -> (molecule attribute, {display -> value}).
 # These are non-numeric properties selected from a drop-down.
-BULK_CHOICE_PROPERTIES: List[Tuple[str, str, Dict[str, str]]] = [
+BULK_CHOICE_PROPERTIES: list[tuple[str, str, dict[str, str]]] = [
     (
         "Inst. Profile",
         "instrumental_profile_key",
@@ -53,7 +53,7 @@ BULK_CHOICE_PROPERTIES: List[Tuple[str, str, Dict[str, str]]] = [
 class BulkApplyPropertiesWindow:
     """Popout window that bulk-applies properties to molecules."""
     # Class-level registry: one window per (islat instance id)
-    _instances: Dict[int, "BulkApplyPropertiesWindow"] = {}
+    _instances: dict[int, BulkApplyPropertiesWindow] = {}
     # Public factory
     @classmethod
     def open(
@@ -61,8 +61,8 @@ class BulkApplyPropertiesWindow:
         parent: tk.Widget,
         islat: Any,
         control_panel: Any,
-        theme: Optional[Dict[str, Any]] = None,
-    ) -> "BulkApplyPropertiesWindow":
+        theme: dict[str, Any] | None = None,
+    ) -> BulkApplyPropertiesWindow:
         """Open (or raise) the bulk-apply window for *islat*."""
         key = id(islat)
         existing = cls._instances.get(key)
@@ -85,7 +85,7 @@ class BulkApplyPropertiesWindow:
         parent: tk.Widget,
         islat: Any,
         control_panel: Any,
-        theme: Dict[str, Any],
+        theme: dict[str, Any],
     ) -> None:
         self._islat = islat
         self._control_panel = control_panel
@@ -96,13 +96,13 @@ class BulkApplyPropertiesWindow:
         self._win.resizable(False, False)
         self._win.protocol("WM_DELETE_WINDOW", self._on_close)
 
-        self._entry_vars: Dict[str, tk.StringVar] = {
+        self._entry_vars: dict[str, tk.StringVar] = {
             attr: tk.StringVar() for _label, attr in BULK_PROPERTIES
         }
-        self._mode_vars: Dict[str, tk.StringVar] = {
+        self._mode_vars: dict[str, tk.StringVar] = {
             attr: tk.StringVar(value=MODE_SET) for _label, attr in BULK_PROPERTIES
         }
-        self._choice_vars: Dict[str, tk.StringVar] = {
+        self._choice_vars: dict[str, tk.StringVar] = {
             attr: tk.StringVar(value=UNCHANGED_CHOICE)
             for _label, attr, _options in BULK_CHOICE_PROPERTIES
         }
@@ -275,16 +275,16 @@ class BulkApplyPropertiesWindow:
             pass
 
 def build_parameter_dict(
-    raw_values: Dict[str, str],
-) -> Tuple[Dict[str, float], List[str]]:
+    raw_values: dict[str, str],
+) -> tuple[dict[str, float], list[str]]:
     """Convert raw entry strings into a parameter dict.
 
     Blank/whitespace-only fields are skipped. Non-empty fields are parsed as
     floats. Returns ``(param_dict, invalid_attrs)`` where ``invalid_attrs`` lists
     the attributes whose values could not be parsed as numbers.
     """
-    param_dict: Dict[str, float] = {}
-    invalid: List[str] = []
+    param_dict: dict[str, float] = {}
+    invalid: list[str] = []
     for attr, raw in raw_values.items():
         text = (raw or "").strip()
         if not text:
@@ -295,14 +295,14 @@ def build_parameter_dict(
             invalid.append(attr)
     return param_dict, invalid
 
-def build_choice_dict(raw_values: Dict[str, str]) -> Dict[str, str]:
+def build_choice_dict(raw_values: dict[str, str]) -> dict[str, str]:
     """Convert drop-down selections into a parameter dict.
 
     Selections equal to :data:`UNCHANGED_CHOICE` (or blank) are skipped; the
     remaining display labels are mapped back to their stored attribute values.
     """
     option_maps = {attr: options for _label, attr, options in BULK_CHOICE_PROPERTIES}
-    param_dict: Dict[str, str] = {}
+    param_dict: dict[str, str] = {}
     for attr, raw in raw_values.items():
         text = (raw or "").strip()
         if not text or text == UNCHANGED_CHOICE:
@@ -312,7 +312,7 @@ def build_choice_dict(raw_values: Dict[str, str]) -> Dict[str, str]:
             param_dict[attr] = value
     return param_dict
 
-def apply_mode(current: Any, value: float, mode: str) -> Optional[float]:
+def apply_mode(current: Any, value: float, mode: str) -> float | None:
     """Combine *value* with a molecule's *current* value according to *mode*.
 
     Returns ``None`` when a relative mode is requested but the current value is
@@ -331,10 +331,10 @@ def apply_mode(current: Any, value: float, mode: str) -> Optional[float]:
     return value
 
 def resolve_molecule_parameters(
-    molecule: Any, param_dict: Dict[str, float], modes: Dict[str, str]
-) -> Dict[str, float]:
+    molecule: Any, param_dict: dict[str, float], modes: dict[str, str]
+) -> dict[str, float]:
     """Resolve the final per-molecule values for *param_dict* given *modes*."""
-    resolved: Dict[str, float] = {}
+    resolved: dict[str, float] = {}
     for attr, value in param_dict.items():
         mode = modes.get(attr, MODE_SET)
         new_value = apply_mode(getattr(molecule, attr, None), value, mode)
@@ -344,10 +344,10 @@ def resolve_molecule_parameters(
 
 def apply_bulk_updates(
     mol_dict: Any,
-    target_names: List[str],
-    param_dict: Dict[str, float],
-    modes: Dict[str, str],
-    choice_dict: Optional[Dict[str, str]] = None,
+    target_names: list[str],
+    param_dict: dict[str, float],
+    modes: dict[str, str],
+    choice_dict: dict[str, str] | None = None,
 ) -> None:
     """Apply numeric and choice properties to *target_names* in *mol_dict*.
 
@@ -375,7 +375,7 @@ def apply_bulk_updates(
         if resolved:
             mol_dict.bulk_update_parameters(resolved, molecules=[name])
 
-def resolve_target_names(mol_dict: Any, visible_only: bool) -> List[str]:
+def resolve_target_names(mol_dict: Any, visible_only: bool) -> list[str]:
     """Return the molecule names to update.
 
     When *visible_only* is True, only currently-visible molecules are returned;

@@ -27,7 +27,8 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
-from typing import Any, ClassVar, Dict, Iterable, List, Literal, NamedTuple, Optional, Set, Tuple
+from collections.abc import Iterable
+from typing import Any, ClassVar, Literal, NamedTuple
 
 import numpy as np
 
@@ -143,15 +144,15 @@ class QuantumStateSchema(ABC):
     """
 
     #: Vibrational / electronic quantum fields (before ``|``).
-    global_fields: Tuple[QuantumField, ...] = ()
+    global_fields: tuple[QuantumField, ...] = ()
 
     #: Rotational / fine-structure quantum fields (after ``|``).
-    local_fields: Tuple[QuantumField, ...] = ()
+    local_fields: tuple[QuantumField, ...] = ()
 
     # ── Abstract interface ───────────────────────────────────────────
 
     @abstractmethod
-    def parse_label(self, label: str) -> Dict[str, Any]:
+    def parse_label(self, label: str) -> dict[str, Any]:
         """Parse a single state label string into a dict of quantum numbers.
 
         Parameters
@@ -174,7 +175,7 @@ class QuantumStateSchema(ABC):
 
     # ── Concrete helpers ─────────────────────────────────────────────
 
-    def parse_bulk(self, labels: np.ndarray) -> Dict[str, np.ndarray]:
+    def parse_bulk(self, labels: np.ndarray) -> dict[str, np.ndarray]:
         """Parse an array of label strings into parallel numpy arrays.
 
         Calls :meth:`parse_label` for every element via
@@ -214,7 +215,7 @@ class QuantumStateSchema(ABC):
             for f in all_fields
         }
 
-    def format_label(self, qdict: Dict[str, Any]) -> str:
+    def format_label(self, qdict: dict[str, Any]) -> str:
         """Reconstruct a label string from a dict of quantum numbers.
 
         Produces the canonical ``"global|local"`` form used by iSLAT.
@@ -246,19 +247,19 @@ class QuantumStateSchema(ABC):
         return object  # variable-length unicode strings
 
     @property
-    def all_fields(self) -> Tuple[QuantumField, ...]:
+    def all_fields(self) -> tuple[QuantumField, ...]:
         """All fields in declaration order: global then local."""
         return self.global_fields + self.local_fields
 
     @property
-    def field_names(self) -> Tuple[str, ...]:
+    def field_names(self) -> tuple[str, ...]:
         """All field names in declaration order."""
         return tuple(f.name for f in self.all_fields)
 
     # ── Vibrational modes ───────────────────────────────────────────
 
     @property
-    def vib_mode_fields(self) -> Tuple[str, ...]:
+    def vib_mode_fields(self) -> tuple[str, ...]:
         """Names of the vibrational normal-mode quantum numbers.
 
         By default these are the integer global fields named ``v`` or
@@ -270,7 +271,7 @@ class QuantumStateSchema(ABC):
         return tuple(f.name for f in self.global_fields
                      if f.dtype == 'int' and _VIB_MODE_NAME_RE.match(f.name))
 
-    def vib_modes(self, label: str) -> Optional[Tuple[int, ...]]:
+    def vib_modes(self, label: str) -> tuple[int, ...] | None:
         """Vibrational mode quantum numbers of a state label.
 
         *label* may be a full ``"global|local"`` label or just its global
@@ -308,7 +309,7 @@ class _DelimitedSchema(QuantumStateSchema):
     vibrational sentinel ``"-2-2-2"``).
     """
 
-    def _fixup_global_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_global_tokens(self, tokens: list[str]) -> list[str]:
         """Post-process ``_``-split global tokens.
 
         Override in subclasses when adjacent HITRAN fixed-width fields
@@ -317,7 +318,7 @@ class _DelimitedSchema(QuantumStateSchema):
         """
         return tokens
 
-    def _fixup_local_tokens(self, tokens: List[str]) -> List[str]:
+    def _fixup_local_tokens(self, tokens: list[str]) -> list[str]:
         """Post-process ``_``-split local tokens.
 
         Override in subclasses when adjacent HITRAN fixed-width fields
@@ -326,7 +327,7 @@ class _DelimitedSchema(QuantumStateSchema):
         """
         return tokens
 
-    def parse_label(self, label: str) -> Dict[str, Any]:
+    def parse_label(self, label: str) -> dict[str, Any]:
         parts = label.split('|', 1)
         global_str = parts[0] if parts else ''
         local_str = parts[1] if len(parts) > 1 else ''
@@ -336,7 +337,7 @@ class _DelimitedSchema(QuantumStateSchema):
         l_tokens = self._fixup_local_tokens(
             local_str.split('_') if local_str else [])
 
-        result: Dict[str, Any] = {}
+        result: dict[str, Any] = {}
         for i, field in enumerate(self.global_fields):
             raw = g_tokens[i] if i < len(g_tokens) else ''
             result[field.name] = _coerce(raw, field.dtype)
@@ -345,7 +346,7 @@ class _DelimitedSchema(QuantumStateSchema):
             result[field.name] = _coerce(raw, field.dtype)
         return result
 
-    def format_label(self, qdict: Dict[str, Any]) -> str:
+    def format_label(self, qdict: dict[str, Any]) -> str:
         g_parts = [str(qdict.get(f.name, '')) for f in self.global_fields]
         l_parts = [str(qdict.get(f.name, '')) for f in self.local_fields]
         return '_'.join(p for p in g_parts if p != '') + '|' + \
@@ -370,10 +371,10 @@ class GenericDelimitedSchema(QuantumStateSchema):
     that wish to add named aliases on top of positional access.
     """
 
-    global_fields: Tuple[QuantumField, ...] = ()
-    local_fields: Tuple[QuantumField, ...] = ()
+    global_fields: tuple[QuantumField, ...] = ()
+    local_fields: tuple[QuantumField, ...] = ()
 
-    def parse_label(self, label: str) -> Dict[str, Any]:
+    def parse_label(self, label: str) -> dict[str, Any]:
         parts = label.split('|', 1)
         global_str = parts[0] if parts else ''
         local_str = parts[1] if len(parts) > 1 else ''
@@ -381,14 +382,14 @@ class GenericDelimitedSchema(QuantumStateSchema):
         g_tokens = global_str.split('_') if global_str else []
         l_tokens = local_str.split('_') if local_str else []
 
-        result: Dict[str, Any] = {}
+        result: dict[str, Any] = {}
         for i, tok in enumerate(g_tokens):
             result[f'g{i}'] = tok
         for i, tok in enumerate(l_tokens):
             result[f'l{i}'] = tok
         return result
 
-    def vib_modes(self, label: str) -> Optional[Tuple[int, ...]]:
+    def vib_modes(self, label: str) -> tuple[int, ...] | None:
         """Modes of a schema-less label: its global part must be integers
         joined by underscores (``"0_1_0"``, ``"4"``); anything else is
         unrecognised and returns ``None``."""
@@ -397,26 +398,26 @@ class GenericDelimitedSchema(QuantumStateSchema):
             return None
         return tuple(int(q) for q in global_str.split('_'))
 
-    def parse_bulk(self, labels: np.ndarray) -> Dict[str, np.ndarray]:
+    def parse_bulk(self, labels: np.ndarray) -> dict[str, np.ndarray]:
         if len(labels) == 0:
             return {}
         # First pass: parse all labels into dicts.
         parsed = [self.parse_label(lbl) for lbl in labels]
         # Second pass: collect all keys.
-        all_keys: Dict[str, None] = {}
+        all_keys: dict[str, None] = {}
         for d in parsed:
             for k in d:
                 all_keys.setdefault(k, None)
 
-        def _sort_key(k: str) -> Tuple[str, int]:
+        def _sort_key(k: str) -> tuple[str, int]:
             return k[0], int(k[1:])
 
-        result: Dict[str, np.ndarray] = {}
+        result: dict[str, np.ndarray] = {}
         for key in sorted(all_keys.keys(), key=_sort_key):
             result[key] = np.array([d.get(key, '') for d in parsed], dtype=object)
         return result
 
-    def format_label(self, qdict: Dict[str, Any]) -> str:
+    def format_label(self, qdict: dict[str, Any]) -> str:
         g_keys = sorted((k for k in qdict if k.startswith('g')),
                         key=lambda k: int(k[1:]))
         l_keys = sorted((k for k in qdict if k.startswith('l')),
@@ -460,13 +461,13 @@ class QuantumStateRegistry:
         # → {'v1': 0, 'v2': 2, 'v3': 2, 'J': 11, 'Ka': 2, 'Kc': 9}
     """
 
-    _registry: ClassVar[Dict[str, QuantumStateSchema]] = {}
+    _registry: ClassVar[dict[str, QuantumStateSchema]] = {}
     _fallback: ClassVar[QuantumStateSchema] = GenericDelimitedSchema()
     # Molecule name -> species, from a line-list file header or a manual override.
-    _aliases: ClassVar[Dict[str, str]] = {}
+    _aliases: ClassVar[dict[str, str]] = {}
 
     @classmethod
-    def set_species(cls, molecule_id: str, species: Optional[str]) -> None:
+    def set_species(cls, molecule_id: str, species: str | None) -> None:
         """Parse *molecule_id*'s lines with *species*' schema (``None`` removes the mapping)."""
         if species:
             cls._aliases[molecule_id] = species
@@ -480,7 +481,7 @@ class QuantumStateRegistry:
             cls._aliases[new_id] = cls._aliases.pop(old_id)
 
     @classmethod
-    def species_from_name(cls, name: Optional[str]) -> Optional[str]:
+    def species_from_name(cls, name: str | None) -> str | None:
         """The registered species *name* is, or starts with at a ``_``: ``"H2O_hot_v0"`` -> ``"H2O"``."""
         if not name:
             return None
@@ -494,7 +495,7 @@ class QuantumStateRegistry:
         return None
 
     @classmethod
-    def resolve_species(cls, molecule_id: Optional[str]) -> Optional[str]:
+    def resolve_species(cls, molecule_id: str | None) -> str | None:
         """The registered species whose schema *molecule_id* uses, or ``None``.
 
         A species set with :meth:`set_species` (from a file header or by the
@@ -614,7 +615,7 @@ class QuantumStateRegistry:
             pass  # Registry registration is best-effort; never break molecule loading
 
     @classmethod
-    def get_schema(cls, molecule_id: Optional[str]) -> QuantumStateSchema:
+    def get_schema(cls, molecule_id: str | None) -> QuantumStateSchema:
         """Return the schema for *molecule_id*, or the generic fallback.
 
         *molecule_id* is resolved with :meth:`resolve_species`.  If it
@@ -636,7 +637,7 @@ class QuantumStateRegistry:
         return cls._registry[species] if species else cls._fallback
 
     @classmethod
-    def get_fields(cls, molecule_id: Optional[str]) -> Tuple[QuantumField, ...]:
+    def get_fields(cls, molecule_id: str | None) -> tuple[QuantumField, ...]:
         """Return the quantum fields declared for *molecule_id*.
 
         This is the single source of truth for "which parsed quantum numbers
@@ -648,15 +649,15 @@ class QuantumStateRegistry:
         return tuple(cls.get_schema(molecule_id).all_fields)
 
     @classmethod
-    def get_field_names(cls, molecule_ids: Iterable[Optional[str]]) -> Set[str]:
+    def get_field_names(cls, molecule_ids: Iterable[str | None]) -> set[str]:
         """Return the union of quantum field names declared for *molecule_ids*."""
-        names: Set[str] = set()
+        names: set[str] = set()
         for mid in molecule_ids:
             names.update(f.name for f in cls.get_fields(mid))
         return names
 
     @classmethod
-    def list_molecules(cls) -> List[str]:
+    def list_molecules(cls) -> list[str]:
         """Return a sorted list of all registered molecule identifiers."""
         return sorted(cls._registry.keys())
 

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for choosing the intensity calculation method (Manage Molecules -> Intensity Settings).
 
 Covers the method registry and descriptions, the caches that must follow a

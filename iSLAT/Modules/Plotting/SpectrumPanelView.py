@@ -15,7 +15,7 @@ Selection and the remaining overlay toggles use the no-op defaults from :class:`
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import TYPE_CHECKING, Any, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 import matplotlib.pyplot as plt
 
@@ -47,7 +47,7 @@ class SpectrumPanelView(OwnedCanvasMixin, PlotView):
     """
     def __init__(self, plot_manager: Any) -> None:
         super().__init__(plot_manager)
-        self._fig: Optional["Figure"] = None
+        self._fig: Figure | None = None
 
     # ==================================================================
     # Building
@@ -56,13 +56,13 @@ class SpectrumPanelView(OwnedCanvasMixin, PlotView):
     def _build_plot(self) -> None:  # pragma: no cover
         """Draw fresh content into ``self._fig`` (see :meth:`_fresh_axes`)."""
 
-    def _get_active_molecule(self) -> Optional["Molecule"]:
+    def _get_active_molecule(self) -> Molecule | None:
         return getattr(self._islat, "active_molecule", None)
 
-    def _get_molecules(self) -> Optional["MoleculeDict"]:
+    def _get_molecules(self) -> MoleculeDict | None:
         return getattr(self._islat, "molecules_dict", None)
 
-    def _fresh_axes(self, figsize: Tuple[float, float]) -> Any:
+    def _fresh_axes(self, figsize: tuple[float, float]) -> Any:
         """Clear the owned figure (created on first use) and return a new axes on it.
 
         Keeping the figure keeps its canvas: a new canvas widget must wait for
@@ -100,8 +100,8 @@ class SpectrumPanelView(OwnedCanvasMixin, PlotView):
         self,
         wave_data: Any = None,
         flux_data: Any = None,
-        molecules_dict: "MoleculeDict" = None,
-        error_data: Optional[Any] = None,
+        molecules_dict: MoleculeDict = None,
+        error_data: Any | None = None,
         **kwargs: Any,
     ) -> None:
         """Rebuild the plot from the current iSLAT data."""
@@ -126,7 +126,7 @@ class SpectrumPanelView(OwnedCanvasMixin, PlotView):
     # ==================================================================
     # PlotView - figure (the canvas methods come from OwnedCanvasMixin)
     # ==================================================================
-    def get_figure(self) -> "Figure":
+    def get_figure(self) -> Figure:
         return self._fig
 
     def is_ready(self) -> bool:
@@ -135,7 +135,7 @@ class SpectrumPanelView(OwnedCanvasMixin, PlotView):
     # ==================================================================
     # PlotView - toggle helpers (the other toggles keep PlotView's no-ops)
     # ==================================================================
-    def toggle_legend(self, visible: Optional[bool] = None) -> None:
+    def toggle_legend(self, visible: bool | None = None) -> None:
         """Toggle the legend on all axes of the owned figure."""
         if self._fig is None:
             return
@@ -153,10 +153,10 @@ class SpectrumPanelView(OwnedCanvasMixin, PlotView):
         self,
         molecule_name: str,
         is_visible: bool,
-        molecules_dict: "MoleculeDict",
+        molecules_dict: MoleculeDict,
         wave_data: Any,
-        active_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        active_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
         force_rerender: bool = False,
     ) -> None:
         """Rebuild the plot when a molecule's visibility changes."""
@@ -164,8 +164,8 @@ class SpectrumPanelView(OwnedCanvasMixin, PlotView):
 
     def on_active_molecule_changed(
         self,
-        new_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        new_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """Rebuild for the newly selected active molecule."""
         self.update_model_plot()
@@ -174,7 +174,7 @@ class SpectrumPanelView(OwnedCanvasMixin, PlotView):
         self,
         molecule_name: str,
         parameter_name: str,
-        current_selection: Optional[Tuple[float, float]] = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """Rebuild when a molecule parameter changes (skip visibility-only events)."""
         if parameter_name == "is_visible":

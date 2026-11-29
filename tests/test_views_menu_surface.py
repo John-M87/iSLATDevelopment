@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """ViewsMenuSurface: the active view's own toggles as a section of the Views menu.
 
 Views register their toggles (residuals, data density, the optical depth

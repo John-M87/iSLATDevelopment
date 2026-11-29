@@ -2,7 +2,7 @@
 
 import tkinter as tk
 from tkinter import messagebox, simpledialog
-from typing import Any, Dict, Optional
+from typing import Any
 
 from iSLAT.Modules.DataTypes.Molecule import Molecule
 
@@ -18,8 +18,8 @@ _MAX_LABEL_CHARS = 28
 class ParameterSetMenu:
     """A menu button showing the active parameter set, with every set listed to switch to."""
 
-    def __init__(self, parent: tk.Widget, theme: Dict[str, Any], islat: Any,
-                 row: int, column: int, menu_options: Optional[Dict[str, Any]] = None) -> None:
+    def __init__(self, parent: tk.Widget, theme: dict[str, Any], islat: Any,
+                 row: int, column: int, menu_options: dict[str, Any] | None = None) -> None:
         self.islat = islat
         self.button = create_menu_btn(parent, theme, NO_SET_LABEL, row, column)
         self.menu = tk.Menu(self.button, tearoff=0, postcommand=self._rebuild, **(menu_options or {}))
@@ -113,7 +113,7 @@ class ParameterSetMenu:
             name = self.islat.cycle_parameter_set(step)
             self._announce(f"Showing parameter set: {name}")
 
-    def new_set(self) -> Optional[str]:
+    def new_set(self) -> str | None:
         name = simpledialog.askstring(
             "New Parameter Set", "Name of a new set holding the current parameters:",
             initialvalue=f"Set {len(self.store.names) + 1}", parent=self.button)
@@ -123,7 +123,7 @@ class ParameterSetMenu:
         self._announce(f"Made parameter set: {name}")
         return name
 
-    def rename_set(self) -> Optional[str]:
+    def rename_set(self) -> str | None:
         old = self.store.active
         if old is None:
             return None

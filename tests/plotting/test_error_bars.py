@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """fast_errorbar: the observed spectrum's and the residuals' error bars drawn as one path.
 
 ``Axes.errorbar`` makes one path per error bar, which takes ~280 ms for a

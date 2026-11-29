@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Selections handed to the main plot by code reach its span selector intact.
 
 The Full Spectrum (and Optical Depth) view moves the main plot to a new range

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Unit tests for MoleculeDict and its helper functions."""
 
 import numpy as np

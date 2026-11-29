@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Explicit per-panel wavelength ranges in the stacked views (Views menu > Panel Ranges...).
 
 Every FullSpectrumView subclass (the Full Spectrum and Optical Depth views,

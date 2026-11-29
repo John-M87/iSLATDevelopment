@@ -18,7 +18,7 @@ Typical usage::
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -66,9 +66,9 @@ SUBPLOT_WIDTH_INCHES = 1.8
 SUBPLOT_HEIGHT_INCHES = 1.8
 
 
-def _fit_axes_map(plot_grid: FitLinesPlotGrid) -> Dict[Any, Tuple[int, dict]]:
+def _fit_axes_map(plot_grid: FitLinesPlotGrid) -> dict[Any, tuple[int, dict]]:
     """``Axes -> (fit index, fit entry)`` for the panels of *plot_grid* that show a fit."""
-    ax_map: Dict[Any, Tuple[int, dict]] = {}
+    ax_map: dict[Any, tuple[int, dict]] = {}
     if plot_grid.axs is None:
         return ax_map
     for idx, entry in plot_grid.fit_csv_dict.items():
@@ -129,19 +129,19 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
 
         # Primary figure reference; it and PlotView's _canvas point at the
         # first tab or the placeholder.
-        self._fig: Optional["Figure"] = None
+        self._fig: Figure | None = None
 
         # Placeholder figure (shown when _plot_grids is empty)
-        self._placeholder_fig: Optional["Figure"] = None
-        self._placeholder_canvas: Optional["FigureCanvasTkAgg"] = None
+        self._placeholder_fig: Figure | None = None
+        self._placeholder_canvas: FigureCanvasTkAgg | None = None
 
         # Notebook and per-tab canvases for multi-grid display
-        self._notebook: Optional[Any] = None            # ttk.Notebook
-        self._tab_canvases: List["FigureCanvasTkAgg"] = []
-        self._container_frame: Optional[Any] = None    # ttk.Frame packed into parent
+        self._notebook: Any | None = None            # ttk.Notebook
+        self._tab_canvases: list[FigureCanvasTkAgg] = []
+        self._container_frame: Any | None = None    # ttk.Frame packed into parent
 
         # The list of FitLinesPlotGrid objects to display
-        self._plot_grids: List[FitLinesPlotGrid] = []
+        self._plot_grids: list[FitLinesPlotGrid] = []
 
         self._show_model_lines: bool = False
 
@@ -151,7 +151,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
     # ==================================================================
     # Public API
     # ==================================================================
-    def set_plot_grids(self, plot_grids: List[FitLinesPlotGrid]) -> None:
+    def set_plot_grids(self, plot_grids: list[FitLinesPlotGrid]) -> None:
         """Set the list of :class:`FitLinesPlotGrid` objects to display.
 
         Calling this method marks the view as needing a refresh.
@@ -171,7 +171,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
     # ==================================================================
     # Internal helpers
     # ==================================================================
-    def _build_line_list_preview(self) -> Optional[FitLinesPlotGrid]:
+    def _build_line_list_preview(self) -> FitLinesPlotGrid | None:
         """Build a :class:`FitLinesPlotGrid` from the loaded line list with no fit data.
 
         Returns a grid whose panels show the observed spectrum around every
@@ -278,7 +278,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         )
         ax.axis("off")
 
-    def _apply_theme_to_fig(self, fig: "Figure") -> None:
+    def _apply_theme_to_fig(self, fig: Figure) -> None:
         """Apply the controller's current theme to *fig*."""
         apply_figure_theme(fig, self._pm.theme)
 
@@ -507,7 +507,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
     def _fit_grid_to_width(
         self,
         plot_grid: FitLinesPlotGrid,
-        fig_canvas: "FigureCanvasTkAgg",
+        fig_canvas: FigureCanvasTkAgg,
         avail_px: int,
     ) -> None:
         """Resize *plot_grid*'s figure to fill *avail_px* pixels horizontally.
@@ -669,8 +669,8 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
 
     def _apply_grid_shape(
         self,
-        cols: Optional[int] = None,
-        rows: Optional[int] = None,
+        cols: int | None = None,
+        rows: int | None = None,
     ) -> None:
         """Apply a new ``cols`` / ``rows`` shape to all grids and rebuild.
 
@@ -775,7 +775,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         """
         return None
 
-    def panel_at(self, event: Any) -> Optional[FigurePanel]:
+    def panel_at(self, event: Any) -> FigurePanel | None:
         """The line-fit panel under *event*, in whichever grid (tab) it is."""
         ax = getattr(event, "inaxes", None)
         if ax is None:
@@ -793,7 +793,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
 
     def _connect_panel_context_menu(
         self,
-        fig_canvas: "FigureCanvasTkAgg",
+        fig_canvas: FigureCanvasTkAgg,
         plot_grid: FitLinesPlotGrid,
     ) -> None:
         """Attach a right-click context-menu handler to *fig_canvas*.
@@ -904,8 +904,8 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         self,
         wave_data: Any = None,
         flux_data: Any = None,
-        molecules_dict: "MoleculeDict" = None,
-        error_data: Optional[Any] = None,
+        molecules_dict: MoleculeDict = None,
+        error_data: Any | None = None,
         **kwargs: Any,
     ) -> None:
         """Refresh molecule model line overlays when the model changes.
@@ -919,10 +919,10 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         self,
         molecule_name: str,
         is_visible: bool,
-        molecules_dict: "MoleculeDict",
+        molecules_dict: MoleculeDict,
         wave_data: Any,
-        active_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        active_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
         force_rerender: bool = False,
     ) -> None:
         """Re-render model line overlays when a molecule's visibility changes.
@@ -942,8 +942,8 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
     # ==================================================================
     def on_active_molecule_changed(
         self,
-        new_molecule: Optional["Molecule"] = None,
-        current_selection: Optional[Tuple[float, float]] = None,
+        new_molecule: Molecule | None = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """No-op."""
         pass
@@ -952,7 +952,7 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
         self,
         molecule_name: str,
         parameter_name: str,
-        current_selection: Optional[Tuple[float, float]] = None,
+        current_selection: tuple[float, float] | None = None,
     ) -> None:
         """Refresh molecule model line overlays when a parameter changes."""
         self._refresh_model_line_overlays()
@@ -1114,10 +1114,10 @@ class FitLinesPlotGridView(ToggleMixin, PlotView):
             except Exception:
                 pass
 
-    def get_canvas(self) -> "FigureCanvasTkAgg":
+    def get_canvas(self) -> FigureCanvasTkAgg:
         """Return the primary :class:`FigureCanvasTkAgg` for this view."""
         return self._canvas
 
-    def get_figure(self) -> "Figure":
+    def get_figure(self) -> Figure:
         """Return the primary :class:`~matplotlib.figure.Figure` for this view."""
         return self._fig

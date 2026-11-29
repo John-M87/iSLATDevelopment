@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Extended unit tests for the Intensity class — coverage gaps.
 
 Covers:

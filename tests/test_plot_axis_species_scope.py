@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Species-scoped quantum-field options shared by the line-list filter window
 and the population-diagram Plot Settings dialog."""
 
@@ -7,7 +6,6 @@ import matplotlib
 matplotlib.use("Agg")
 
 from types import SimpleNamespace
-
 
 import iSLAT.Modules.DataTypes.HITRANQuantumSchemas  # noqa: F401  (registers quantum-field entries)
 import iSLAT.Modules.DataTypes.Intensity  # noqa: F401  (registers physics axis entries)

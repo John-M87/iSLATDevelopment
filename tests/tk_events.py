@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Process Tk events in tests without the risk of ``update()`` never returning.
 
 On macOS, once a hidden (withdrawn) window has something to redraw, Tk keeps

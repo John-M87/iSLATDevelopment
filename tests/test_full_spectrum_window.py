@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Display Full Spectrum window: the same options as the in-GUI Full Spectrum view."""
 
 import matplotlib

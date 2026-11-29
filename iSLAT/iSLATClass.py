@@ -2,10 +2,9 @@
 import os
 import sys
 import time
-from typing import TYPE_CHECKING, Optional, Union
+from typing import TYPE_CHECKING
 
 import numpy as np
-
 
 from . import Constants as c
 from .Modules.DataTypes.Molecule import Molecule
@@ -83,7 +82,7 @@ class iSLAT:
         # === DATA CONTAINERS ===
         self.hitran_data = {}
         #self._hitran_file_cache = {}  # Cache for HITRAN file data to avoid re-reading
-        self._input_line_list: Optional[Union[str, PathLike]] = self._load_default_line_list()
+        self._input_line_list: str | PathLike | None = self._load_default_line_list()
         self._line_list_change_callbacks: list = []
         self.output_line_measurements = None
         
@@ -95,7 +94,7 @@ class iSLAT:
         self.sample_spectra_index: int = 0        # index into sample_spectra for currently displayed spectrum
         self.sample_spectra_params: dict[str, str] = {}  # spectrum path -> parameter file path (optional override)
         self.sample_spectra_overrides: dict[str, dict[str, float]] = {}  # spectrum path -> {global field key -> value}
-        self._global_fields_config: Optional[dict] = None  # cached global_fields from ControlPanelFields.json
+        self._global_fields_config: dict | None = None  # cached global_fields from ControlPanelFields.json
         self._suppress_sample_save: bool = False  # guard against saving while restoring
         
         # === PERFORMANCE FLAGS ===
@@ -103,7 +102,7 @@ class iSLAT:
         
         log_timing("iSLAT.__init__", time.perf_counter() - init_start)
 
-    def _load_default_line_list(self) -> Optional[str]:
+    def _load_default_line_list(self) -> str | None:
         """
         Load the default line list from user settings if configured.
         
@@ -125,12 +124,12 @@ class iSLAT:
     # --- input_line_list property -----------------------------------------
 
     @property
-    def input_line_list(self) -> Optional[str]:
+    def input_line_list(self) -> str | None:
         """Path to the currently loaded input line list file."""
         return self._input_line_list
 
     @input_line_list.setter
-    def input_line_list(self, value: Optional[str]) -> None:
+    def input_line_list(self, value: str | None) -> None:
         old = self._input_line_list
         self._input_line_list = value
         if old != value:
@@ -183,7 +182,7 @@ class iSLAT:
         print(f"Applied parameters {parameter_set.name or ''}: {result.summary()}")
         return result
 
-    def open_parameter_set(self, parameter_set: ParameterSet, path: Optional[str] = None) -> str:
+    def open_parameter_set(self, parameter_set: ParameterSet, path: str | None = None) -> str:
         """Show *parameter_set* (read from *path*) as the active set; returns its name.
 
         The active set's current parameters stay in memory, so switching never
@@ -201,7 +200,7 @@ class iSLAT:
         old_style = os.path.join(save_folder_path, f"{base}.csv-{molsave_file_name}")
         return old_style if not os.path.exists(save_file) and os.path.exists(old_style) else save_file
 
-    def save_parameters_to(self, path: str) -> Optional[str]:
+    def save_parameters_to(self, path: str) -> str | None:
         """Write the molecules' parameters to *path*; that file's set becomes the active, saved set."""
         from .Modules.FileHandling.iSLATFileHandling import write_molecules_to_csv
         saved_file = write_molecules_to_csv(self.molecules_dict, file_path=os.path.dirname(path) or ".",
@@ -219,7 +218,7 @@ class iSLAT:
         self.parameter_sets.switch(name, self.molecules_dict, self.apply_parameter_set)
         self._refresh_gui_after_parameter_change()
 
-    def cycle_parameter_set(self, step: int) -> Optional[str]:
+    def cycle_parameter_set(self, step: int) -> str | None:
         """Show the next (*step* > 0) or previous parameter set and refresh the GUI."""
         name = self.parameter_sets.cycle(step, self.molecules_dict, self.apply_parameter_set)
         if name is not None:
@@ -1204,7 +1203,7 @@ class iSLAT:
         """Secondary molecules rendered in the line inspection plot."""
         return self.molecules_dict.comparison_molecules
 
-    def duplicate_molecule(self, mol_name: str) -> Optional[str]:
+    def duplicate_molecule(self, mol_name: str) -> str | None:
         """Duplicate *mol_name* and make the copy the active molecule.
 
         The data work (name generation, loading, parameter transfer) is
@@ -1303,7 +1302,7 @@ class iSLAT:
             self.GUI = None
             raise
 
-    def run(self, spectrum_file: Optional[str] = None, show_banner: bool = True):
+    def run(self, spectrum_file: str | None = None, show_banner: bool = True):
         """
         Run the iSLAT application.
 
@@ -1408,7 +1407,7 @@ class iSLAT:
             return
         self.molecules_dict.active_molecule = molecule
     
-    def subtract_models_from_data(self, visible_only: bool = True) -> Optional[str]:
+    def subtract_models_from_data(self, visible_only: bool = True) -> str | None:
         """
         Subtract active/visible model spectra from the data spectrum.
         

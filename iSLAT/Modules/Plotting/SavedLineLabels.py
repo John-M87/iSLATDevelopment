@@ -10,8 +10,9 @@ stores the setting in the user settings (see :data:`USER_SETTING_KEYS`).
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from typing import Any, Dict, FrozenSet, Iterable, List, Optional
+from typing import Any
 
 #: User-settings keys for (column, prefix, suffix, hidden views).
 USER_SETTING_KEYS = {
@@ -26,7 +27,7 @@ USER_SETTING_KEYS = {
 LABEL_VIEWS = ("Three Panel", "Full Spectrum", "Optical Depth", "Line Grid")
 
 #: Views without labels until the user turns them on.
-DEFAULT_HIDDEN_VIEWS: "FrozenSet[str]" = frozenset({"Three Panel"})
+DEFAULT_HIDDEN_VIEWS: frozenset[str] = frozenset({"Three Panel"})
 
 
 @dataclass(frozen=True)
@@ -37,10 +38,10 @@ class SavedLineLabelSettings:
     lines are drawn without labels.
     """
 
-    column: Optional[str] = None
+    column: str | None = None
     prefix: str = ""
     suffix: str = ""
-    hidden_views: FrozenSet[str] = DEFAULT_HIDDEN_VIEWS
+    hidden_views: frozenset[str] = DEFAULT_HIDDEN_VIEWS
 
 
 _settings = SavedLineLabelSettings()
@@ -51,10 +52,10 @@ def get_saved_line_label_settings() -> SavedLineLabelSettings:
 
 
 def set_saved_line_label_settings(
-    column: Optional[str] = None,
-    prefix: Optional[str] = "",
-    suffix: Optional[str] = "",
-    hidden_views: Optional[Iterable[str]] = None,
+    column: str | None = None,
+    prefix: str | None = "",
+    suffix: str | None = "",
+    hidden_views: Iterable[str] | None = None,
 ) -> SavedLineLabelSettings:
     """Set the app-wide label; a blank *column* restores the default label.
 
@@ -91,7 +92,7 @@ def set_labels_visible(view: str, visible: bool) -> SavedLineLabelSettings:
     return _settings
 
 
-def settings_from_user_settings(user_settings: Optional[Dict[str, Any]]) -> SavedLineLabelSettings:
+def settings_from_user_settings(user_settings: dict[str, Any] | None) -> SavedLineLabelSettings:
     """Apply the label stored in *user_settings* (missing keys mean the default)."""
     us = user_settings if isinstance(user_settings, dict) else {}
     hidden = us.get(USER_SETTING_KEYS["hidden_views"], DEFAULT_HIDDEN_VIEWS)
@@ -105,8 +106,8 @@ def settings_from_user_settings(user_settings: Optional[Dict[str, Any]]) -> Save
     )
 
 
-def store_in_user_settings(user_settings: Dict[str, Any],
-                           settings: Optional[SavedLineLabelSettings] = None) -> None:
+def store_in_user_settings(user_settings: dict[str, Any],
+                           settings: SavedLineLabelSettings | None = None) -> None:
     """Write *settings* (default: the current ones) into *user_settings*."""
     s = settings or _settings
     user_settings[USER_SETTING_KEYS["column"]] = s.column
@@ -129,12 +130,12 @@ def _cell_text(value: Any) -> str:
     return "" if text.lower() == "nan" else text
 
 
-def _column(line_data: Any, name: str) -> Optional[List[Any]]:
+def _column(line_data: Any, name: str) -> list[Any] | None:
     columns = getattr(line_data, "columns", ())
     return list(line_data[name].values) if name in columns else None
 
 
-def default_label_column_text(line_data: Any, n: int) -> List[str]:
+def default_label_column_text(line_data: Any, n: int) -> list[str]:
     """The built-in ``"<species> <line>"`` text for each of *n* rows."""
     species = _column(line_data, "species") or [""] * n
     line_ids = _column(line_data, "line") or [""] * n
@@ -142,7 +143,7 @@ def default_label_column_text(line_data: Any, n: int) -> List[str]:
 
 
 def saved_line_labels(line_data: Any,
-                      settings: Optional[SavedLineLabelSettings] = None) -> List[str]:
+                      settings: SavedLineLabelSettings | None = None) -> list[str]:
     """One label per row of *line_data* according to *settings* (default: the current ones).
 
     A chosen column the file does not have falls back to the default label,

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for OpticalDepthView, the "Optical Depth" entry in the Views menu.
 
 The view is rendered headlessly (Agg, no Tk canvas) from real test molecules

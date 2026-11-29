@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Full Spectrum view: overlays that are still current survive a sync, and the panels' span selectors.
 
 ``sync_toggle_state`` runs on every activation, model update and layout

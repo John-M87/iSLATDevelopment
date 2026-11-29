@@ -8,7 +8,6 @@ canonical implementation avoids duplication and makes updates easier.
 from __future__ import annotations
 
 import warnings
-from typing import Optional, Tuple
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -16,7 +15,7 @@ from numpy.typing import ArrayLike, NDArray
 import iSLAT.Constants as c
 
 
-def make_bins(wavs: ArrayLike) -> Tuple[NDArray[np.float64], NDArray[np.float64]]:
+def make_bins(wavs: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Given a series of wavelength points, find the edges and widths
     of corresponding wavelength bins.
 
@@ -177,10 +176,10 @@ def extend_grid_to_range(grid: np.ndarray, lo: float, hi: float) -> np.ndarray:
 def flux_integral(
     lam: ArrayLike,
     flux: ArrayLike,
-    err: Optional[ArrayLike],
+    err: ArrayLike | None,
     lam_min: float,
     lam_max: float,
-) -> Tuple[float, float]:
+) -> tuple[float, float]:
     """Integrate a flux density over ``[lam_min, lam_max]``.
 
     Parameters

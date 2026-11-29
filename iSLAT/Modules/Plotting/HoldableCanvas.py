@@ -24,7 +24,7 @@ import contextlib
 import math
 import time
 import tkinter as tk
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from matplotlib.backend_bases import DrawEvent
 from matplotlib.backends import _backend_tk
@@ -57,10 +57,10 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self._holding_draws = False
         self._draw_requested = False
-        self._idle_repaint_id: Optional[str] = None
+        self._idle_repaint_id: str | None = None
         self._frame_drawn = False
         self._cells_key: Any = None
-        self._cells: Optional[Dict[Any, Bbox]] = None
+        self._cells: dict[Any, Bbox] | None = None
         super().__init__(*args, **kwargs)
 
     # ------------------------------------------------------------------
@@ -106,7 +106,7 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
         self.hold_draws()
         self._release_when_laid_out(time.monotonic(), None)
 
-    def _release_when_laid_out(self, started: float, last_size: Optional[Tuple[int, int]]) -> None:
+    def _release_when_laid_out(self, started: float, last_size: tuple[int, int] | None) -> None:
         if not self._holding_draws:
             return  # released meanwhile
         widget = self.get_tk_widget()
@@ -244,7 +244,7 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
             self.blit(cell)
         return True
 
-    def _redraw_cell(self, cell: Bbox, cell_axes: List[Any], renderer: Any) -> None:
+    def _redraw_cell(self, cell: Bbox, cell_axes: list[Any], renderer: Any) -> None:
         """Clear *cell* to the figure background and draw *cell_axes* in it; leave the rest untouched."""
         figure = self.figure
         full = figure.bbox
@@ -268,7 +268,7 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
         for region in kept:
             self.restore_region(region)
 
-    def _axes_cells(self, axes: List[Any], renderer: Any) -> Dict[Any, Bbox]:
+    def _axes_cells(self, axes: list[Any], renderer: Any) -> dict[Any, Bbox]:
         """Split the figure into one cell per visible axes (overlapping axes share one).
 
         Cells are measured from the axes' extents with their decorations, and
@@ -280,7 +280,7 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
                tuple(figure.bbox.bounds), figure.dpi)
         if key == self._cells_key and self._cells is not None:
             return self._cells
-        groups: List[Tuple[List[Any], Bbox]] = []
+        groups: list[tuple[list[Any], Bbox]] = []
         for ax in axes:
             if not ax.get_visible():
                 continue
@@ -294,7 +294,7 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
                 box = Bbox.union([group[1], box])
             groups.append((members, box))
         full = figure.bbox
-        cells: Dict[Any, Bbox] = {}
+        cells: dict[Any, Bbox] = {}
         for members, box in groups:
             x0, y0, x1, y1 = full.extents
             for _, other in (g for g in groups if g[0] is not members):

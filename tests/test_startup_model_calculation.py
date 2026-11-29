@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """The startup model calculation runs while the window is built, so the first draw shows the models.
 
 * iSLAT.init_gui starts GUI.start_model_calculation (the visible molecules'

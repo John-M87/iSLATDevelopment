@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for DisplayConfig — centralised high-DPI / rendering configuration."""
 
 import matplotlib

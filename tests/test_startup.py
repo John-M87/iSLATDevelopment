@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """iSLAT starts with the spectrum file dialog while the rest of iSLAT is imported in the background.
 
 * iSLAT.startup (and what it uses before the dialog: the FileHandling paths

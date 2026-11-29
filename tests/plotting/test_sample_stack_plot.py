@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """SampleStackPlot and the Full Spectrum view's *Stack Sample Spectra* option."""
 
 import csv

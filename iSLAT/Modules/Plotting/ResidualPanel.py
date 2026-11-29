@@ -5,7 +5,7 @@ Renders the ``(observed - model)`` residual with error bars, a zero reference li
 This is the lower sub-panel in each :class:`ResidualSpectrumPlot` row.
 """
 
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
@@ -17,7 +17,7 @@ from .SpectralPanel import GapMode, SpectralPanel
 if TYPE_CHECKING:
     pass
 
-def residual_ylim(flux: np.ndarray, model: np.ndarray, error: Optional[np.ndarray] = None) -> Tuple[float, float]:
+def residual_ylim(flux: np.ndarray, model: np.ndarray, error: np.ndarray | None = None) -> tuple[float, float]:
     """Symmetric ``(-pad, pad)`` limits: the largest finite |flux - model| or error, plus 30%."""
     values = [np.abs(flux - model)] + ([error] if error is not None else [])
     finite = [v[np.isfinite(v)] for v in values]
@@ -66,14 +66,14 @@ class ResidualPanel(SpectralPanel):
         xmin: float,
         xmax: float,
         model_flux_adj: np.ndarray,
-        error_data: Optional[np.ndarray] = None,
-        error_adj: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
+        error_adj: np.ndarray | None = None,
         has_noise_floor: bool = False,
-        excluded_ranges: Optional[List[Tuple[float, float]]] = None,
-        atomic_lines: Optional[pd.DataFrame] = None,
-        exclude_lines_half_width: Optional[float] = None,
+        excluded_ranges: list[tuple[float, float]] | None = None,
+        atomic_lines: pd.DataFrame | None = None,
+        exclude_lines_half_width: float | None = None,
         is_first_row: bool = False,
-        ax: Optional[Axes] = None,
+        ax: Axes | None = None,
         **kwargs,
     ):
         super().__init__(
@@ -90,7 +90,7 @@ class ResidualPanel(SpectralPanel):
             np.asarray(error_adj) if error_adj is not None else None
         )
         self.has_noise_floor = has_noise_floor
-        self.excluded_ranges: List[Tuple[float, float]] = excluded_ranges or []
+        self.excluded_ranges: list[tuple[float, float]] = excluded_ranges or []
         self.atomic_lines = atomic_lines
         self.exclude_lines_half_width = exclude_lines_half_width
         self.is_first_row = is_first_row
@@ -224,7 +224,7 @@ class ResidualPanel(SpectralPanel):
         # and text annotations are positioned correctly.
 
     # ------------------------------------------------------------------
-    def compute_ylim(self, ymax_factor: float = 0.3) -> Tuple[float, float]:
+    def compute_ylim(self, ymax_factor: float = 0.3) -> tuple[float, float]:
         """Symmetric y-limits around zero (see :func:`residual_ylim`)."""
         mask = self.get_panel_mask()
         error = self.error_adj[mask] if self.error_adj is not None else None

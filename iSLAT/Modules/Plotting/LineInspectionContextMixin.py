@@ -17,7 +17,7 @@ Usage::
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import numpy as np
 
@@ -35,7 +35,7 @@ SELECTED_LINE_COLOR = "orange"
 DEFAULT_LINE_THRESHOLD = 0.3  # when user_settings has no line_threshold
 
 
-def show_in_line_list_label(ref: Optional[LineRef]) -> str:
+def show_in_line_list_label(ref: LineRef | None) -> str:
     """Menu label for showing *ref* in its line list (``Show H2O 17.2345 um in Line List``)."""
     if ref is None:
         return SHOW_IN_LINE_LIST_LABEL
@@ -68,11 +68,11 @@ class LineInspectionContextMixin:
 
     def _recolor_active_lines(
         self,
-        selected: Optional[Dict[str, Any]] = None,
+        selected: dict[str, Any] | None = None,
         *,
         match_wavelength: bool = False,
-        scatter_zorder: Optional[float] = None,
-    ) -> Optional[Dict[str, Any]]:
+        scatter_zorder: float | None = None,
+    ) -> dict[str, Any] | None:
         """Color every marker and scatter point by molecule, and the *selected* line orange.
 
         *selected* is matched by identity, or by ``lam`` with *match_wavelength*
@@ -107,11 +107,11 @@ class LineInspectionContextMixin:
                 sc.set_zorder(scatter_zorder)
         return hit
 
-    def _line_info_selection(self) -> Optional[Tuple[float, float]]:
+    def _line_info_selection(self) -> tuple[float, float] | None:
         """The range the line printout integrates over (``None``: none)."""
         return self._current_selection
 
-    def _display_line_info(self, value: Dict[str, Any], clear_data_field: bool = True) -> None:
+    def _display_line_info(self, value: dict[str, Any], clear_data_field: bool = True) -> None:
         """Print the line *value*, with flux and opacity integrals over the selection, to the data field."""
         from iSLAT.Modules.DataProcessing.spectral_utils import flux_integral, opacity_integral
 
@@ -163,7 +163,7 @@ class LineInspectionContextMixin:
         )
         notify_user(islat, LineInspectionPlot.format_line_info(info), clear_after=clear_data_field)
 
-    def _inspection_line_at(self, event: Any) -> Optional[LineRef]:
+    def _inspection_line_at(self, event: Any) -> LineRef | None:
         """The line whose inspection marker (dashed line or label) is under *event*, or ``None``.
 
         When several markers are within reach, the one nearest the pointer
@@ -194,7 +194,7 @@ class LineInspectionContextMixin:
                     best = (distance, info)
         return LineRef.from_info(best[1]) if best is not None else None
 
-    def _inspected_entry(self, ref: LineRef, with_marker: bool = False) -> Optional[list]:
+    def _inspected_entry(self, ref: LineRef, with_marker: bool = False) -> list | None:
         """The ``active_lines`` entry of the line *ref* describes, or ``None``.
 
         Lines of other molecules can share a wavelength, so the lines of
@@ -215,7 +215,7 @@ class LineInspectionContextMixin:
         )
         return None if pos is None else entries[pos]
 
-    def _add_show_in_line_list_item(self, menu: Any, ref: Optional[LineRef],
+    def _add_show_in_line_list_item(self, menu: Any, ref: LineRef | None,
                                     parent_widget: Any) -> None:
         """Append "Show <line> in Line List" for *ref* to *menu* (disabled when *ref* is ``None``)."""
         if ref is None:
@@ -289,7 +289,7 @@ class LineInspectionContextMixin:
 
         insp_ax.figure.canvas.draw_idle()
 
-    def _build_line_inspection_menu(self, canvas_widget: Any, event: Any = None) -> Optional[Any]:
+    def _build_line_inspection_menu(self, canvas_widget: Any, event: Any = None) -> Any | None:
         """Return a populated ``tk.Menu`` for the line inspection panel.
 
         Parameters

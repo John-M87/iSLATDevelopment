@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Trackpad navigation for matplotlib canvases embedded in Tk.
 
 :func:`attach_trackpad_navigation` gives a ``FigureCanvasTkAgg``:
@@ -33,8 +32,9 @@ from __future__ import annotations
 import math
 import sys
 import tkinter as tk
+from collections.abc import Callable, Sequence
 from types import SimpleNamespace
-from typing import Any, Callable, List, Optional, Sequence, Tuple
+from typing import Any
 
 __all__ = [
     "TrackpadNavigator",
@@ -99,7 +99,7 @@ def touchpad_distinct_from_wheel(widget: tk.Misc) -> bool:
     return sys.platform == "darwin" and touchpad_scroll_supported(widget)
 
 
-def decode_touchpad_delta(delta: int) -> Tuple[int, int]:
+def decode_touchpad_delta(delta: int) -> tuple[int, int]:
     """Split a ``<TouchpadScroll>`` ``%D`` value into ``(dx, dy)`` pixels.
 
     Same as Tk's ``tk::PreciseScrollDeltas``: the high 16 bits hold dx and
@@ -142,7 +142,7 @@ def bind_touchpad_scroll(
     horizontal: bool = False,
     bind_all: bool = False,
     add: bool = True,
-) -> Optional[Callable[[Any], None]]:
+) -> Callable[[Any], None] | None:
     """Make two-finger trackpad scrolling over *widget* scroll *scroll_canvas* (Tk 9).
 
     With only *horizontal* scrolling, vertical finger movement scrolls
@@ -175,7 +175,7 @@ def bind_touchpad_scroll(
 # Pinch (macOS magnify gestures through PyObjC)
 # ----------------------------------------------------------------------
 #: Magnification deltas queued by the Cocoa monitor, applied by the Tk poller.
-_pinch_events: List[float] = []
+_pinch_events: list[float] = []
 _pinch_monitor: Any = None
 _pinch_handler: Any = None
 _pinch_unavailable = False
@@ -278,8 +278,8 @@ class TrackpadNavigator:
         self.pan_enabled = pan
         self.zoom_enabled = zoom
         self.widget: tk.Misc = canvas.get_tk_widget()
-        self._gesture_job: Optional[str] = None
-        self._frozen_legends: List[Any] = []
+        self._gesture_job: str | None = None
+        self._frozen_legends: list[Any] = []
         self._touchpad_separate = touchpad_distinct_from_wheel(self.widget)
 
         setattr(self.widget, _NAV_ATTR, self)
@@ -295,7 +295,7 @@ class TrackpadNavigator:
             self.pinch_available = True
 
     # -- event handlers ------------------------------------------------
-    def _on_touchpad_scroll(self, event: Any) -> Optional[str]:
+    def _on_touchpad_scroll(self, event: Any) -> str | None:
         """``<TouchpadScroll>``: pan, or zoom with Ctrl held."""
         dx, dy = decode_touchpad_delta(event.delta)
         if not (dx or dy):
@@ -396,7 +396,7 @@ class TrackpadNavigator:
 
     @staticmethod
     def _drag(axes: Sequence[Any], x: float, y: float, button: int,
-              target: Callable[[Any], Tuple[float, float]]) -> None:
+              target: Callable[[Any], tuple[float, float]]) -> None:
         # Start every axes before moving any, so twinned axes (which share
         # limits) all start from the same view instead of compounding.
         targets = [target(ax) for ax in axes]
@@ -409,7 +409,7 @@ class TrackpadNavigator:
             for ax in axes:
                 ax.end_pan()
 
-    def _axes_at(self, x: float, y: float, method: str) -> List[Any]:
+    def _axes_at(self, x: float, y: float, method: str) -> list[Any]:
         """Axes under (*x*, *y*) that allow *method* ("pan" / "zoom"), as the toolbar picks them."""
         figure = getattr(self.canvas, "figure", None)
         if figure is None:
@@ -430,7 +430,7 @@ class TrackpadNavigator:
         groups: dict = {}
         for ax in reversed(candidates):
             groups.setdefault(ax.get_zorder(), []).append(ax)
-        chosen: List[Any] = []
+        chosen: list[Any] = []
         for zorder in sorted(groups, reverse=True):
             captured = False
             for ax in groups[zorder]:
@@ -453,7 +453,7 @@ class TrackpadNavigator:
         return [ax for ax in dict.fromkeys(chosen)
                 if ax.get_navigate() and getattr(ax, f"can_{method}")()]
 
-    def _mpl_xy(self, event: Any) -> Tuple[float, float]:
+    def _mpl_xy(self, event: Any) -> tuple[float, float]:
         """Tk widget coordinates of *event* -> matplotlib display coordinates."""
         to_mpl = getattr(self.canvas, "_event_mpl_coords", None)
         if to_mpl is not None:
@@ -560,7 +560,7 @@ class TrackpadNavigator:
             self._gesture_job = None
 
 
-def attach_trackpad_navigation(canvas: Any, *, pan: bool = True, zoom: bool = True) -> Optional[TrackpadNavigator]:
+def attach_trackpad_navigation(canvas: Any, *, pan: bool = True, zoom: bool = True) -> TrackpadNavigator | None:
     """Give a matplotlib ``FigureCanvasTkAgg`` trackpad pan / pinch / Ctrl-scroll zoom.
 
     Returns the :class:`TrackpadNavigator`, the existing one when the canvas

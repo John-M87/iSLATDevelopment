@@ -23,15 +23,10 @@ Usage sketch::
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Callable, Sequence
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
-    Dict,
-    List,
-    Optional,
-    Sequence,
-    Tuple,
 )
 
 import numpy as np
@@ -75,9 +70,9 @@ def draw_boxed_label(
     pad: float = 0.2,
     box_alpha: float = 0.6,
     zorder: float = 100,
-    tag: Optional[str] = None,
+    tag: str | None = None,
     **text_kw: Any,
-) -> "Text":
+) -> Text:
     """Draw *text* on a rounded, borderless box, e.g. a panel or spectrum name.
 
     *x*, *y* are in axes coordinates unless a *transform* is given.  The
@@ -153,34 +148,34 @@ class StackedSpectralPanel(CompositePlot):
         Forwarded to :class:`BasePlot`.
     """
     #: Per-cell Y limits (set when rendering).
-    _panel_ylims: Optional[List[Tuple[float, float]]] = None
+    _panel_ylims: list[tuple[float, float]] | None = None
 
     #: Shared y-axis label drawn down the left side of the figure.
     y_axis_label: str = "Flux Density (Jy)"
     #: Figure width (inches) when no *figsize* is given.
     default_fig_width: float = 14.0
     #: Font size of the molecule color legend (``None``: the strategy's default).
-    legend_fontsize: Optional[float] = None
+    legend_fontsize: float | None = None
 
     def __init__(
         self,
         wave_data: np.ndarray,
         flux_data: np.ndarray,
-        error_data: Optional[np.ndarray] = None,
-        molecules: Optional["MoleculeDict"] = None,
+        error_data: np.ndarray | None = None,
+        molecules: MoleculeDict | None = None,
         n_panels: int = 5,
-        step: Optional[float] = None,
-        xlim_range: Optional[Tuple[float, float]] = None,
+        step: float | None = None,
+        xlim_range: tuple[float, float] | None = None,
         ymax_factor: float = 0.2,
         uniform_ylim: bool = False,
         hspace: float = 0.15,
         row_height: float = 2.0,
-        figsize: Optional[Tuple[float, float]] = None,
+        figsize: tuple[float, float] | None = None,
         gap_mode: GapMode | str = GapMode.CONNECT,
-        gap_threshold: Optional[float] = None,
+        gap_threshold: float | None = None,
         x_scaling: XScaling | str = XScaling.WAVELENGTH,
-        panel_ranges: Optional[Sequence[Tuple[float, float]]] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        panel_ranges: Sequence[tuple[float, float]] | None = None,
+        wave_data_obs: np.ndarray | None = None,
         **kwargs,
     ):
         super().__init__(figsize=figsize, **kwargs)
@@ -211,7 +206,7 @@ class StackedSpectralPanel(CompositePlot):
         if isinstance(gap_mode, str):
             gap_mode = GapMode(gap_mode)
         self.gap_mode: GapMode = gap_mode
-        self.gap_threshold: Optional[float] = gap_threshold
+        self.gap_threshold: float | None = gap_threshold
 
         # Horizontal-axis scaling strategy
         if isinstance(x_scaling, str):
@@ -226,10 +221,10 @@ class StackedSpectralPanel(CompositePlot):
             self._xlim_end = float(np.nanmax(self.wave_data))
 
         #: Saved-line labels on/off; ``None`` follows the "Full Spectrum" view toggle.
-        self.show_saved_line_labels: Optional[bool] = None
+        self.show_saved_line_labels: bool | None = None
 
         # Explicit per-panel ranges override the automatic split (see set_panel_ranges).
-        self.panel_ranges: Optional[List[Tuple[float, float]]] = (
+        self.panel_ranges: list[tuple[float, float]] | None = (
             self._validate_panel_ranges(panel_ranges) if panel_ranges else None
         )
 
@@ -241,11 +236,11 @@ class StackedSpectralPanel(CompositePlot):
             self._figsize = (self.default_fig_width, self.row_height * len(self._panel_edges))
 
         # Storage: {row_index: list[SpectralPanel]}
-        self.panels: Dict[int, List[SpectralPanel]] = {}
+        self.panels: dict[int, list[SpectralPanel]] = {}
 
         # Backward-compatible per-row axes, filled by _create_cell: one Axes
         # per row, or a tuple of the row's axes for multi-axes cells.
-        self.subplots: Dict[int, Any] = {}
+        self.subplots: dict[int, Any] = {}
 
     # ------------------------------------------------------------------
     # Public data mutator (for interactive reuse)
@@ -254,9 +249,9 @@ class StackedSpectralPanel(CompositePlot):
         self,
         wave_data: np.ndarray,
         flux_data: np.ndarray,
-        molecules: Optional["MoleculeDict"] = None,
-        error_data: Optional[np.ndarray] = None,
-        wave_data_obs: Optional[np.ndarray] = None,
+        molecules: MoleculeDict | None = None,
+        error_data: np.ndarray | None = None,
+        wave_data_obs: np.ndarray | None = None,
     ) -> bool:
         """Replace the data arrays and recompute the panel layout.
 
@@ -298,7 +293,7 @@ class StackedSpectralPanel(CompositePlot):
     # ------------------------------------------------------------------
     def _compute_panel_layout(
         self,
-        step: Optional[float] = None,
+        step: float | None = None,
     ) -> None:
         """Compute :attr:`_panel_edges` and :attr:`_panel_ends`.
 
@@ -362,7 +357,7 @@ class StackedSpectralPanel(CompositePlot):
         start: float,
         end: float,
         n_panels: int,
-    ) -> Tuple[np.ndarray, np.ndarray]:
+    ) -> tuple[np.ndarray, np.ndarray]:
         """Return ``(edges, ends)`` placing boundaries at data-quantiles.
 
         Only *finite* flux values inside ``[start, end]`` are counted.
@@ -396,10 +391,10 @@ class StackedSpectralPanel(CompositePlot):
 
     @staticmethod
     def _validate_panel_ranges(
-        ranges: Sequence[Tuple[float, float]],
-    ) -> List[Tuple[float, float]]:
+        ranges: Sequence[tuple[float, float]],
+    ) -> list[tuple[float, float]]:
         """Return *ranges* as a list of float pairs, raising ``ValueError`` if any is invalid."""
-        result: List[Tuple[float, float]] = []
+        result: list[tuple[float, float]] = []
         for i, pair in enumerate(ranges, start=1):
             try:
                 lo, hi = (float(v) for v in pair)
@@ -414,7 +409,7 @@ class StackedSpectralPanel(CompositePlot):
 
     def set_panel_ranges(
         self,
-        ranges: Optional[Sequence[Tuple[float, float]]],
+        ranges: Sequence[tuple[float, float]] | None,
     ) -> None:
         """Show one panel per ``(start, end)`` in *ranges*, or ``None`` to restore the automatic split.
 
@@ -439,10 +434,10 @@ class StackedSpectralPanel(CompositePlot):
 
     def set_figure_size(
         self,
-        width: Optional[float] = None,
-        row_height: Optional[float] = None,
-        height: Optional[float] = None,
-    ) -> Tuple[float, float]:
+        width: float | None = None,
+        row_height: float | None = None,
+        height: float | None = None,
+    ) -> tuple[float, float]:
         """Override the figure width and/or height.
 
         Any argument may be omitted to keep its current value.  Setting
@@ -483,7 +478,7 @@ class StackedSpectralPanel(CompositePlot):
     # ------------------------------------------------------------------
     # CompositePlot abstract-method implementations
     # ------------------------------------------------------------------
-    def _build_layout(self) -> "GridSpec":
+    def _build_layout(self) -> GridSpec:
         """Create the outer ``GridSpec`` for the stacked rows.
 
         .. note::
@@ -517,7 +512,7 @@ class StackedSpectralPanel(CompositePlot):
             left=0.04, right=0.995, top=0.96, bottom=0.05,
         )
 
-    def _create_panels(self, layout: "GridSpec") -> None:
+    def _create_panels(self, layout: GridSpec) -> None:
         """Cell creation is handled by :meth:`_create_cell` inside
         :meth:`generate_plot`, which overrides the default
         :class:`CompositePlot` orchestration."""
@@ -531,9 +526,9 @@ class StackedSpectralPanel(CompositePlot):
         idx: int,
         xmin: float,
         xmax: float,
-        gs_slot: "SubplotSpec",
+        gs_slot: SubplotSpec,
         **kwargs,
-    ) -> List[SpectralPanel]:
+    ) -> list[SpectralPanel]:
         """Create and return one or more :class:`SpectralPanel` instances
         for a single cell (row) in the stacked figure.
 
@@ -565,7 +560,7 @@ class StackedSpectralPanel(CompositePlot):
     # ------------------------------------------------------------------
     # Shared building blocks for _create_cell
     # ------------------------------------------------------------------
-    def _panel_kwargs(self) -> Dict[str, Any]:
+    def _panel_kwargs(self) -> dict[str, Any]:
         """Keyword arguments every child panel shares with this plot (gap handling, x scaling, theme)."""
         return dict(
             gap_mode=self.gap_mode,
@@ -587,7 +582,7 @@ class StackedSpectralPanel(CompositePlot):
         ``line_list``, ...) are added to, or override, the shared data and
         :meth:`_panel_kwargs`.
         """
-        kw: Dict[str, Any] = dict(
+        kw: dict[str, Any] = dict(
             wave_data=self.wave_data,
             flux_data=self.flux_data,
             error_data=self.error_data,
@@ -598,21 +593,21 @@ class StackedSpectralPanel(CompositePlot):
         kw.update(panel_kw)
         return SpectrumPanel(xmin=xmin, xmax=xmax, ax=ax, **kw)
 
-    def _model_style_kwargs(self) -> Dict[str, Any]:
+    def _model_style_kwargs(self) -> dict[str, Any]:
         """The Full Spectrum model-line styling (``model_linewidth``, ``model_alpha``) from the theme."""
         return dict(
             model_linewidth=self._get_theme_value("full_spectrum_model_linewidth", 1.0),
             model_alpha=self._get_theme_value("full_spectrum_model_alpha", 0.8),
         )
 
-    def _summed_model_flux(self) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+    def _summed_model_flux(self) -> tuple[np.ndarray | None, np.ndarray | None]:
         """The visible molecules' summed model ``(wave, flux)``, or ``(None, None)``."""
         return summed_model_flux(self.molecules, self.wave_data_obs)
 
     # ------------------------------------------------------------------
     # Render hooks
     # ------------------------------------------------------------------
-    def _prepare_render(self) -> Dict[str, Any]:
+    def _prepare_render(self) -> dict[str, Any]:
         """Compute what every cell of a render shares, before the cells are created.
 
         Called once per :meth:`generate_plot`.  Subclasses build their
@@ -623,7 +618,7 @@ class StackedSpectralPanel(CompositePlot):
         """
         return {}
 
-    def _legend_entries(self) -> Optional[Tuple[List[str], List[str]]]:
+    def _legend_entries(self) -> tuple[list[str], list[str]] | None:
         """``(labels, colors)`` of the molecule color legend, or ``None`` for no legend.
 
         Called after the cells are rendered.  Empty lists remove an existing
@@ -632,19 +627,19 @@ class StackedSpectralPanel(CompositePlot):
         return None
 
     @property
-    def _legend_axes(self) -> Optional[Axes]:
+    def _legend_axes(self) -> Axes | None:
         """The axes that receive the molecule color legend: the first axes of the first rendered row."""
         if not self.panels:
             return None
         cell_panels = self.panels[min(self.panels)]
         return getattr(cell_panels[0], "ax", None) if cell_panels else None
 
-    def _build_legend(self, labels: List[str], colors: List[str]) -> None:
+    def _build_legend(self, labels: list[str], colors: list[str]) -> None:
         """Draw (or, with no *labels*, remove) the molecule color legend on :attr:`_legend_axes`."""
         legend_ax = self._legend_axes
         if legend_ax is None:
             return
-        kw: Dict[str, Any] = {}
+        kw: dict[str, Any] = {}
         if self.legend_fontsize is not None:
             kw["fontsize"] = self.legend_fontsize
         self.legend_strategy.build_legend(legend_ax, self.fig, labels, colors, **kw)
@@ -656,9 +651,9 @@ class StackedSpectralPanel(CompositePlot):
         is_bottom: bool = True,
         is_last: bool = False,
         x_nbins: int = 8,
-        y_nbins: Optional[int] = 6,
+        y_nbins: int | None = 6,
         y_labelsize: float = 7,
-        xlabel_fontsize: Optional[float] = None,
+        xlabel_fontsize: float | None = None,
     ) -> None:
         """Apply the stacked-figure tick styling to *ax*, one axes of a cell.
 
@@ -673,7 +668,7 @@ class StackedSpectralPanel(CompositePlot):
         if y_nbins is not None:
             ax.yaxis.set_major_locator(MaxNLocator(nbins=y_nbins, prune="both"))
         if is_bottom and is_last:
-            label_kw: Dict[str, Any] = {"color": self._get_theme_value("foreground", "black")}
+            label_kw: dict[str, Any] = {"color": self._get_theme_value("foreground", "black")}
             if xlabel_fontsize is not None:
                 label_kw["fontsize"] = xlabel_fontsize
             ax.set_xlabel(WAVELENGTH_LABEL, **label_kw)
@@ -684,7 +679,7 @@ class StackedSpectralPanel(CompositePlot):
     def _post_render_cell(
         self,
         idx: int,
-        cell_panels: List[SpectralPanel],
+        cell_panels: list[SpectralPanel],
         is_last: bool,
     ) -> None:
         """Finish a rendered cell: Y limits, axis styling, gap indicators, then annotations.
@@ -699,37 +694,35 @@ class StackedSpectralPanel(CompositePlot):
             self._draw_cell_gaps(cell_panels)
         self._annotate_cell(idx, cell_panels)
 
-    def _apply_cell_ylims(self, idx: int, cell_panels: List[SpectralPanel]) -> None:
+    def _apply_cell_ylims(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
         """Set the cell's Y limits.  Default: leave the panels' own."""
 
-    def _style_cell(self, cell_panels: List[SpectralPanel], is_last: bool) -> None:
+    def _style_cell(self, cell_panels: list[SpectralPanel], is_last: bool) -> None:
         """Tick locators and labels; the X label goes under the cell's bottom panel of the last row."""
         for p_idx, panel in enumerate(cell_panels):
             if panel.ax is not None:
                 self._style_cell_axes(panel.ax, is_bottom=(p_idx == len(cell_panels) - 1),
                                       is_last=is_last, xlabel_fontsize=8)
 
-    def _draw_cell_gaps(self, cell_panels: List[SpectralPanel]) -> None:
+    def _draw_cell_gaps(self, cell_panels: list[SpectralPanel]) -> None:
         for panel in cell_panels:
             panel.draw_gap_indicators()
 
-    def _annotate_cell(self, idx: int, cell_panels: List[SpectralPanel]) -> None:
+    def _annotate_cell(self, idx: int, cell_panels: list[SpectralPanel]) -> None:
         """Draw line annotations on the cell.  Default: none."""
 
     # ------------------------------------------------------------------
     # y-limit computation
     # ------------------------------------------------------------------
-    def _spectrum_ylim_fn(self, mask: np.ndarray) -> Tuple[float, float]:
+    def _spectrum_ylim_fn(self, mask: np.ndarray) -> tuple[float, float]:
         """One panel's limits from the observed flux under *mask* (see :func:`peak_ylim`)."""
         return peak_ylim(self.flux_data[mask], self.ymax_factor)
 
     def _compute_panel_ylims(
         self,
-        uniform: Optional[bool] = None,
-        ylim_fn: Optional[
-            Callable[[np.ndarray], Tuple[float, float]]
-        ] = None,
-    ) -> List[Tuple[float, float]]:
+        uniform: bool | None = None,
+        ylim_fn: Callable[[np.ndarray], tuple[float, float]] | None = None,
+    ) -> list[tuple[float, float]]:
         """Compute per-cell y-limits.
 
         Parameters
@@ -746,7 +739,7 @@ class StackedSpectralPanel(CompositePlot):
         if ylim_fn is None:
             ylim_fn = self._spectrum_ylim_fn
 
-        ylims: List[Tuple[float, float]] = []
+        ylims: list[tuple[float, float]] = []
         for idx, xlim_start in enumerate(self._panel_edges):
             panel_end = self._panel_ends[idx]
             mask = (self.wave_data >= xlim_start) & (
@@ -798,7 +791,7 @@ class StackedSpectralPanel(CompositePlot):
         self,
         line_data: Any,
         tag: str = "_islat_saved_line",
-        show_labels: Optional[bool] = None,
+        show_labels: bool | None = None,
     ) -> None:
         """Draw saved-line annotations on every panel that supports it.
 
@@ -830,7 +823,7 @@ class StackedSpectralPanel(CompositePlot):
 
     def set_cell_labels(
         self,
-        labels: Dict[int, str],
+        labels: dict[int, str],
     ) -> None:
         """Assign text labels to specific cells (rows).
 
@@ -851,7 +844,7 @@ class StackedSpectralPanel(CompositePlot):
 
     def set_panel_labels(
         self,
-        labels: Dict[Tuple[int, int], str],
+        labels: dict[tuple[int, int], str],
     ) -> None:
         """Assign text labels to specific sub-panels within cells.
 
@@ -866,7 +859,7 @@ class StackedSpectralPanel(CompositePlot):
 
     def _apply_cell_labels(
         self,
-        labels: Dict[int, str],
+        labels: dict[int, str],
     ) -> None:
         """Render cell labels on the first panel of each labelled cell."""
         for cell_idx, lbl in labels.items():
@@ -877,7 +870,7 @@ class StackedSpectralPanel(CompositePlot):
 
     def _apply_panel_labels(
         self,
-        labels: Dict[Tuple[int, int], str],
+        labels: dict[tuple[int, int], str],
     ) -> None:
         """Render labels on individual sub-panels."""
         for (cell_idx, panel_idx), lbl in labels.items():
@@ -888,7 +881,7 @@ class StackedSpectralPanel(CompositePlot):
                 cell_panels[panel_idx].ax, lbl, f"{self._LABEL_TAG}_{cell_idx}_{panel_idx}",
             )
 
-    def _draw_corner_label(self, ax: Optional[Axes], lbl: str, tag: str) -> None:
+    def _draw_corner_label(self, ax: Axes | None, lbl: str, tag: str) -> None:
         """Replace the label tagged *tag* on *ax* with *lbl*, in the top-left corner."""
         if ax is None:
             return
@@ -934,7 +927,7 @@ class StackedSpectralPanel(CompositePlot):
 
     def _active_panel_edges(
         self,
-    ) -> Tuple[List[int], np.ndarray]:
+    ) -> tuple[list[int], np.ndarray]:
         """Return the indices and edges of cells that have data.
 
         When :attr:`gap_mode` is not ``SKIP`` this returns all cells.
@@ -949,7 +942,7 @@ class StackedSpectralPanel(CompositePlot):
         if self.gap_mode is not GapMode.SKIP:
             return list(range(len(self._panel_edges))), self._panel_edges
 
-        active_idx: List[int] = []
+        active_idx: list[int] = []
         for i, edge in enumerate(self._panel_edges):
             xmin = edge
             xmax = self._panel_ends[i]
@@ -1058,8 +1051,8 @@ class StackedSpectralPanel(CompositePlot):
         fg = self._get_theme_value("foreground", "black")
 
         # Map from active row position -> original cell index.
-        prev_bottom_ax: Optional[Axes] = None
-        prev_original_idx: Optional[int] = None
+        prev_bottom_ax: Axes | None = None
+        prev_original_idx: int | None = None
 
         for row_pos, orig_idx in enumerate(active_indices):
             is_last = row_pos == n_active - 1
@@ -1119,10 +1112,10 @@ class StackedSpectralPanel(CompositePlot):
         other: StackedSpectralPanel,
         *,
         hspace: float = 0.25,
-        row_height: Optional[float] = None,
-        figsize: Optional[Tuple[float, float]] = None,
-        labels: Optional[Tuple[str, str]] = None,
-    ) -> "CompositeStackedPanel":
+        row_height: float | None = None,
+        figsize: tuple[float, float] | None = None,
+        labels: tuple[str, str] | None = None,
+    ) -> CompositeStackedPanel:
         """Combine two stacked-spectral plots into a single new panel.
 
         Cells from *other* are paired with cells from *self* by
@@ -1184,7 +1177,7 @@ class StackedSpectralPanel(CompositePlot):
             labels=labels,
         )
 
-    def __add__(self, other: StackedSpectralPanel) -> "CompositeStackedPanel":
+    def __add__(self, other: StackedSpectralPanel) -> CompositeStackedPanel:
         """Syntactic sugar: ``plot_a + plot_b`` = ``plot_a.stack_with(plot_b)``."""
         if not isinstance(other, StackedSpectralPanel):
             return NotImplemented
@@ -1193,7 +1186,7 @@ class StackedSpectralPanel(CompositePlot):
 # ======================================================================
 # Helper – extract the kwargs that _create_cell expects
 # ======================================================================
-def _extract_cell_kwargs(ssp: StackedSpectralPanel) -> Dict[str, Any]:
+def _extract_cell_kwargs(ssp: StackedSpectralPanel) -> dict[str, Any]:
     """Collect the keyword arguments a concrete subclass passes to
     ``_create_cell`` during its ``generate_plot`` override.
 
@@ -1202,7 +1195,7 @@ def _extract_cell_kwargs(ssp: StackedSpectralPanel) -> Dict[str, Any]:
     summed spectrum arrays.  For unknown subclasses we return an empty
     dict - callers can always extend this function.
     """
-    kw: Dict[str, Any] = {}
+    kw: dict[str, Any] = {}
 
     # FullSpectrumPlot forwards mol_cache, summed_wave, summed_flux.
     if hasattr(ssp, "_build_mol_cache"):

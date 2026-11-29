@@ -20,7 +20,7 @@ Renders the optical-depth profile τ(λ) for one or more molecules on a single a
 Used both as a standalone single-panel plot and as the cell type created by :class:`OpticalDepthSpectrumPlot`.
 """
 import warnings
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING, Optional
 
 import numpy as np
 from matplotlib.axes import Axes
@@ -37,7 +37,7 @@ TOTAL_TAU_TAG = "_islat_total_tau"
 #: Attribute tagging the per-line τ stems drawn in ``"stem"`` mode.
 TAU_STEM_TAG = "_islat_tau_stem"
 #: Y limits of the ``"fraction"`` mode (shares lie in [0, 1]; a little headroom keeps the top edge visible).
-FRACTION_YLIM: Tuple[float, float] = (0.0, 1.05)
+FRACTION_YLIM: tuple[float, float] = (0.0, 1.05)
 #: Axis labels of the ``"fraction"`` mode (full and short, for stacked sub-panels).
 FRACTION_YLABEL = "Fraction of total τ"
 FRACTION_YLABEL_SHORT = r"$\tau_i/\tau$"
@@ -58,8 +58,8 @@ def tau_normalization(display_mode: str) -> str:
     return "area" if display_mode == "density" else "peak"
 
 
-def tau_ylim(cache: List, xmin: float, xmax: float, *, stacked: bool = False,
-             log_scale: bool = False, tau_floor: float = 0.0) -> Tuple[float, float]:
+def tau_ylim(cache: list, xmin: float, xmax: float, *, stacked: bool = False,
+             log_scale: bool = False, tau_floor: float = 0.0) -> tuple[float, float]:
     """Y limits for the ``(wave, tau, ...)`` traces of *cache* in [*xmin*, *xmax*].
 
     The top follows the tallest trace, or the traces' sum when they are
@@ -143,17 +143,17 @@ class OpticalDepthPanel(SpectralPanel):
         flux_data: np.ndarray,
         xmin: float,
         xmax: float,
-        error_data: Optional[np.ndarray] = None,
+        error_data: np.ndarray | None = None,
         molecules: Optional["MoleculeDict"] = None,
         molecule: Optional["Molecule"] = None,
-        mol_tau_cache: Optional[List[tuple]] = None,
+        mol_tau_cache: list[tuple] | None = None,
         display_mode: str = "profile",
         log_scale: bool = False,
         show_total: bool = True,
         stacked_fill: bool = True,
         tau_floor: float = 1e-10,
         fraction_min_tau: float = 1e-6,
-        ax: Optional[Axes] = None,
+        ax: Axes | None = None,
         **kwargs,
     ):
         super().__init__(
@@ -166,8 +166,8 @@ class OpticalDepthPanel(SpectralPanel):
             ax=ax,
             **kwargs,
         )
-        self.molecule: Optional["Molecule"] = molecule
-        self.mol_tau_cache: List[tuple] = mol_tau_cache or []
+        self.molecule: Molecule | None = molecule
+        self.mol_tau_cache: list[tuple] = mol_tau_cache or []
         self.display_mode = display_mode
         self.log_scale = log_scale
         self.show_total = show_total
@@ -235,7 +235,7 @@ class OpticalDepthPanel(SpectralPanel):
     # ------------------------------------------------------------------
     # Profile and density modes
     # ------------------------------------------------------------------
-    def _render_profile(self, ax: Axes, xr: Tuple[float, float]) -> None:
+    def _render_profile(self, ax: Axes, xr: tuple[float, float]) -> None:
         """Render the cached profiles (τ, or τ per μm in ``"density"`` mode) with stacked fills."""
         entries = self.mol_tau_cache
         if not entries:
@@ -301,8 +301,8 @@ class OpticalDepthPanel(SpectralPanel):
     # ------------------------------------------------------------------
     def compute_fractional_shares(
         self,
-        xr: Optional[Tuple[float, float]] = None,
-    ) -> Tuple[np.ndarray, List[tuple]]:
+        xr: tuple[float, float] | None = None,
+    ) -> tuple[np.ndarray, list[tuple]]:
         """Return each molecule's share of the total convolved τ per pixel.
 
         The pixels are those of the first molecule's τ grid within *xr*
@@ -350,7 +350,7 @@ class OpticalDepthPanel(SpectralPanel):
         ]
         return lam, shares
 
-    def _render_fraction(self, ax: Axes, xr: Tuple[float, float]) -> None:
+    def _render_fraction(self, ax: Axes, xr: tuple[float, float]) -> None:
         """Render each molecule's share of the total τ (stacked to 1, or one line each)."""
         lam, shares = self.compute_fractional_shares(xr)
         if lam.size == 0:
@@ -378,7 +378,7 @@ class OpticalDepthPanel(SpectralPanel):
     # ------------------------------------------------------------------
     # Stem mode
     # ------------------------------------------------------------------
-    def _render_stem(self, ax: Axes, xr: Tuple[float, float]) -> None:
+    def _render_stem(self, ax: Axes, xr: tuple[float, float]) -> None:
         """Render per-line τ as vertical lines."""
         molecules_to_plot: list = []
 
@@ -436,7 +436,7 @@ class OpticalDepthPanel(SpectralPanel):
         return peak
 
     # ------------------------------------------------------------------
-    def compute_ylim(self, ymax_factor: float = 0.2) -> Tuple[float, float]:
+    def compute_ylim(self, ymax_factor: float = 0.2) -> tuple[float, float]:
         """Compute appropriate y-limits for the optical-depth panel (see :func:`tau_ylim`)."""
         if self.display_mode == "fraction":
             return FRACTION_YLIM

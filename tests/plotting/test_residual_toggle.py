@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Tests for the residual-toggle feature.
 
 Validates the end-to-end flow that lets users switch between

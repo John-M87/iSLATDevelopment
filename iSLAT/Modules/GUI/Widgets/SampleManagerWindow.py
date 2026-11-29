@@ -22,7 +22,7 @@ import os
 import platform
 import tkinter as tk
 import tkinter.ttk as ttk
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, Any
 
 from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 from iSLAT.Modules.GUI.TrackpadNavigation import bind_touchpad_scroll
@@ -30,7 +30,7 @@ from iSLAT.Modules.GUI.TrackpadNavigation import bind_touchpad_scroll
 if TYPE_CHECKING:
     pass
 
-def load_global_override_fields() -> Dict[str, Dict[str, Any]]:
+def load_global_override_fields() -> dict[str, dict[str, Any]]:
     """Return the overridable global fields from ControlPanelFields.json.
 
     Only entries that define a ``property`` (the attribute name on
@@ -50,7 +50,7 @@ def load_global_override_fields() -> Dict[str, Dict[str, Any]]:
         if not key.startswith("_") and isinstance(cfg, dict) and cfg.get("property")
     }
 
-def parse_override_value(text: str) -> Tuple[Optional[float], bool]:
+def parse_override_value(text: str) -> tuple[float | None, bool]:
     """Parse an override entry string.
 
     Returns ``(value, valid)``.  A blank string means "no override" and
@@ -74,7 +74,7 @@ def format_override_value(value: Any, fmt: str = "{:.6g}") -> str:
 class SampleManagerWindow:
     """Singleton popout window that manages the spectrum sample."""
     # Class-level registry: one window per (islat instance id)
-    _instances: Dict[int, "SampleManagerWindow"] = {}
+    _instances: dict[int, SampleManagerWindow] = {}
     # ------------------------------------------------------------------
     # Public factory
     # ------------------------------------------------------------------
@@ -83,8 +83,8 @@ class SampleManagerWindow:
         cls,
         parent: tk.Widget,
         islat: Any,
-        theme: Optional[Dict[str, Any]] = None,
-    ) -> "SampleManagerWindow":
+        theme: dict[str, Any] | None = None,
+    ) -> SampleManagerWindow:
         """Open (or raise) the sample manager for *islat*.
 
         Parameters
@@ -119,7 +119,7 @@ class SampleManagerWindow:
         self,
         parent: tk.Widget,
         islat: Any,
-        theme: Dict[str, Any],
+        theme: dict[str, Any],
     ) -> None:
         self._islat = islat
         self._theme = theme
@@ -136,11 +136,11 @@ class SampleManagerWindow:
         )
 
         # Per row: (outer frame, top row, name label, radio button, their normal bg).
-        self._row_widgets: List[Tuple[tk.Frame, tk.Frame, tk.Label, tk.Radiobutton, str]] = []
+        self._row_widgets: list[tuple[tk.Frame, tk.Frame, tk.Label, tk.Radiobutton, str]] = []
         self._sized = False  # the window is sized to its rows once, then left to the user
-        self._expanded: Set[str] = set()  # spectrum paths with open override editor
-        self._ovr_buttons: Dict[str, ttk.Button] = {}
-        self._fields: Dict[str, Dict[str, Any]] = load_global_override_fields()
+        self._expanded: set[str] = set()  # spectrum paths with open override editor
+        self._ovr_buttons: dict[str, ttk.Button] = {}
+        self._fields: dict[str, dict[str, Any]] = load_global_override_fields()
 
         self._build_ui()
         self._rebuild_rows()
@@ -218,7 +218,7 @@ class SampleManagerWindow:
         self._row_widgets.clear()
 
         islat = self._islat
-        sample: List[str] = list(getattr(islat, "sample_spectra", []))
+        sample: list[str] = list(getattr(islat, "sample_spectra", []))
         cur_idx: int = int(getattr(islat, "sample_spectra_index", 0))
         params: dict = getattr(islat, "sample_spectra_params", {})
         overrides_map: dict = getattr(islat, "sample_spectra_overrides", {})
@@ -229,7 +229,7 @@ class SampleManagerWindow:
 
         for idx, path in enumerate(sample):
             name = os.path.basename(path)
-            param_path: Optional[str] = params.get(path)
+            param_path: str | None = params.get(path)
 
             # outer container for this spectrum entry
             outer = tk.Frame(self._rows_frame)
@@ -298,7 +298,7 @@ class SampleManagerWindow:
             clear_btn.pack(side="right", padx=(2, 0))
 
             # overrides row: toggle button + summary + optional inline editor
-            ovr: Dict[str, Any] = overrides_map.get(path, {}) or {}
+            ovr: dict[str, Any] = overrides_map.get(path, {}) or {}
             ovr_row = tk.Frame(outer)
             ovr_row.pack(fill="x", padx=(28, 2), pady=(0, 2))
 
@@ -372,7 +372,7 @@ class SampleManagerWindow:
             rb.configure(bg=bg, activebackground=bg)
 
     def _build_override_editor(
-        self, parent: tk.Frame, path: str, ovr: Dict[str, Any]
+        self, parent: tk.Frame, path: str, ovr: dict[str, Any]
     ) -> None:
         """Create one labelled entry per global field inside *parent*."""
         for key, cfg in self._fields.items():
@@ -435,7 +435,7 @@ class SampleManagerWindow:
             islat.remove_sample_spectrum(idx)
         else:
             # Fallback for older iSLAT instances
-            sample: List[str] = list(getattr(islat, "sample_spectra", []))
+            sample: list[str] = list(getattr(islat, "sample_spectra", []))
             if not sample or idx >= len(sample):
                 return
             removed = sample.pop(idx)
@@ -510,7 +510,7 @@ class SampleManagerWindow:
 
         islat = self._islat
         overrides_map: dict = getattr(islat, "sample_spectra_overrides", {})
-        ovr: Dict[str, Any] = overrides_map.get(spectrum_path, {})
+        ovr: dict[str, Any] = overrides_map.get(spectrum_path, {})
 
         changed = False
         if value is None:
@@ -546,7 +546,7 @@ class SampleManagerWindow:
     def _is_active_path(self, spectrum_path: str) -> bool:
         """Return True when *spectrum_path* is the active sample entry."""
         islat = self._islat
-        sample: List[str] = list(getattr(islat, "sample_spectra", []))
+        sample: list[str] = list(getattr(islat, "sample_spectra", []))
         cur: int = int(getattr(islat, "sample_spectra_index", 0))
         return bool(sample) and 0 <= cur < len(sample) and sample[cur] == spectrum_path
 

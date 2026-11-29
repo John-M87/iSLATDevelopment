@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Integration tests that combine multiple data types, plus helper and edge-case tests."""
 
 import numpy as np

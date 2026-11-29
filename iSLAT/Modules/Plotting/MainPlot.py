@@ -2,7 +2,8 @@ import matplotlib
 
 matplotlib.use("TkAgg")
 import weakref
-from typing import TYPE_CHECKING, Callable, List, Optional, Tuple
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -163,7 +164,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         # window) that follow model changes like the active view does.  Held
         # by weak reference so a window that closes without detaching cannot
         # keep its view alive.  See attach_view.
-        self._attached_views: List[weakref.ref] = []
+        self._attached_views: list[weakref.ref] = []
 
         # --- ControlBus: central registry for surface-agnostic UI controls ---
         # Surfaces (ControlPanelSurface, TopBarSurface, ViewsMenuSurface) are registered by GUI.create_window()
@@ -250,12 +251,12 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         self.toggle_state["y_autoscale_source"] = "model" if str(value).lower() == "model" else "data"
 
     @property
-    def y_data_sync(self) -> Optional[str]:
+    def y_data_sync(self) -> str | None:
         """``"global"``, ``"view"`` or ``"panel"`` while auto-scale syncs to the data's min / max, else ``None``."""
         return normalize_y_data_sync(self.toggle_state.get("y_data_sync"))
 
     @y_data_sync.setter
-    def y_data_sync(self, value: Optional[str]) -> None:
+    def y_data_sync(self, value: str | None) -> None:
         self.toggle_state["y_data_sync"] = normalize_y_data_sync(value)
 
     @property
@@ -532,7 +533,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         self.ax1.set_ylim(*auto)
         return True
 
-    def get_y_limits(self) -> Tuple[float, float]:
+    def get_y_limits(self) -> tuple[float, float]:
         """Return the active view's current ``(ymin, ymax)`` (main-plot axes as fallback)."""
         view = self._y_policy_view()
         if view is not None:
@@ -582,7 +583,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             self.apply_y_limits(autoscale_now=True)
             self._draw_active_view()
 
-    def set_y_data_sync(self, scope: Optional[str]) -> None:
+    def set_y_data_sync(self, scope: str | None) -> None:
         """Sync the Y axes to the observed data's exact min / max, or stop syncing.
 
         *scope* is ``"global"`` (the whole spectrum), ``"view"`` (the data
@@ -602,7 +603,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             self.apply_y_limits(autoscale_now=True)
             self._draw_active_view()
 
-    def get_data_y_range(self, scope: str = "global") -> Optional[Tuple[float, float]]:
+    def get_data_y_range(self, scope: str = "global") -> tuple[float, float] | None:
         """The observed data's exact ``(min, max)`` in the active view for *scope*.
 
         ``"global"`` covers the whole spectrum and ``"view"`` the visible
@@ -632,8 +633,8 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
 
     def set_y_limits(
         self,
-        ymin: Optional[float] = None,
-        ymax: Optional[float] = None,
+        ymin: float | None = None,
+        ymax: float | None = None,
     ) -> None:
         """Pin the Y axes to specific values.
 
@@ -654,7 +655,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
     # ------------------------------------------------------------------
     # Observed-data visibility
     # ------------------------------------------------------------------
-    def toggle_observed_data(self, visible: Optional[bool] = None) -> None:
+    def toggle_observed_data(self, visible: bool | None = None) -> None:
         """Show or hide the observed spectrum on the active view.
 
         Parameters
@@ -761,7 +762,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         ]
 
     @property
-    def attached_views(self) -> List[PlotView]:
+    def attached_views(self) -> list[PlotView]:
         """The attached views that still exist, in the order they were attached."""
         refs = getattr(self, '_attached_views', None)
         if refs is None:  # built without __init__ (lightweight tests)
@@ -771,7 +772,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             self._attached_views = [ref for ref in refs if ref() is not None]
         return [v for v in views if v is not None]
 
-    def _dispatch_model_event(self, call: Callable[[PlotView, Optional[Tuple[float, float]]], None]) -> None:
+    def _dispatch_model_event(self, call: Callable[[PlotView, tuple[float, float] | None], None]) -> None:
         """Run ``call(view, selection)`` for the active view, then every attached view.
 
         *selection* is the selection of the view's own plot manager (the
@@ -912,7 +913,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
     # ------------------------------------------------------------------
     def get_molecule_line_data(
         self, molecule: 'Molecule', xmin: float, xmax: float,
-    ) -> List[Tuple['MoleculeLine', float, Optional[float]]]:
+    ) -> list[tuple['MoleculeLine', float, float | None]]:
         """
         Get molecule lines in a wavelength range.
 
@@ -971,7 +972,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
         self.active_view.clear_selection()
         return
 
-    def toggle_atomic_lines(self, show: Optional[bool] = None) -> None:
+    def toggle_atomic_lines(self, show: bool | None = None) -> None:
         """
         Toggle atomic line annotations on the active view.
 
@@ -987,7 +988,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             self.atomic_toggle = show
         self.active_view.toggle_atomic_lines(self.atomic_toggle)
 
-    def toggle_saved_lines(self, show: Optional[bool] = None, loaded_lines=None) -> None:
+    def toggle_saved_lines(self, show: bool | None = None, loaded_lines=None) -> None:
         """
         Toggle saved-line annotations on the active view.
 
@@ -1369,7 +1370,7 @@ class iSLATPlot(WavelengthMarkerStoreMixin):
             f"toggle_three_panel: active view \u2192 '{self.active_view_name}'",
         )
 
-    def open_three_panel(self, xmin: Optional[float] = None, xmax: Optional[float] = None) -> None:
+    def open_three_panel(self, xmin: float | None = None, xmax: float | None = None) -> None:
         """Switch to Three Panel (remembering the view to toggle back to), showing [*xmin*, *xmax*] if given."""
         if self.active_view_name != "Three Panel":
             self._pre_threepanel_view_name = self.active_view_name

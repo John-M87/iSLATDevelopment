@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """CachedConstrainedLayoutEngine: constrained layout only when its inputs change.
 
 A cheap key (texts and settings) is checked on every draw; only when it changed

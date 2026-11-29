@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Regression: a model window holding exactly one line.
 
 ``Intensity`` used ``squeeze()`` to drop the single-condition axis, which also

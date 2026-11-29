@@ -46,7 +46,7 @@ import math
 import os
 import warnings
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
 import numpy as np
 
@@ -90,7 +90,7 @@ class FitParameter:
     """
     name: str
     initial_value: float
-    bounds: Tuple[float, float] = (-math.inf, math.inf)
+    bounds: tuple[float, float] = (-math.inf, math.inf)
     log_scale: bool = False
 
     @property
@@ -102,7 +102,7 @@ class FitParameter:
         """Convert from internal optimizer space to physical value."""
         return 10.0 ** internal_value if self.log_scale else internal_value
 
-    def internal_bounds(self) -> Tuple[float, float]:
+    def internal_bounds(self) -> tuple[float, float]:
         """Bounds in the optimizer's internal (log or linear) space."""
         lo, hi = self.bounds
         if self.log_scale:
@@ -137,7 +137,7 @@ class FitResult:
     n_free_params : int
         Number of fitted parameters.
     """
-    parameters: Dict[str, float]
+    parameters: dict[str, float]
     chi2_final: float
     iterations: int
     function_calls: int
@@ -174,7 +174,7 @@ class FitResult:
 # ---------------------------------------------------------------------------
 # Default fit-parameter set
 # ---------------------------------------------------------------------------
-_DEFAULT_FIT_PARAMETERS: List[FitParameter] = [
+_DEFAULT_FIT_PARAMETERS: list[FitParameter] = [
     FitParameter('temp',   500.0, (10.0,  5000.0), log_scale=False),
     FitParameter('n_mol',  1e17,  (1e12,  1e25),   log_scale=True),
     FitParameter('radius', 1.0,   (0.01, 1000.0), log_scale=False),
@@ -209,15 +209,15 @@ class _SlabPipeline:
     """
     def __init__(
         self,
-        source: Union[Molecule, Intensity, MoleculeLineList, Spectrum],
+        source: Molecule | Intensity | MoleculeLineList | Spectrum,
     ) -> None:
         self.source = source
-        self._intensity: Optional[Intensity] = None
-        self._spectrum: Optional[Spectrum] = None
+        self._intensity: Intensity | None = None
+        self._spectrum: Spectrum | None = None
 
         if isinstance(source, Molecule):
             self.input_type = 'molecule'
-            self._line_list: Optional[MoleculeLineList] = source.lines
+            self._line_list: MoleculeLineList | None = source.lines
         elif isinstance(source, Intensity):
             self.input_type = 'intensity'
             self._line_list = source._molecule  # MoleculeLineList via private attr
@@ -233,7 +233,7 @@ class _SlabPipeline:
                 "Expected Molecule, Intensity, MoleculeLineList, or Spectrum."
             )
 
-        self.source_defaults: Dict[str, float] = self._extract_source_defaults(source)
+        self.source_defaults: dict[str, float] = self._extract_source_defaults(source)
 
     # ------------------------------------------------------------------
     # Source name helper
@@ -251,8 +251,8 @@ class _SlabPipeline:
     # ------------------------------------------------------------------
     # Default-value extraction from source
     # ------------------------------------------------------------------
-    def _extract_source_defaults(self, source) -> Dict[str, Any]:
-        defaults: Dict[str, Any] = {
+    def _extract_source_defaults(self, source) -> dict[str, Any]:
+        defaults: dict[str, Any] = {
             'temp':             500.0,
             'n_mol':            1e17,
             'radius':           1.0,
@@ -293,7 +293,7 @@ class _SlabPipeline:
             raise ValueError("Cannot build Intensity: no line list available.")
         return Intensity(self._line_list)
 
-    def _build_spectrum(self, config: Dict[str, float]) -> Spectrum:
+    def _build_spectrum(self, config: dict[str, float]) -> Spectrum:
         return Spectrum(
             lam_min=config['min_wavelength'],
             lam_max=config['max_wavelength'],
@@ -309,8 +309,8 @@ class _SlabPipeline:
     # ------------------------------------------------------------------
     def evaluate(
         self,
-        param_values: Dict[str, Any],
-        config: Dict[str, Any],
+        param_values: dict[str, Any],
+        config: dict[str, Any],
     ) -> Spectrum:
         """Apply *param_values* and return the populated ``Spectrum``.
 
@@ -356,9 +356,9 @@ class SlabModel:
     def __init__(
         self,
         output_folder=None,
-        source: Union[Molecule, Intensity, MoleculeLineList, Spectrum, None] = None,
+        source: Molecule | Intensity | MoleculeLineList | Spectrum | None = None,
         data_field=None,
-        fit_parameters: Optional[List[FitParameter]] = None,
+        fit_parameters: list[FitParameter] | None = None,
         *,
         mol_object=None,   # deprecated alias for source
         **kwargs,
@@ -417,13 +417,13 @@ class SlabModel:
         )
 
         # --- pipeline (None source is allowed for chi-squared-only usage) ---
-        self._pipeline: Optional[_SlabPipeline] = None
+        self._pipeline: _SlabPipeline | None = None
         if source is not None:
             self._pipeline = _SlabPipeline(source)
 
         # --- spectral config: source defaults -> kwargs overrides ---
         src_defs = self._pipeline.source_defaults if self._pipeline else {}
-        self._config: Dict[str, Any] = {
+        self._config: dict[str, Any] = {
             'temp':             src_defs.get('temp',             500.0),
             'n_mol':            src_defs.get('n_mol',            1e17),
             'radius':           src_defs.get('radius',           1.0),
@@ -452,7 +452,7 @@ class SlabModel:
 
         # --- fit parameter list (seeded from config defaults) ---
         if fit_parameters is not None:
-            self._fit_params: List[FitParameter] = list(fit_parameters)
+            self._fit_params: list[FitParameter] = list(fit_parameters)
         else:
             self._fit_params = self._make_default_fit_params()
 
@@ -474,7 +474,7 @@ class SlabModel:
     # ------------------------------------------------------------------
     # Default fit-parameter construction
     # ------------------------------------------------------------------
-    def _make_default_fit_params(self) -> List[FitParameter]:
+    def _make_default_fit_params(self) -> list[FitParameter]:
         """Return the default [temp, n_mol, radius] list seeded from config."""
         #return _DEFAULT_FIT_PARAMETERS
         return [
@@ -495,7 +495,7 @@ class SlabModel:
         chi2_input_file: str,
         output_folder=None,
         **kwargs,
-    ) -> 'SlabModel':
+    ) -> SlabModel:
         """Construct from a :class:`~iSLAT.Modules.DataTypes.Molecule.Molecule`."""
         return cls(
             output_folder=output_folder or str(line_saves_file_path),
@@ -511,7 +511,7 @@ class SlabModel:
         chi2_input_file: str,
         output_folder=None,
         **kwargs,
-    ) -> 'SlabModel':
+    ) -> SlabModel:
         """Construct from an :class:`~iSLAT.Modules.DataTypes.Intensity` object."""
         return cls(
             output_folder=output_folder or str(line_saves_file_path),
@@ -527,7 +527,7 @@ class SlabModel:
         chi2_input_file: str,
         output_folder=None,
         **kwargs,
-    ) -> 'SlabModel':
+    ) -> SlabModel:
         """Construct from a :class:`~iSLAT.Modules.DataTypes.MoleculeLineList`."""
         return cls(
             output_folder=output_folder or str(line_saves_file_path),
@@ -543,7 +543,7 @@ class SlabModel:
         chi2_input_file: str,
         output_folder=None,
         **kwargs,
-    ) -> 'SlabModel':
+    ) -> SlabModel:
         """Construct from a pre-built :class:`~iSLAT.Modules.DataTypes.Spectrum`.
 
         Only chi-squared evaluation is possible; calling :meth:`fit` raises
@@ -563,24 +563,24 @@ class SlabModel:
         self,
         name: str,
         initial_value: float,
-        bounds: Tuple[float, float] = (-math.inf, math.inf),
+        bounds: tuple[float, float] = (-math.inf, math.inf),
         log_scale: bool = False,
-    ) -> 'SlabModel':
+    ) -> SlabModel:
         """Append a new :class:`FitParameter`.  Returns *self* for chaining."""
         self._fit_params.append(FitParameter(name, initial_value, bounds, log_scale))
         return self
 
-    def set_fit_parameters(self, params: List[FitParameter]) -> 'SlabModel':
+    def set_fit_parameters(self, params: list[FitParameter]) -> SlabModel:
         """Replace the current parameter list.  Returns *self* for chaining."""
         self._fit_params = list(params)
         return self
 
-    def reset_fit_parameters(self) -> 'SlabModel':
+    def reset_fit_parameters(self) -> SlabModel:
         """Restore the default ``[temp, n_mol, radius]`` list.  Returns *self*."""
         self._fit_params = self._make_default_fit_params()
         return self
 
-    def remove_fit_parameter(self, name: str) -> 'SlabModel':
+    def remove_fit_parameter(self, name: str) -> SlabModel:
         """Remove a parameter by name.  Returns *self* for chaining."""
         self._fit_params = [p for p in self._fit_params if p.name != name]
         return self
@@ -621,7 +621,7 @@ class SlabModel:
     # ------------------------------------------------------------------
     def fit(
         self,
-        initial_overrides: Optional[Dict[str, Any]] = None,
+        initial_overrides: dict[str, Any] | None = None,
     ) -> FitResult:
         """Fit the slab model parameters using ``scipy.optimize.minimize``.
 
@@ -786,7 +786,7 @@ class SlabModel:
             "fit_parameters() is deprecated. Use fit() instead.",
             DeprecationWarning, stacklevel=2,
         )
-        overrides: Dict[str, Any] = {}
+        overrides: dict[str, Any] = {}
         if start_t is not None:
             overrides['temp'] = start_t
         if start_n_mol is not None:
@@ -806,7 +806,7 @@ class SlabModel:
             self.update_source_parameters(fitted_params)
             return
         # Legacy dict — map old key names to FitResult
-        params: Dict[str, float] = {}
+        params: dict[str, float] = {}
         if 'temperature' in fitted_params:
             params['temp'] = fitted_params['temperature']
         for key in ('n_mol', 'radius'):
@@ -826,8 +826,8 @@ class SlabModel:
     # ------------------------------------------------------------------
     def save_results(
         self,
-        result: Union[FitResult, dict],
-        filename: Optional[str] = None,
+        result: FitResult | dict,
+        filename: str | None = None,
         format: str = "json",
     ) -> str:
         """Save fitting results to a file.

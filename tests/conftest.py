@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """
 Shared fixtures for iSLAT DataTypes unit tests.
 """
@@ -9,7 +8,6 @@ import time
 import tkinter
 
 import pytest
-
 
 # On some Windows setups tkinter.Tk() intermittently raises TclError
 # ("Can't find a usable tk.tcl") even though the Tk library files exist.

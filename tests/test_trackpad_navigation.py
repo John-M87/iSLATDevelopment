@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Trackpad navigation: two-finger pan, pinch / Ctrl+scroll zoom, touchpad scrolling of frames.
 
 Real gestures cannot be produced in a test (and synthetic ``<TouchpadScroll>``
