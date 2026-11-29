@@ -470,13 +470,14 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         mean_wavelength = (self.wavelength_range[0] + self.wavelength_range[1]) / 2.0
 
         # ------------------------------------------------------------------
-        # Build the instrumental profile object, then delegate the quadrature
-        # combination with Keplerian FWHM to Spectrum.build_R_func.
+        # Instrumental profile combined with the Keplerian FWHM in quadrature.
         # ------------------------------------------------------------------
-        from iSLAT.Modules.DataProcessing.InstrumentalProfiles import PROFILE_REGISTRY, ConstantProfile
+        from iSLAT.Modules.DataProcessing.InstrumentalProfiles.broadening import (
+            effective_R_func,
+            make_profile,
+        )
         profile_key = self._instrumental_profile_key or 'constant'
-        profile_cls = PROFILE_REGISTRY.get(profile_key, ConstantProfile)
-        profile = profile_cls(self._fwhm) if profile_key == 'constant' else profile_cls()
+        profile = make_profile(profile_key, self._fwhm)
         self._profile = profile  # Store for potential future use
 
         kep_fwhm_kms = self._keplerian_fwhm
@@ -489,8 +490,8 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
             R_func = None
             rep_fwhm_kms = self._fwhm
         else:
-            # General path: Spectrum owns the quadrature + fallback logic
-            R_func = Spectrum.build_R_func(profile, kep_fwhm_kms, self._fwhm)
+            # General path: wavelength-dependent R
+            R_func = effective_R_func(profile, kep_fwhm_kms, self._fwhm)
 
             # Representative scalar R at the mean wavelength (used to size the grid)
             R_at_mean = float(np.atleast_1d(np.asarray(R_func(np.array([mean_wavelength]))))[0])

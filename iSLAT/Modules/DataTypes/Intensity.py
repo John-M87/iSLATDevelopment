@@ -1599,33 +1599,8 @@ class Intensity(WavelengthRangeMixin):
         fwhm_convolved_kms:    np.ndarray | None = None
         if molecule is not None and len(wavelength) > 0:
             try:
-                from iSLAT.Modules.DataProcessing.InstrumentalProfiles import (
-                    PROFILE_REGISTRY,
-                    ConstantProfile,
-                )
-                profile_key = (
-                    getattr(molecule, "instrumental_profile_key", "constant") or "constant"
-                )
-                profile_cls = PROFILE_REGISTRY.get(profile_key, ConstantProfile)
-                _fwhm_const = getattr(molecule, "fwhm", 160.0)
-                profile = (
-                    profile_cls(_fwhm_const) if profile_key == "constant"
-                    else profile_cls()
-                )
-                R_arr = np.broadcast_to(
-                    np.asarray(profile.get_R(wavelength), dtype=float),
-                    np.shape(wavelength),
-                )
-                R_arr = np.where(
-                    (np.isfinite(R_arr)) & (R_arr > 0),
-                    R_arr,
-                    c.SPEED_OF_LIGHT_KMS / _fwhm_const,
-                )
-                fwhm_inst_arr = c.SPEED_OF_LIGHT_KMS / R_arr
-                _kep_raw = getattr(molecule, "keplerian_fwhm", None)
-                fwhm_kep = float(_kep_raw) if (_kep_raw is not None and _kep_raw > 0) else 0.0
-                fwhm_instrumental_kms = fwhm_inst_arr
-                fwhm_convolved_kms    = np.sqrt(fwhm_inst_arr ** 2 + fwhm_kep ** 2)
+                from iSLAT.Modules.DataProcessing.InstrumentalProfiles.broadening import line_fwhm_kms
+                fwhm_instrumental_kms, _, fwhm_convolved_kms = line_fwhm_kms(molecule, wavelength)
             except Exception:
                 pass
 
@@ -1714,28 +1689,8 @@ class Intensity(WavelengthRangeMixin):
         fwhm_conv = None
         if molecule is not None and lam is not None:
             try:
-                from iSLAT.Modules.DataProcessing.InstrumentalProfiles import (
-                    PROFILE_REGISTRY,
-                    ConstantProfile,
-                )
-                profile_key = (
-                    getattr(molecule, "instrumental_profile_key", "constant") or "constant"
-                )
-                profile_cls = PROFILE_REGISTRY.get(profile_key, ConstantProfile)
-                _fwhm_const = getattr(molecule, "fwhm", 160.0)
-                profile     = (
-                    profile_cls(_fwhm_const) if profile_key == "constant"
-                    else profile_cls()
-                )
-                R_inst = float(np.atleast_1d(
-                    np.asarray(profile.get_R(np.array([lam])), dtype=float)
-                )[0])
-                if not np.isfinite(R_inst) or R_inst <= 0:
-                    R_inst = c.SPEED_OF_LIGHT_KMS / _fwhm_const
-                fwhm_inst = c.SPEED_OF_LIGHT_KMS / R_inst
-                _kep_raw  = getattr(molecule, "keplerian_fwhm", None)
-                fwhm_kep  = float(_kep_raw) if (_kep_raw is not None and _kep_raw > 0) else 0.0
-                fwhm_conv = float(np.sqrt(fwhm_inst ** 2 + fwhm_kep ** 2))
+                from iSLAT.Modules.DataProcessing.InstrumentalProfiles.broadening import line_fwhm_kms
+                fwhm_inst, fwhm_kep, fwhm_conv = line_fwhm_kms(molecule, float(lam))
             except Exception:
                 pass
 

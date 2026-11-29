@@ -12,6 +12,13 @@ Quick usage::
     )
 """
 
+from .broadening import (
+    combine_fwhm_kms,
+    effective_R_func,
+    line_fwhm_kms,
+    make_profile,
+    profile_for,
+)
 from .profiles import (
     PROFILE_DISPLAY_NAMES,
     PROFILE_REGISTRY,
@@ -26,4 +33,9 @@ __all__ = [
     "MiriMrsProfile",
     "PROFILE_REGISTRY",
     "PROFILE_DISPLAY_NAMES",
+    "combine_fwhm_kms",
+    "effective_R_func",
+    "line_fwhm_kms",
+    "make_profile",
+    "profile_for",
 ]

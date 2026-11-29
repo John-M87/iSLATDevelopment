@@ -238,25 +238,17 @@ class Spectrum(CacheStatsMixin, WavelengthRangeMixin):
 
         # Apply Keplerian broadening on top of the instrumental profile
         if self._keplerian_fwhm > 0.0:
+            from iSLAT.Modules.DataProcessing.InstrumentalProfiles.broadening import (
+                combine_fwhm_kms,
+                effective_R_func,
+            )
             if self._R_func is not None:
                 # Wrap the existing wavelength-dependent R_func in quadrature
-                _orig = self._R_func
-                _kep = self._keplerian_fwhm
-                def _kep_R_func(lam, _rfunc=_orig, _kep_kms=_kep):
-                    lam = np.atleast_1d(np.asarray(lam, dtype=float))
-                    R_inst = np.asarray(_rfunc(lam), dtype=float)
-                    fwhm_inst_um = lam / R_inst
-                    fwhm_kep_um  = lam * (_kep_kms / c.SPEED_OF_LIGHT_KMS)
-                    fwhm_total   = np.sqrt(fwhm_inst_um ** 2 + fwhm_kep_um ** 2)
-                    fwhm_total   = np.where(fwhm_total > 0, fwhm_total, fwhm_inst_um)
-                    return lam / fwhm_total
-                self._R_func = _kep_R_func
+                self._R_func = effective_R_func(self._R_func, self._keplerian_fwhm)
             elif self._R is not None and self._R > 0:
                 # Scalar R path: combine constant FWHMs in quadrature → new scalar R
-                # fwhm_inst_kms = c / R  (constant for all λ)
-                fwhm_inst_kms = c.SPEED_OF_LIGHT_KMS / self._R
-                fwhm_total_kms = (fwhm_inst_kms ** 2 + self._keplerian_fwhm ** 2) ** 0.5
-                self._R = c.SPEED_OF_LIGHT_KMS / fwhm_total_kms
+                fwhm_total_kms = combine_fwhm_kms(c.SPEED_OF_LIGHT_KMS / self._R, self._keplerian_fwhm)
+                self._R = c.SPEED_OF_LIGHT_KMS / float(fwhm_total_kms)
 
         # create wavelength grid with pre-calculated size
         n_points = int(1 + (lam_max - lam_min) / dlambda)
@@ -292,64 +284,9 @@ class Spectrum(CacheStatsMixin, WavelengthRangeMixin):
 
     @staticmethod
     def build_R_func(profile, kep_fwhm_kms: float, fwhm_fallback_kms: float):
-        """Build an effective resolving-power callable that combines an instrumental
-        profile with Keplerian broadening in quadrature.
-
-        Parameters
-        ----------
-        profile:
-            An instrumental-profile object exposing a ``get_R(wavelength_um)``
-            method (e.g. instances from ``InstrumentalProfiles.PROFILE_REGISTRY``).
-        kep_fwhm_kms : float
-            Keplerian FWHM in km/s.  Pass ``0.0`` to include no Keplerian term.
-        fwhm_fallback_kms : float
-            Constant FWHM (km/s) used as a fallback when the profile returns
-            NaN or non-positive R (e.g. wavelength outside instrument coverage).
-
-        Returns
-        -------
-        R_func : callable
-            A function ``R_func(lam)`` that accepts a float or 1-D
-            ``numpy.ndarray`` of wavelengths in microns and returns the
-            effective resolving power at each wavelength:
-
-            .. math::
-                R_{\\rm eff}(\\lambda) = \\frac{\\lambda}{\\Delta\\lambda_{\\rm total}}
-
-            where
-
-            .. math::
-                \\Delta\\lambda_{\\rm total} =
-                    \\sqrt{\\Delta\\lambda_{\\rm inst}^2 + \\Delta\\lambda_{\\rm kep}^2}
-        rep_fwhm_kms : float
-            A representative scalar FWHM (km/s) evaluated at the middle of the
-            wavelength arrays, used by the caller to size the convolution grid.
-            Returns ``fwhm_fallback_kms`` when the profile is out of range.
-        """
-        _profile = profile
-        _kep = kep_fwhm_kms
-        _R_fallback = c.SPEED_OF_LIGHT_KMS / fwhm_fallback_kms
-
-        def R_func(lam):
-            """Effective resolving power combining instrumental + Keplerian broadening.
-
-            Wavelengths outside the instrument's coverage (R_inst = NaN or ≤ 0)
-            fall back to the constant FWHM so that NaN never reaches _convol_flux.
-            """
-            lam = np.atleast_1d(np.asarray(lam, dtype=float))
-            R_inst = np.asarray(_profile.get_R(lam), dtype=float)
-
-            bad = ~np.isfinite(R_inst) | (R_inst <= 0)
-            R_inst = np.where(bad, _R_fallback, R_inst)
-
-            fwhm_inst_um = lam / R_inst
-            fwhm_kep_um = lam * (_kep / c.SPEED_OF_LIGHT_KMS)
-            fwhm_total_um = np.sqrt(fwhm_inst_um ** 2 + fwhm_kep_um ** 2)
-            # Guard against zero total FWHM (shouldn't happen in practice)
-            fwhm_total_um = np.where(fwhm_total_um > 0, fwhm_total_um, fwhm_inst_um)
-            return lam / fwhm_total_um
-
-        return R_func
+        """Kept for existing callers; see ``InstrumentalProfiles.broadening.effective_R_func``."""
+        from iSLAT.Modules.DataProcessing.InstrumentalProfiles.broadening import effective_R_func
+        return effective_R_func(profile, kep_fwhm_kms, fwhm_fallback_kms)
 
     def reset(self):
         """Clear all accumulated intensity components, keeping the grid and kernel caches.
