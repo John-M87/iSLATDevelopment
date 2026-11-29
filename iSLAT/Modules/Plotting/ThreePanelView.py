@@ -896,7 +896,7 @@ class ThreePanelView(ToggleMixin, PlotView, PopulationDiagramContextMixin, LineI
         """Find and highlight the strongest line in active_lines."""
         if not self.active_lines:
             return
-        strongest = max((e[3] for e in self.active_lines), key=lambda v: v.get('intensity', 0) if v else 0)
+        strongest = max((e[3] for e in self.active_lines), key=lambda v: v.get('intens', 0) if v else 0)
         self._recolor_active_lines(strongest, scatter_zorder=1)
         self.selected_line = strongest
         if strongest:

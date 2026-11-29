@@ -45,8 +45,6 @@ FIT_LINE_FIELDS: tuple = ("lev_up", "lev_low", "lam",
 LINE_DEFAULTS: dict = {"lev_up": "", "lev_low": "", "lam": None, "tau": 0.0, "intens": 0.0,
                        "a_stein": 0.0, "e_up": 0.0, "e_low": 0.0, "g_up": 1.0, "g_low": 1.0}
 
-#: Older key names still produced by line info dicts and GUI code.
-_ALIASES: dict = {"lev_up": ("up_lev",), "lev_low": ("low_lev",), "intens": ("inten", "intensity")}
 _LEVEL_FIELDS = frozenset({"lev_up", "lev_low"})
 
 
@@ -55,12 +53,8 @@ def _is_mapping(source: Any) -> bool:
 
 
 def _field(source: Any, name: str) -> Any:
-    """*name* from a mapping or an object, trying its older key names too."""
-    for key in (name, *_ALIASES.get(name, ())):
-        value = source.get(key) if _is_mapping(source) else getattr(source, key, None)
-        if value is not None:
-            return value
-    return None
+    """*name* from a mapping or an object."""
+    return source.get(name) if _is_mapping(source) else getattr(source, name, None)
 
 
 def _clean(name: str, value: Any, default: Any, as_float: bool) -> Any:
@@ -83,9 +77,7 @@ def line_record(source: Any = None, fields: Sequence[str] = LINE_FIELDS, *,
                 defaults: Mapping | None = None, as_float: bool = False, **values) -> dict:
     """*fields* of a line, in that order, from a MoleculeLine, a table row or a dict.
 
-    Keyword *values* override what *source* holds.  The older names
-    ``up_lev``, ``low_lev``, ``inten`` and ``intensity`` are read too.  A
-    missing value, ``None`` or ``"N/A"`` takes :data:`LINE_DEFAULTS` (or
+    Keyword *values* override what *source* holds.  A missing value, ``None`` or ``"N/A"`` takes :data:`LINE_DEFAULTS` (or
     *defaults*).  With *as_float*, numeric fields are converted to float and
     NaN takes the default.
     """
@@ -139,15 +131,13 @@ def line_info(line: Any, intensity: float, tau: float | None = None,
     """Information dict of one line (a MoleculeLine, table row or dict), with its display text.
 
     Missing values show as ``"N/A"``.  With *molecule*, the instrumental,
-    Keplerian and convolved FWHM at the line are included.  The levels and
-    intensity appear under both ``lev_up``/``lev_low``/``intens`` and the
-    older ``up_lev``/``low_lev``/``intensity``.
+    Keplerian and convolved FWHM at the line are included.
     """
     lam = _field(line, "lam")
     e_low = _field(line, "e_low")
     g_low = _field(line, "g_low")
-    up_lev = _field(line, "lev_up") or "N/A"
-    low_lev = _field(line, "lev_low") or "N/A"
+    lev_up = _field(line, "lev_up") or "N/A"
+    lev_low = _field(line, "lev_low") or "N/A"
 
     fwhm_inst = fwhm_kep = fwhm_conv = None
     profile = None
@@ -166,12 +156,9 @@ def line_info(line: Any, intensity: float, tau: float | None = None,
         "a_stein":               _field(line, "a_stein"),
         "g_up":                  _field(line, "g_up"),
         "g_low":                 g_low if g_low else "N/A",
-        "lev_up":                up_lev,
-        "lev_low":               low_lev,
-        "up_lev":                up_lev,
-        "low_lev":               low_lev,
+        "lev_up":                lev_up,
+        "lev_low":               lev_low,
         "intens":                intensity,
-        "intensity":             intensity,
         "tau":                   tau if tau is not None else "N/A",
         "data_flux_in_range":    data_flux_in_range,
         "model_flux_in_range":   model_flux_in_range,
@@ -206,12 +193,12 @@ def format_line_info(info: Mapping) -> str:
     return (
         "\n--- Line Information ---\n"
         "Selected line:\n"
-        f"Upper level = {info.get('up_lev', info.get('lev_up'))}\n"
-        f"Lower level = {info.get('low_lev', info.get('lev_low'))}\n"
+        f"Upper level = {info.get('lev_up')}\n"
+        f"Lower level = {info.get('lev_low')}\n"
         f"Wavelength (μm) = {_fmt(info.get('lam'), '.6f')}\n"
         f"Einstein-A coeff. (1/s) = {_fmt(info.get('a_stein'), '.3e')}\n"
         f"Upper level energy (K) = {_fmt(info.get('e_up'), '.0f')}\n"
-        f"Line center flux (erg/s/cm2) = {info.get('intensity', info.get('intens')):.3g}\n"
+        f"Line center flux (erg/s/cm2) = {info.get('intens'):.3g}\n"
         f"Line center opacity = {tau_s}\n"
         f"Sum of model line-center opacities in range = {_fmt(info.get('opacity_in_range'), '.4g')}\n"
         f"Data flux in range (erg/s/cm2) = {_fmt(info.get('data_flux_in_range'), '.3e')}\n"
@@ -234,9 +221,9 @@ def line_info_dataframe(line_data: Sequence) -> "pandas.DataFrame":
             "a_stein":       info["a_stein"],
             "g_up":          info["g_up"],
             "g_low":         info["g_low"],
-            "upper_level":   info["up_lev"],
-            "lower_level":   info["low_lev"],
-            "intensity":     info["intensity"],
+            "upper_level":   info["lev_up"],
+            "lower_level":   info["lev_low"],
+            "intensity":     info["intens"],
             "tau":           info["tau"],
         })
     df = pd.DataFrame(rows)

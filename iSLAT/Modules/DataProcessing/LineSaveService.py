@@ -54,13 +54,12 @@ class LineSaveService:
             'lam': center_wave,
             'wavelength': center_wave,
             'flux': line_flux,
-            'intensity': line_flux,
-            'e': 0.0,
-            'a': 0.0,
-            'g': 1.0,
-            'inten': line_flux,
-            'up_lev': 'Unknown',
-            'low_lev': 'Unknown',
+            'intens': line_flux,
+            'e_up': 0.0,
+            'a_stein': 0.0,
+            'g_up': 1.0,
+            'lev_up': 'Unknown',
+            'lev_low': 'Unknown',
             'tau': 0.0
         }
     

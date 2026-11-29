@@ -127,10 +127,6 @@ class TestLineRecord:
         assert rec == {"lev_up": "u", "lev_low": "l", "lam": 5.0, "tau": 0.0, "intens": 2.0,
                        "a_stein": 0.1, "e_up": 100.0, "e_low": 50.0, "g_up": 3, "g_low": 1}
 
-    def test_old_key_names(self):
-        rec = line_record({"lam": 5.0, "up_lev": "u", "low_lev": "l", "inten": 4.0, "intensity": 9.0})
-        assert (rec["lev_up"], rec["lev_low"], rec["intens"]) == ("u", "l", 4.0)
-
     def test_missing_and_na_take_defaults(self):
         rec = line_record({"lam": 5.0, "e_low": "N/A", "tau": "N/A", "g_low": None})
         assert (rec["e_low"], rec["tau"], rec["g_low"], rec["a_stein"], rec["lev_up"]) == (0.0, 0.0, 1.0, 0.0, "")
@@ -173,15 +169,15 @@ class TestSavedLineFitInputs:
 
 
 class TestLineInfo:
-    def test_both_key_names(self):
+    def test_key_names(self):
         info = line_info(_line(), 2.0, 0.5)
-        assert info["lev_up"] == info["up_lev"] == "u"
-        assert info["intens"] == info["intensity"] == 2.0
+        assert (info["lev_up"], info["lev_low"], info["intens"]) == ("u", "l", 2.0)
+        assert not {"up_lev", "low_lev", "inten", "intensity"} & set(info)
 
     def test_accepts_table_row(self):
         row = pd.Series({"lam": 5.0, "e_up": 100.0, "a_stein": 0.1, "lev_up": "u"})
         info = line_info(row, 2.0)
-        assert info["lam"] == 5.0 and info["up_lev"] == "u" and info["tau"] == "N/A"
+        assert info["lam"] == 5.0 and info["lev_up"] == "u" and info["tau"] == "N/A"
 
     def test_text(self):
         info = line_info(_line(), 2.0, 0.5, opacity_in_range=0.25)

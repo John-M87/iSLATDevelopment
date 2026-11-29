@@ -157,8 +157,8 @@ def _islat_for_views():
     return islat, mol, data_field
 
 
-_LINE = {"lam": 14.0, "e_up": 2000.0, "a_stein": 0.02, "g_up": 7, "intensity": 1e-3, "tau": 0.1,
-         "up_lev": "0|6", "low_lev": "0|5"}
+_LINE = {"lam": 14.0, "e_up": 2000.0, "a_stein": 0.02, "g_up": 7, "intens": 1e-3, "tau": 0.1,
+         "lev_up": "0|6", "lev_low": "0|5"}
 
 
 def _expected(mol, lo, hi):

@@ -16,7 +16,6 @@ Usage::
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -141,20 +140,9 @@ class LineInspectionContextMixin:
                     lam=tau_wave, tau=tau_profile, lam_min=xmin, lam_max=xmax,
                 )
 
-        # Marker info dicts use either set of key names.
-        line = SimpleNamespace(
-            lam=value.get("lam"),
-            e_up=value.get("e_up", value.get("e")),
-            e_low=value.get("e_low"),
-            a_stein=value.get("a_stein", value.get("a")),
-            g_up=value.get("g_up", value.get("g")),
-            g_low=value.get("g_low"),
-            lev_up=value.get("up_lev"),
-            lev_low=value.get("low_lev"),
-        )
         info = LineInspectionPlot.get_line_info(
-            line,
-            intensity=value.get("intensity", value.get("inten", 0)),
+            value,
+            intensity=value.get("intens", 0),
             tau=value.get("tau"),
             data_flux_in_range=data_flux,
             model_flux_in_range=model_flux,
@@ -210,8 +198,8 @@ class LineInspectionContextMixin:
         pos = match_line(
             ref,
             [i.get("lam") for i in infos],
-            [i.get("up_lev", i.get("lev_up")) for i in infos],
-            [i.get("low_lev", i.get("lev_low")) for i in infos],
+            [i.get("lev_up") for i in infos],
+            [i.get("lev_low") for i in infos],
         )
         return None if pos is None else entries[pos]
 

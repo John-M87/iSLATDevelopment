@@ -26,7 +26,7 @@ from iSLAT.Modules.DataProcessing.LineIdentity import (
 def test_from_info_reads_the_plot_keys():
     ref = LineRef.from_info({
         'lam': 17.25, 'molecule_name': 'H2O',
-        'up_lev': ' 0_0_0|10_2_9 ', 'low_lev': '0_0_0|9_1_8',
+        'lev_up': ' 0_0_0|10_2_9 ', 'lev_low': '0_0_0|9_1_8',
     })
     assert ref == LineRef(lam=17.25, molecule='H2O',
                           lev_up='0_0_0|10_2_9', lev_low='0_0_0|9_1_8')

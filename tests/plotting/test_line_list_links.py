@@ -209,7 +209,7 @@ class TestSelectLine:
         ax = Figure().add_subplot(111)   # no pyplot: no GUI backend window
         for lam in (12.0, 12.0, 13.0):
             info = {'lam': lam, 'molecule_name': 'H2O', 'molecule_color': 'green',
-                    'up_lev': f"u{len(view.active_lines)}", 'low_lev': 'l'}
+                    'lev_up': f"u{len(view.active_lines)}", 'lev_low': 'l'}
             view.active_lines.append([ax.vlines(lam, 0, 1, color='green'),
                                       ax.text(lam, 1, ''), None, info])
         view._display_line_info = lambda value: None

@@ -75,8 +75,7 @@ class LineRef:
     def from_info(cls, info: Mapping[str, Any] | None) -> LineRef | None:
         """From a line inspection / population diagram info dict, or ``None`` without a wavelength.
 
-        Reads ``lam``, ``molecule_name`` and the level labels (``up_lev`` /
-        ``low_lev``, or ``lev_up`` / ``lev_low``).
+        Reads ``lam``, ``molecule_name``, ``lev_up`` and ``lev_low``.
         """
         if not info:
             return None
@@ -86,8 +85,8 @@ class LineRef:
         return cls(
             lam=lam,
             molecule=_text(info.get("molecule_name")),
-            lev_up=_text(info.get("up_lev", info.get("lev_up"))),
-            lev_low=_text(info.get("low_lev", info.get("lev_low"))),
+            lev_up=_text(info.get("lev_up")),
+            lev_low=_text(info.get("lev_low")),
         )
 
     @classmethod

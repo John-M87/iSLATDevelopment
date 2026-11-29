@@ -11,9 +11,9 @@ filter evaluates it (``filter_kind`` / ``filter_field`` / ``filter_state``).
 
 Registration happens in three places:
 
-1. **Standard physics properties** — registered at the bottom of
-   :mod:`~iSLAT.Modules.DataTypes.Intensity` after the ``Intensity`` class
-   definition (e.g. ``eu``, ``rd_yax``, ``a_stein``, …).
+1. **Standard physics properties** — registered when this module is
+   imported, by :func:`register_standard_entries` at the bottom of it
+   (e.g. ``eu``, ``rd_yax``, ``a_stein``, …).
 
 2. **Quantum-field properties** — registered automatically inside
    :meth:`~iSLAT.Modules.DataTypes.QuantumStateSchema.QuantumStateRegistry.register`
@@ -47,10 +47,12 @@ from typing import (
 
 import numpy as np
 
+import iSLAT.Constants as c
+
 if TYPE_CHECKING:  # pragma: no cover
     from iSLAT.Modules.DataTypes.MoleculeLine import MoleculeLine
 
-__all__ = ["PlotAxisEntry", "PlotAxisRegistry"]
+__all__ = ["PlotAxisEntry", "PlotAxisRegistry", "register_standard_entries"]
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -345,3 +347,297 @@ class PlotAxisRegistry:
     def clear(cls) -> None:
         """Remove all registered entries.  Primarily for testing."""
         cls._entries.clear()
+
+
+# ═══════════════════════════════════════════════════════════════════
+#  Standard line properties
+# ═══════════════════════════════════════════════════════════════════
+def register_standard_entries() -> None:
+    """Register the standard line properties (run on import; call again after :meth:`PlotAxisRegistry.clear`)."""
+    def _arr(key):
+        """Return a resolve_array callback for a direct component-dict key."""
+        def _resolve(cdata, _k=key):
+            arr = cdata.get(_k)
+            if arr is None:
+                return None
+            try:
+                return np.asarray(arr, dtype=float)
+            except (ValueError, TypeError):
+                return None
+        return _resolve
+
+    def _scalar(attr):
+        """Return a resolve_scalar callback for a MoleculeLine attribute."""
+        def _resolve(line, _mol_id, _a=attr):
+            val = getattr(line, _a, None)
+            if val is None:
+                return None
+            try:
+                return float(val)
+            except (TypeError, ValueError):
+                return None
+        return _resolve
+
+    def _labels(key):
+        """Return a resolve_array callback for a categorical component-dict key."""
+        def _resolve(cdata, _k=key):
+            arr = cdata.get(_k)
+            if arr is None:
+                return None
+            return np.asarray(arr, dtype=object)
+        return _resolve
+
+    def _freq_array(cdata):
+        """Line-list frequencies (Hz), or c/λ when the data carries none."""
+        arr = cdata.get("freq")
+        if arr is not None:
+            return np.asarray(arr, dtype=float)
+        wav = cdata.get("wavelength")
+        if wav is None:
+            return None
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return c.SPEED_OF_LIGHT_MICRONS / np.asarray(wav, dtype=float)
+
+    def _freq_scalar(line, _mol_id):
+        val = getattr(line, "freq", None)
+        if val:
+            return float(val)
+        lam = getattr(line, "lam", None)
+        return c.SPEED_OF_LIGHT_MICRONS / float(lam) if lam else None
+
+    def _velocity_sep_array(cdata):
+        """Nearest-neighbour separation (km/s), as the line-list filter computes it."""
+        arr = cdata.get("velocity_sep_kms")
+        if arr is None:
+            wav = cdata.get("wavelength")
+            if wav is None:
+                return None
+            from iSLAT.Modules.DataProcessing.LineFilterExpression import (
+                nearest_neighbour_separation_kms,
+            )
+            arr = nearest_neighbour_separation_kms(wav)
+        arr = np.asarray(arr, dtype=float)
+        # A lone line is infinitely isolated: no finite position on an axis.
+        return np.where(np.isinf(arr), np.nan, arr)
+
+    # Levels are read with the plotted molecule's own quantum schema, the
+    # same key the quantum-field properties and the line-list filter use.
+    def _vib_band_array(cdata):
+        up, low = cdata.get("lev_up"), cdata.get("lev_low")
+        if up is None or low is None:
+            return None
+        from iSLAT.Modules.DataProcessing.LineFilterExpression import vib_band_labels
+        return vib_band_labels(up, low, cdata.get("molecule_id"))
+
+    def _vib_band_scalar(line, mol_id):
+        from iSLAT.Modules.DataProcessing.LineFilterExpression import vib_band_label
+        species = mol_id or getattr(line, "molecule_id", None)
+        return vib_band_label(getattr(line, "lev_up", ""),
+                              getattr(line, "lev_low", ""), species) or None
+
+    def _molecule_array(cdata):
+        wav = cdata.get("wavelength")
+        n = 0 if wav is None else len(wav)
+        return np.full(n, cdata.get("name") or "unknown", dtype=object)
+
+    # The shared property list, in the order every menu shows it.  Each entry
+    # also says how the line-list filter evaluates it (filter_kind / field).
+    entries = [
+        # ---- Line-list columns ------------------------------------------
+        PlotAxisEntry(
+            key="wavelength",
+            display_name="Wavelength (\u00b5m)",
+            label=r"$\lambda$ ($\mu$m)",
+            kind="continuous",
+            resolve_array=_arr("wavelength"),
+            resolve_scalar=_scalar("lam"),
+            group="Line",
+            filter_kind="range",
+            filter_field="lam",
+        ),
+        PlotAxisEntry(
+            key="eu",
+            display_name="E_up (K)",
+            label=r"$E_{u}$ (K)",
+            kind="continuous",
+            resolve_array=_arr("eu"),
+            resolve_scalar=_scalar("e_up"),
+            group="Line",
+            filter_kind="range",
+            filter_field="e_up",
+        ),
+        PlotAxisEntry(
+            key="e_low",
+            display_name="E_low (K)",
+            label=r"$E_{low}$ (K)",
+            kind="continuous",
+            resolve_array=_arr("e_low"),
+            resolve_scalar=_scalar("e_low"),
+            group="Line",
+            filter_kind="range",
+            filter_field="e_low",
+        ),
+        PlotAxisEntry(
+            key="a_stein",
+            display_name="Einstein A (s\u207b\u00b9)",
+            label=r"$A_{u}$ (s$^{-1}$)",
+            kind="continuous",
+            suggest_log=True,
+            resolve_array=_arr("a_stein"),
+            resolve_scalar=_scalar("a_stein"),
+            group="Line",
+            filter_kind="range",
+            filter_field="a_stein",
+        ),
+        PlotAxisEntry(
+            key="g_up",
+            display_name="g_up",
+            label=r"$g_{u}$",
+            kind="continuous",
+            resolve_array=_arr("g_up"),
+            resolve_scalar=_scalar("g_up"),
+            group="Line",
+            filter_kind="range",
+            filter_field="g_up",
+        ),
+        PlotAxisEntry(
+            key="g_low",
+            display_name="g_low",
+            label=r"$g_{low}$",
+            kind="continuous",
+            resolve_array=_arr("g_low"),
+            resolve_scalar=_scalar("g_low"),
+            group="Line",
+            filter_kind="range",
+            filter_field="g_low",
+        ),
+        PlotAxisEntry(
+            key="freq",
+            display_name="Frequency (Hz)",
+            label=r"$\nu$ (Hz)",
+            kind="continuous",
+            resolve_array=_freq_array,
+            resolve_scalar=_freq_scalar,
+            group="Line",
+            filter_kind="range",
+            filter_field="freq",
+        ),
+        # ---- Model quantities (follow the molecule's parameters) --------
+        PlotAxisEntry(
+            key="rd_yax",
+            display_name="Pop. diagram Y [ln(4\u03c0F/h\u03bdAg)]",
+            label=r"ln(4$\pi$F/(h$\nu$$A_{u}$$g_{u}$))",
+            kind="continuous",
+            resolve_array=_arr("rd_yax"),
+            resolve_scalar=None,  # requires beam_s — not derivable from bare MoleculeLine
+            group="Model",
+            filter_kind="derived",
+            filter_field="rd_yax",
+        ),
+        PlotAxisEntry(
+            key="intens",
+            display_name="Line intensity",
+            label="Intensity",
+            kind="continuous",
+            suggest_log=True,
+            resolve_array=_arr("intens"),
+            resolve_scalar=None,
+            group="Model",
+            filter_kind="derived",
+            filter_field="intens",
+        ),
+        PlotAxisEntry(
+            key="tau",
+            display_name="Optical depth (\u03c4)",
+            label=r"Opacity ($\tau$)",
+            kind="continuous",
+            suggest_log=True,
+            resolve_array=_arr("tau"),
+            resolve_scalar=None,
+            group="Model",
+            filter_kind="derived",
+            filter_field="tau",
+        ),
+        PlotAxisEntry(
+            key="fwhm_instrumental_kms",
+            display_name="Instrumental FWHM (km/s)",
+            label="Instrumental FWHM (km/s)",
+            kind="continuous",
+            resolve_array=_arr("fwhm_instrumental_kms"),
+            resolve_scalar=None,
+            group="Model",
+            filter_kind="derived",
+            filter_field="fwhm_instrumental_kms",
+        ),
+        PlotAxisEntry(
+            key="fwhm_convolved_kms",
+            display_name="Convolved FWHM (km/s)",
+            label="Convolved FWHM (km/s)",
+            kind="continuous",
+            resolve_array=_arr("fwhm_convolved_kms"),
+            resolve_scalar=None,
+            group="Model",
+            filter_kind="derived",
+            filter_field="fwhm_convolved_kms",
+        ),
+        # ---- Derived from the line list ---------------------------------
+        PlotAxisEntry(
+            key="velocity_sep",
+            display_name="Velocity sep. (km/s)",
+            label=r"$\Delta v$ to nearest line (km/s)",
+            kind="continuous",
+            suggest_log=True,
+            resolve_array=_velocity_sep_array,
+            resolve_scalar=None,  # needs the neighbouring lines
+            group="Line",
+            filter_kind="velocity_sep",
+        ),
+        # ---- Labels (categorical) ---------------------------------------
+        PlotAxisEntry(
+            key="lev_up",
+            display_name="Upper level (lev_up)",
+            label="Upper level",
+            kind="categorical",
+            resolve_array=_labels("lev_up"),
+            resolve_scalar=lambda line, _mol_id: getattr(line, "lev_up", None),
+            group="Labels",
+            filter_kind="quantum_label",
+            filter_state="upper",
+        ),
+        PlotAxisEntry(
+            key="lev_low",
+            display_name="Lower level (lev_low)",
+            label="Lower level",
+            kind="categorical",
+            resolve_array=_labels("lev_low"),
+            resolve_scalar=lambda line, _mol_id: getattr(line, "lev_low", None),
+            group="Labels",
+            filter_kind="quantum_label",
+            filter_state="lower",
+        ),
+        PlotAxisEntry(
+            key="vib_band",
+            display_name="Vib. band",
+            label="Vibrational band",
+            kind="categorical",
+            resolve_array=_vib_band_array,
+            resolve_scalar=_vib_band_scalar,
+            group="Labels",
+            filter_kind="vib_band",
+        ),
+        PlotAxisEntry(
+            key="molecule",
+            display_name="Molecule (species)",
+            label="Molecule",
+            kind="categorical",
+            resolve_array=_molecule_array,
+            resolve_scalar=None,
+            group="Labels",
+            filter_kind="species",
+        ),
+    ]
+    for entry in entries:
+        PlotAxisRegistry.register(entry)
+
+
+register_standard_entries()

@@ -36,9 +36,9 @@ class TestCreateDefaultLineInfo:
         assert info['lam'] == 15.0
         assert info['wavelength'] == 15.0
         assert info['flux'] == 1e-15
-        assert info['intensity'] == 1e-15
-        assert info['up_lev'] == 'Unknown'
-        assert info['low_lev'] == 'Unknown'
+        assert info['intens'] == 1e-15
+        assert info['lev_up'] == 'Unknown'
+        assert info['lev_low'] == 'Unknown'
         assert info['tau'] == 0.0
 
     def test_default_err_zero(self):
@@ -50,10 +50,10 @@ class TestCreateDefaultLineInfo:
     def test_values_propagated(self):
         svc = LineSaveService()
         info = svc.create_default_line_info(center_wave=7.5, line_flux=3.14e-15, line_err=1e-17)
-        assert info['inten'] == 3.14e-15
-        assert info['e'] == 0.0
-        assert info['a'] == 0.0
-        assert info['g'] == 1.0
+        assert info['intens'] == 3.14e-15
+        assert info['e_up'] == 0.0
+        assert info['a_stein'] == 0.0
+        assert info['g_up'] == 1.0
 
 # ============================================================================
 # format_line_for_save
@@ -65,10 +65,10 @@ class TestFormatLineForSave:
         svc = LineSaveService()
         line_info = {
             'lam': 15.0,
-            'up_lev': '0|10',
-            'low_lev': '0|9',
+            'lev_up': '0|10',
+            'lev_low': '0|9',
             'tau': 0.5,
-            'inten': 1e-15,
+            'intens': 1e-15,
             'a_stein': 0.01,
             'e_up': 4586.0,
             'e_low': 3379.0,
@@ -188,7 +188,7 @@ class TestExtractLineInfoFromSelection:
         svc = LineSaveService()
         main_plot = MagicMock()
         main_plot.current_selection = (14.0, 16.0)
-        expected_info = {'lam': 15.0, 'up_lev': '0|10', 'low_lev': '0|9'}
+        expected_info = {'lam': 15.0, 'lev_up': '0|10', 'lev_low': '0|9'}
         main_plot.find_strongest_line_from_data.return_value = expected_info
 
         result, error = svc.extract_line_info_from_selection(main_plot, save_type="strongest")
@@ -199,7 +199,7 @@ class TestExtractLineInfoFromSelection:
         svc = LineSaveService()
         main_plot = MagicMock()
         main_plot.current_selection = (14.0, 16.0)
-        expected_info = {'lam': 15.0, 'inten': 1e-15}
+        expected_info = {'lam': 15.0, 'intens': 1e-15}
         # The implementation delegates to active_view.get_selected_line() first.
         main_plot.active_view.get_selected_line.return_value = expected_info
 
