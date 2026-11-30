@@ -29,7 +29,10 @@ updates as described in this documentation.
 :maxdepth: 2
 
 installation
+getting-started
 gui
+data-files
+model
 hitran
 examples/index
 acknowledgements
