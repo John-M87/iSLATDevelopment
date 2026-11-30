@@ -29,14 +29,12 @@ class FileInteractionPane(ttk.Frame):
     def __init__(self, parent, islat_class, theme, data_field):
         """
         Initialize the File Interaction Pane widget.
-        Now inherits from ResizableFrame for consolidated theming.
         
         Args:
             parent: The parent widget to contain this pane
             islat_class: Reference to the main iSLAT class instance
             theme: Theme dictionary for styling
         """
-        # Initialize ResizableFrame with theme
         super().__init__(parent)
 
         # CALCULATE IF DARK/LIGHT MODE TO DETERMINE BG COLOR

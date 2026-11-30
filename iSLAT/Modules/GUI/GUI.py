@@ -311,14 +311,7 @@ class GUI:
         self._apply_theme_to_all_widgets(new_theme)
 
     def _apply_theme_to_all_widgets(self, theme):
-        """Walk the entire widget tree and apply *theme* to every widget.
-
-        This mirrors the logic in
-        :pymethod:`ResizableFrame._apply_theme_to_widget` but is invoked
-        from the top-level ``GUI`` instance so that widgets that are *not*
-        children of a ResizableFrame are also themed (e.g. raw ``tk.Frame``
-        containers, ``ControlPanel``, ``DataField``, etc.).
-        """
+        """Walk the entire widget tree and apply *theme* to every widget."""
         for child in self.master.winfo_children():
             self._apply_theme_to_widget_recursive(child, theme)
 

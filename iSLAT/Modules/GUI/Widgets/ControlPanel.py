@@ -11,7 +11,6 @@ from iSLAT.Modules.GUI.ControlSurface import ControlSurface
 from ..GUIFunctions import ColorButton, create_scrollable_frame, create_wrapper_frame
 from ..KeyBindings import action_tooltip, shortcut_text, with_shortcut
 
-#from .RegularFrame import RegularFrame
 from ..Tooltips import CreateToolTip
 
 # Platform-specific layout constants — Windows uses larger font metrics than macOS

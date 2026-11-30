@@ -61,7 +61,6 @@ from ..YAxisDataSync import (
     y_data_sync_var_value,
 )
 from .ParameterSetMenu import ParameterSetMenu
-from .ResizableFrame import ResizableFrame
 
 if TYPE_CHECKING:
     from iSLAT.Modules.Plotting.MainPlot import iSLATPlot
@@ -196,7 +195,7 @@ class ViewsMenuSurface(ControlSurface):
             # No field rendered anything: drop the empty section.
             self._clear()
 
-class TopBar(ResizableFrame):
+class TopBar(tk.Frame):
     def __init__(
         self, 
         master: tk.Widget, 
@@ -207,9 +206,9 @@ class TopBar(ResizableFrame):
         control_panel: Any,
         config: dict[str, Any]
     ) -> None:
-        # Initialize the ResizableFrame with theme
-        super().__init__(master, theme=theme, borderwidth=1, relief="groove")
-        
+        super().__init__(master, borderwidth=1, relief="groove")
+
+        self.theme = theme or {}
         self.master = master
         self.islat = islat
         self.main_plot = main_plot
@@ -241,10 +240,7 @@ class TopBar(ResizableFrame):
 
         self.atomic_toggle: bool = False
         self.line_toggle: bool = False
-        
-        # Apply initial theme
-        # self.apply_theme(theme)
-    
+
     def _create_buttons(self):
         """Create all the button widgets."""
         molecule_drpdwn = create_menu_btn(self.button_frame, self.theme, "Manage Molecules", 0, 0)

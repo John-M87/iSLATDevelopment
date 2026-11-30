@@ -320,56 +320,6 @@ class TestTrimLabel:
 
 
 # ========================================================================
-# ResizableFrame tests
-# ========================================================================
-
-class TestResizableFrame:
-    """Tests for the ResizableFrame container widget."""
-
-    def test_init_defaults(self, tk_root):
-        from iSLAT.Modules.GUI.Widgets.ResizableFrame import ResizableFrame
-        rf = ResizableFrame(tk_root)
-        rf.pack()
-        assert rf.orientation == "vertical"
-        assert rf.sash_size == 4
-        assert rf.frames == []
-        assert rf.sashes == []
-
-    def test_add_frame(self, tk_root):
-        import tkinter as tk
-
-        from iSLAT.Modules.GUI.Widgets.ResizableFrame import ResizableFrame
-        rf = ResizableFrame(tk_root)
-        rf.pack()
-        child1 = tk.Frame(rf)
-        child2 = tk.Frame(rf)
-        rf.add_frame(child1, weight=1)
-        rf.add_frame(child2, weight=2)
-        assert len(rf.frames) == 2
-        assert len(rf.sashes) == 1  # one sash between two frames
-        assert rf.total_weight == 3
-
-    def test_horizontal_orientation(self, tk_root):
-        from iSLAT.Modules.GUI.Widgets.ResizableFrame import ResizableFrame
-        rf = ResizableFrame(tk_root, orientation="horizontal")
-        rf.pack()
-        assert rf.orientation == "horizontal"
-
-    def test_theme_applied_to_sashes(self, tk_root):
-        import tkinter as tk
-
-        from iSLAT.Modules.GUI.Widgets.ResizableFrame import ResizableFrame
-        rf = ResizableFrame(tk_root)
-        rf.pack()
-        rf.add_frame(tk.Frame(rf))
-        rf.add_frame(tk.Frame(rf))
-        theme = {"toolbar": "#555555", "selection_color": "#777777"}
-        rf._apply_theme_to_sashes(theme)
-        # Sash color should match theme
-        assert rf.sashes[0].cget("bg") == "#555555"
-
-
-# ========================================================================
 # DisplayConfig tests (non-Tk, pure Python)
 # ========================================================================
 

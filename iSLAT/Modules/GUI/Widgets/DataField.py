@@ -7,10 +7,8 @@ from ..ThemeFonts import text_output_font
 class DataField(ttk.Frame):
     """
     A class to represent a text area in a GUI application.
-    Now inherits from ResizableFrame for consolidated theming.
     """
     def __init__(self, value: any, master: tk.Widget, theme=None):
-        # Initialize the ResizableFrame with theme
         super().__init__(master)
         
         self.value = value
