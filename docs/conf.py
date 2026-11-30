@@ -24,7 +24,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "myst_nb",
     "sphinx_copybutton",
-    "shortcuts",  # docs/_ext/shortcuts.py: the keyboard-shortcuts table from KeyBindings.DEFAULT_KEYMAP
+    "gui_reference",  # docs/_ext/gui_reference.py: shortcut and menu tables generated from the GUI code
 ]
 
 exclude_patterns = ["_build", "README.md"]

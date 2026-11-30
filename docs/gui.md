@@ -1,12 +1,12 @@
 # GUI functions
 
 A quick reference for the main functions. Definitions and instructions are also available by hovering over GUI
-elements.
+elements. The shortcut and menu tables are generated from the GUI code, so they always match the current version.
 
 ## Keyboard shortcuts
 
 On macOS use `Cmd` in place of `Ctrl`. `Ctrl+K` opens the command palette, which lists every action and lets you
-search and run them. This table is generated from the GUI's key bindings.
+search and run them.
 
 ```{keyboard-shortcuts}
 ```
@@ -24,6 +24,11 @@ search and run them. This table is generated from the GUI's key bindings.
   temperature set by the user.
 
 ## Manage Molecules menu
+
+```{menu-reference} Manage Molecules
+```
+
+More detail on some of these:
 
 - **HITRAN Query**: Opens a window where you can select and download data for any molecules and isotopologues
   available from the current release on HITRAN.org; you need to run this first if you wish to use any molecule that is
@@ -46,6 +51,11 @@ search and run them. This table is generated from the GUI's key bindings.
   correct save file, so if you change the input spectrum name make sure you update the save filename too.
 
 ## Spectral Functions menu
+
+```{menu-reference} Spectral Functions
+```
+
+More detail on some of these:
 
 - **Save Line**: Save the currently selected line into an output csv file that will include all its line parameters;
   this function needs the definition of an output file in the box "Output Line Measurements" that will be saved in the
@@ -73,7 +83,19 @@ search and run them. This table is generated from the GUI's key bindings.
   the set of plots in the GUI. Useful for displaying on a second large screen. **This currently works only for JWST
   MIRI spectra.**
 
-## Toggle buttons and display options
+## Views menu
+
+The views listed depend on the plot; the active view can add its own options at the bottom of the menu.
+
+```{menu-reference} Views
+```
+
+## Toggle buttons
+
+```{menu-reference} toolbar
+```
+
+More detail:
 
 - **Saved Lines** (`S`): Marks in the plot all lines saved into the file selected in "Input Line List" (this list can
   be one of those provided with iSLAT, or one you make using the **Save Line** function). Works in both regular and
@@ -83,4 +105,3 @@ search and run them. This table is generated from the GUI's key bindings.
 - **Full Spectrum** (`F`): Toggle the interactive full spectrum view on/off. When enabled, the main window displays an
   interactive view of the full spectrum, replacing the default zoomed-in plots. You can span-select on the full
   spectrum plot to switch back to the regular plots, which will be zoomed-in on that region.
-- **Show Legend** (`L`, in the **Views** menu): Turn the legend on/off in the main plot.

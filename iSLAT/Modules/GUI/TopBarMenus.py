@@ -111,6 +111,7 @@ VIEW_ENTRIES = (
               tip="Multi-panel optical depth \u03c4(\u03bb)\nof the visible molecules over\n"
                   "the entire wavelength range."),
     MenuEntry("Population Diagram", tip="Standalone Boltzmann / rotation\ndiagram for the active molecule."),
+    MenuEntry("Line Inspection"),
     MenuEntry("Line Grid", tip="Grid of individual line fits\nfrom the most recent fit run."),
 )
 
