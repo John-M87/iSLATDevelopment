@@ -36,5 +36,6 @@ model
 hitran
 examples/index
 acknowledgements
+citing
 api/index
 ```

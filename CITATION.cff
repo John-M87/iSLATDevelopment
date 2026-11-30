@@ -1,0 +1,83 @@
+cff-version: 1.2.0
+message: >-
+  If you use iSLAT in your research, please cite the software as below, and also the paper on version 4
+  (Jellison et al. 2024, listed under references). The documentation's "How to cite" page has BibTeX
+  entries and the other works to cite when you use specific parts of iSLAT.
+type: software
+title: "iSLAT: the interactive Spectral-Line Analysis Tool"
+abstract: >-
+  iSLAT is a python package that provides an interactive interface for the visualization, exploration,
+  and analysis of molecular spectra, using a slab model and molecular data from HITRAN. It has been
+  developed for and tested on infrared spectra from JWST-MIRI, Spitzer-IRS, VLT-CRIRES and IRTF-ISHELL.
+authors:
+  - given-names: John
+    family-names: McCaskill
+    affiliation: Texas State University
+  - given-names: Aaron
+    family-names: Siemsen
+    affiliation: Texas State Space Lab
+  - given-names: Andrea
+    family-names: Banzatti
+    affiliation: Texas State University
+    orcid: "https://orcid.org/0000-0003-4335-0900"
+  - given-names: Matthew
+    family-names: Johnson
+  - given-names: Maria Jose
+    family-names: Colmenares
+    affiliation: University of Michigan
+  - given-names: Jason
+    family-names: Fuller
+  - given-names: Evan
+    family-names: Jellison
+    affiliation: Texas State University
+# The latest release archived on Zenodo; update both with each release.
+version: v5.02
+date-released: "2026-04-20"
+doi: 10.5281/zenodo.12167853
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.12167853
+    description: All versions of iSLAT (resolves to the latest release)
+  - type: doi
+    value: 10.5281/zenodo.19665632
+    description: The v5.02 release
+repository-code: "https://github.com/spexod/iSLAT"
+license: Apache-2.0
+keywords:
+  - astronomy
+  - infrared spectroscopy
+  - molecular spectra
+  - slab model
+  - HITRAN
+  - JWST
+references:
+  - type: article
+    title: "iSLAT: the Interactive Spectral-Line Analysis Tool for JWST and beyond"
+    authors:
+      - given-names: Evan
+        family-names: Jellison
+      - given-names: Matthew
+        family-names: Johnson
+      - given-names: Andrea
+        family-names: Banzatti
+      - given-names: Simon
+        family-names: Bruderer
+    year: 2024
+    identifiers:
+      - type: other
+        value: "arXiv:2402.04060"
+    url: "https://arxiv.org/abs/2402.04060"
+  - type: software
+    title: "spexod/iSLAT: First release"
+    authors:
+      - given-names: Matthew B.
+        family-names: Johnson
+      - given-names: Andrea
+        family-names: Banzatti
+      - given-names: Evan G.
+        family-names: Jellison
+      - given-names: Simon
+        family-names: Bruderer
+    version: v3.12
+    year: 2024
+    doi: 10.5281/zenodo.12167854

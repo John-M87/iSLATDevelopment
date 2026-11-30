@@ -9,7 +9,7 @@ iSLAT's story is similar: it is the outcome of experience, passion, and compleme
 spanning more than 16 years, even if we focus on just its main authors. We offer our gratitude for all the tools we
 have used to build iSLAT. If you find iSLAT useful for your research, and if you can remember doing it, please add its
 citation in your publications and oral/poster presentations. It's just a way to say "thank you". The main references
-to cite are:
+to cite are below; [How to cite](citing.md) has BibTeX entries for the iSLAT ones:
 
 - [McCaskill et al. 2026](https://doi.org/10.5281/zenodo.12167853) (version 5, code)
 - [Jellison et al. 2024](https://ui.adsabs.harvard.edu/abs/2024arXiv240204060J/abstract) (version 4, paper)
