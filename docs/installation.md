@@ -33,7 +33,20 @@ Then install the dependencies with one of:
 - **pip**: `pip install -e .` (or `pip install -r requirements.txt` to install only the dependencies)
 - **uv**: `uv sync`
 
-For the example notebooks, also install the `notebooks` extra: `pip install -e ".[notebooks]"`.
+### Optional extras
+
+Extra features need a few more packages, installed as pip "extras" (combine them with commas, e.g.
+`pip install -e ".[notebooks,docs]"`):
+
+| Extra | Installs | For |
+|---|---|---|
+| `notebooks` | ipython, ipywidgets | Running the example notebooks in `Examples/Notebooks` |
+| `macos` | PyObjC (macOS only) | Trackpad pinch-to-zoom on the plots, and sharp plots on Retina screens (with Tk 9) |
+| `dev` | pytest, pytest-cov | Running the test suite (`python -m pytest tests`) |
+| `docs` | Sphinx and its extensions | Building this documentation (see `docs/README.md`) |
+
+With uv, use `uv sync --extra <name>` (or `uv sync --all-extras`); `uv sync` already installs the development tools
+(pytest, ruff, the notebook packages and, on macOS, PyObjC).
 
 ## Launching iSLAT
 
