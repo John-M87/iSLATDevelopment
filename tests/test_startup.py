@@ -108,12 +108,13 @@ def test_dialog_opens_while_importing_then_runs_with_the_chosen_file(launch):
     assert state["warm_up"] is startup.warm_text_rendering
 
 
-def test_no_dialog_with_a_default_spectrum(launch):
+def test_no_dialog_with_a_default_spectrum_but_the_startup_root(launch):
     startup, state = launch
     state["default"] = "C:/data/default.csv"
     startup.main()
-    assert "dialog" not in state["events"] and "root" not in state["events"]
-    assert state["apps"][0].run_kwargs == {"spectrum_file": None, "show_banner": False, "tk_root": None}
+    assert state["events"] == ["dpi", "imports started", "root", "imports waited for", "iSLAT built", "run"]
+    assert state["apps"][0].run_kwargs == {"spectrum_file": None, "show_banner": False,
+                                           "tk_root": state["root"]}
 
 
 def test_cancelling_the_dialog_exits(launch):

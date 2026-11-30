@@ -144,11 +144,12 @@ def main() -> None:
 
     imports = BackgroundImports(warm_up=warm_text_rendering).start()
 
+    # The GUI's main window, made while the imports run (also with a default
+    # spectrum): Tk initialisation costs 0.2-0.3 s, and a root mapped for the
+    # first time inside the main loop holds up Tk's timers while it appears.
+    tk_root = hidden_tk_root()
     spectrum_file = None
-    tk_root = None
     if configured_default_spectrum() is None:
-        # Kept for the GUI: each new Tk root costs 0.2-0.3 s of Tk initialisation.
-        tk_root = hidden_tk_root()
         spectrum_file = file_selector(title=SPECTRUM_DIALOG_TITLE, initialdir=example_data_folder_path)
         if not spectrum_file:
             print("No spectrum selected. Exiting...")
