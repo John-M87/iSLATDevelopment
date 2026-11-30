@@ -122,12 +122,24 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
         """Hold draws until Tk has laid this canvas's widget out, then draw once.
 
         The widget counts as laid out once it is mapped, the figure has been
-        resized to it and its size did not change since the previous check
-        (every :attr:`LAYOUT_CHECK_MS`); after :attr:`LAYOUT_MAX_WAIT_S` the
-        draws are released anyway.
+        resized to it and its size is unchanged on Tk's next idle pass.  It is
+        checked on the widget's ``<Configure>`` and every :attr:`LAYOUT_CHECK_MS`;
+        after :attr:`LAYOUT_MAX_WAIT_S` the draws are released anyway.
         """
         self.hold_draws()
-        self._release_when_laid_out(time.monotonic(), None)
+        self._layout_wait_started = time.monotonic()
+        if not getattr(self, "_layout_check_bound", False):
+            try:
+                self.get_tk_widget().bind("<Configure>", self._on_configure_while_held, add="+")
+                self._layout_check_bound = True
+            except tk.TclError:
+                pass
+        self._release_when_laid_out(self._layout_wait_started, None)
+
+    def _on_configure_while_held(self, _event: Any = None) -> None:
+        started = getattr(self, "_layout_wait_started", None)
+        if self._holding_draws and started is not None:
+            self._release_when_laid_out(started, None)
 
     def _release_when_laid_out(self, started: float, last_size: tuple[int, int] | None) -> None:
         if not self._holding_draws:
@@ -144,11 +156,20 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
             return
         ratio = getattr(self, "_device_pixel_ratio", 1)
         figure_size = tuple(int(round(v / ratio)) for v in self.figure.bbox.size)
-        laid_out = mapped and size == last_size and figure_size == size
-        if laid_out or time.monotonic() - started >= self.LAYOUT_MAX_WAIT_S:
+        pending = getattr(self, "_layout_check_id", None)
+        if pending is not None:
+            self._layout_check_id = None
+            with contextlib.suppress(tk.TclError):
+                scheduler.after_cancel(pending)
+        sized = mapped and figure_size == size
+        if (sized and size == last_size) or time.monotonic() - started >= self.LAYOUT_MAX_WAIT_S:
+            self._layout_wait_started = None
             self.release_draws()
+        elif sized:
+            # Confirm once Tk has run the layout work queued so far.
+            self._layout_check_id = scheduler.after_idle(self._release_when_laid_out, started, size)
         else:
-            scheduler.after(self.LAYOUT_CHECK_MS, self._release_when_laid_out, started, size)
+            self._layout_check_id = scheduler.after(self.LAYOUT_CHECK_MS, self._release_when_laid_out, started, size)
 
     # ------------------------------------------------------------------
     # Showing the last frame again

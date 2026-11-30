@@ -5,8 +5,8 @@
 * repaint_idle shows the last rendered frame again with a blit, once Tk is
   idle, and draws instead when there is no frame of the figure's size.
 * hold_draws_until_laid_out releases the hold once the widget is mapped,
-  the figure has its size and that size held for a check (or after a time
-  limit).  GUI.start uses it for the main plot, OwnedCanvasMixin for every
+  the figure has its size and that size is unchanged on Tk's next idle
+  pass (checked on <Configure> and a timer; or after a time limit).  GUI.start uses it for the main plot, OwnedCanvasMixin for every
   new view canvas (e.g. the first switch to the Full Spectrum view).
 * GUI._poll_async_result asks for a draw instead of drawing on top of the
   draw that update_model_plot already asked for.
@@ -225,19 +225,46 @@ class TestReleaseWhenLaidOut:
         c.release_draws.assert_called_once()
         widget.toplevel.after.assert_not_called()
 
-    @pytest.mark.parametrize("case", [
-        dict(last_size=None),                                  # first look at the size
-        dict(last_size=(1400, 600)),                           # still resizing
-        dict(last_size=(1200, 600), mapped=False),             # not on screen yet
-        dict(last_size=(1200, 600), figure_px=(640, 480)),     # figure not resized yet
-    ], ids=["first-check", "still-resizing", "not-mapped", "figure-not-resized"])
-    def test_waits_until_laid_out(self, case):
-        c, widget = _held_canvas((1200, 600), mapped=case.get("mapped", True), figure_px=case.get("figure_px"))
-        c._release_when_laid_out(time.monotonic(), case["last_size"])
+    @pytest.mark.parametrize("last_size", [None, (1400, 600)], ids=["first-check", "still-resizing"])
+    def test_sized_widget_is_confirmed_when_tk_is_idle(self, last_size):
+        c, widget = _held_canvas((1200, 600))
+        c._release_when_laid_out(time.monotonic(), last_size)
         c.release_draws.assert_not_called()
-        delay, callback, started, size = widget.toplevel.after.call_args[0]
+        widget.toplevel.after.assert_not_called()
+        callback, started, size = widget.toplevel.after_idle.call_args[0]
         assert callback == c._release_when_laid_out
         assert size == (1200, 600)
+
+    @pytest.mark.parametrize("case", [
+        dict(mapped=False),               # not on screen yet
+        dict(figure_px=(640, 480)),       # figure not resized yet
+    ], ids=["not-mapped", "figure-not-resized"])
+    def test_waits_for_the_widget_on_a_timer(self, case):
+        c, widget = _held_canvas((1200, 600), mapped=case.get("mapped", True), figure_px=case.get("figure_px"))
+        c._release_when_laid_out(time.monotonic(), (1200, 600))
+        c.release_draws.assert_not_called()
+        widget.toplevel.after_idle.assert_not_called()
+        delay, callback, started, size = widget.toplevel.after.call_args[0]
+        assert delay == c.LAYOUT_CHECK_MS and callback == c._release_when_laid_out
+        assert size == (1200, 600)
+
+    def test_a_new_check_replaces_the_pending_one(self):
+        c, widget = _held_canvas((1200, 600), mapped=False)
+        c._release_when_laid_out(time.monotonic(), None)
+        first = widget.toplevel.after.return_value
+        c._release_when_laid_out(time.monotonic(), None)
+        widget.toplevel.after_cancel.assert_called_once_with(first)
+
+    def test_configure_checks_while_held_until_laid_out(self):
+        c, widget = _held_canvas((1200, 600))
+        c._on_configure_while_held()          # not waiting for a layout: ignored
+        widget.toplevel.after_idle.assert_not_called()
+        c._layout_wait_started = time.monotonic()
+        c._on_configure_while_held()
+        widget.toplevel.after_idle.assert_called_once()
+        c._holding_draws = False
+        c._on_configure_while_held()          # released meanwhile
+        widget.toplevel.after_idle.assert_called_once()
 
     def test_releases_after_the_time_limit_anyway(self):
         c, _widget = _held_canvas((1200, 600), mapped=False)
