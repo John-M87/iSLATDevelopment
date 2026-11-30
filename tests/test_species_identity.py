@@ -172,7 +172,7 @@ def test_rename_keeps_the_species(tmp_path):
         md.rename_molecule("warm", "hot")
         assert Registry.resolve_species("hot") == "H2O"
     finally:
-        Molecule.remove_molecule_parameter_change_callback(md._on_molecule_parameter_changed)
+        md.close()
 
 
 def test_hitran_number_lookup_unchanged():

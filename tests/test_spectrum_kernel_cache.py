@@ -233,7 +233,7 @@ class TestCacheIsFreed:
         from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
         md = MoleculeDict()
         yield md
-        Molecule.remove_molecule_parameter_change_callback(md._on_molecule_parameter_changed)
+        md.close()
 
     def test_removing_a_molecule(self, md):
         md["A"] = object()

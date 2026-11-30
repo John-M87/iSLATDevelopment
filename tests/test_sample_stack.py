@@ -54,7 +54,7 @@ def _write_params(path, **kw):
 
 
 def _release(md):
-    Molecule.remove_molecule_parameter_change_callback(md._on_molecule_parameter_changed)
+    md.close()
 
 
 @pytest.fixture

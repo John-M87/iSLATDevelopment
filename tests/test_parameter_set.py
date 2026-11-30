@@ -64,7 +64,7 @@ def dicts():
 
     yield make
     for md in made:
-        Molecule.remove_molecule_parameter_change_callback(md._on_molecule_parameter_changed)
+        md.close()
 
 
 ROWS = [_row("CO"), _row("COb", 900.0), _row("COc", 300.0, Color="green")]

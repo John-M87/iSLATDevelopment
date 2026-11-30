@@ -221,7 +221,7 @@ class TestIntensity:
             md["A"] = object()
             del md["A"]
         finally:
-            Molecule.remove_molecule_parameter_change_callback(md._on_molecule_parameter_changed)
+            md.close()
         assert op.overlap_cache_info()["entries"] == 0
 
 

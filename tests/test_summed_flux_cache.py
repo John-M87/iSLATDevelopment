@@ -50,7 +50,7 @@ def md(monkeypatch):
     md.load_molecules([_row("CO", 600.0), _row("COb", 900.0)], {},
                       update_global_parameters=True, strategy="sequential")
     yield md
-    Molecule.remove_molecule_parameter_change_callback(md._on_molecule_parameter_changed)
+    md.close()
 
 
 def _fresh_sum(md):
@@ -178,7 +178,7 @@ class TestHandlerDropsTheCache:
     def empty_md(self):
         md = MoleculeDict()
         yield md
-        Molecule.remove_molecule_parameter_change_callback(md._on_molecule_parameter_changed)
+        md.close()
 
     @pytest.mark.parametrize("param", sorted(Molecule.FLUX_AFFECTING_PARAMS) + ["partition_function"])
     def test_flux_affecting_parameters(self, empty_md, param):
@@ -191,3 +191,61 @@ class TestHandlerDropsTheCache:
         empty_md._summed_flux_cache[1] = (np.ones(3), np.ones(3), 0)
         empty_md._on_molecule_parameter_changed("CO", param, 1.0, 2.0)
         assert 1 in empty_md._summed_flux_cache
+
+
+class TestParallelSum:
+    """``get_summed_flux_parallel`` is ``get_summed_flux(parallel=True)``: same sum, same cache entry."""
+
+    @pytest.mark.parametrize("matched", [False, True])
+    def test_equals_the_serial_sum(self, md, matched):
+        md.match_spectral_sampling = matched
+        serial = _fresh_sum(md)
+        md._summed_flux_cache.clear()
+        parallel = md.get_summed_flux_parallel(WAVE)
+        np.testing.assert_array_equal(parallel[0], serial[0])
+        np.testing.assert_allclose(parallel[1], serial[1], rtol=0, atol=0)
+
+    @pytest.mark.parametrize("matched", [False, True])
+    def test_fills_the_entry_the_plot_reads(self, md, matched, monkeypatch):
+        md.match_spectral_sampling = matched
+        md._summed_flux_cache.clear()
+        md.get_summed_flux_parallel(WAVE)
+        monkeypatch.setattr(md, "_molecule_flux", lambda *a: pytest.fail("cache miss"))
+        assert len(md.get_summed_flux(WAVE)[1]) > 0
+
+    def test_extend_to_global_range_has_its_own_entry(self, md):
+        md.match_spectral_sampling = True
+        md._summed_flux_cache.clear()
+        plain = md.get_summed_flux(WAVE)
+        extended = md.get_summed_flux(WAVE, extend_to_global_range=True)
+        assert len(md._summed_flux_cache) == 2
+        assert extended[0][0] < plain[0][0] and extended[0][-1] > plain[0][-1]
+
+
+class TestClose:
+    def test_close_unregisters_and_lets_the_dict_be_freed(self):
+        import gc
+        import weakref
+
+        md = MoleculeDict()
+        assert md._on_molecule_parameter_changed in Molecule._class_callbacks
+        md.close()
+        md.close()  # idempotent
+        assert md._on_molecule_parameter_changed not in Molecule._class_callbacks
+        ref = weakref.ref(md)
+        del md
+        gc.collect()
+        assert ref() is None
+
+    def test_an_open_dict_is_kept_alive_by_the_class_callbacks(self):
+        import gc
+        import weakref
+
+        md = MoleculeDict()
+        ref = weakref.ref(md)
+        del md
+        gc.collect()
+        try:
+            assert ref() is not None
+        finally:
+            ref().close()

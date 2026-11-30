@@ -220,14 +220,10 @@ def molecule_save_row(molecule: Any, distance: float, stellar_rv: float) -> dict
 
 
 def _release_molecule_dict(molecules: Any) -> None:
-    """Unregister the class-wide parameter callback a :class:`MoleculeDict` adds on creation."""
-    if molecules is None:
-        return
-    try:
-        from iSLAT.Modules.DataTypes.Molecule import Molecule
-        Molecule.remove_molecule_parameter_change_callback(molecules._on_molecule_parameter_changed)
-    except Exception:
-        pass
+    """Close *molecules* (a :class:`MoleculeDict`, or whatever the factory made) so it can be freed."""
+    close = getattr(molecules, "close", None)
+    if close is not None:
+        close()
 
 
 def _set_global(molecules: Any, prop: str, value: Any) -> bool:

@@ -68,7 +68,7 @@ def live():
                       global_distance=140.0)
     md.load_molecules([_co_row()], {}, update_global_parameters=True, strategy="sequential")
     yield md
-    Molecule.remove_molecule_parameter_change_callback(md._on_molecule_parameter_changed)
+    md.close()
 
 
 def _render(spectra, **kw):

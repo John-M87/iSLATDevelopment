@@ -134,9 +134,17 @@ class MoleculeDict(ObservableMixin, dict):
         self._active_molecule_change_callbacks: list[Callable] = []
         self._comparison_molecules_change_callbacks: list[Callable] = []
         
-        from .Molecule import Molecule
         Molecule.add_molecule_parameter_change_callback(self._on_molecule_parameter_changed)
-    
+
+    def close(self) -> None:
+        """Stop following molecule parameter changes so this dict can be freed.
+
+        Every MoleculeDict registers a bound method in :class:`Molecule`'s
+        class-wide callback list, which keeps the dict (and its molecules and
+        spectra) alive.  Call this when discarding one.  Safe to call twice.
+        """
+        Molecule.remove_molecule_parameter_change_callback(self._on_molecule_parameter_changed)
+
     def clear(self):
         """Clear the dictionary of all molecules.
 
@@ -326,6 +334,9 @@ class MoleculeDict(ObservableMixin, dict):
         wave_data: np.ndarray,
         visible_only: bool = True,
         extend_to_global_range: bool = False,
+        *,
+        parallel: bool = False,
+        max_workers: int | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Get summed flux from visible molecules.
@@ -334,8 +345,9 @@ class MoleculeDict(ObservableMixin, dict):
         When ``match_spectral_sampling`` is enabled the observed
         *wave_data* (observer frame) is RV-corrected to the rest frame
         and each molecule's model is resampled onto that grid via
-        ``interpolate_to_input=True``.  Otherwise each molecule returns
-        its native model grid.
+        ``interpolate_to_input=True``.  Otherwise every molecule is
+        resampled onto one canonical grid spanning ``global_wavelength_range``
+        at ``global_model_pixel_res``.
 
         The returned wavelengths are always in the **rest frame** (the
         molecules' frame).  Callers that need observer-frame positions
@@ -354,6 +366,12 @@ class MoleculeDict(ObservableMixin, dict):
             Under matched sampling, pad the observed grid so the sum also
             covers ``global_wavelength_range`` where it reaches beyond the
             data (plotting only; exports keep the exact observed grid).
+        parallel : bool, default False
+            Compute the molecules' intensities and fluxes on a thread pool
+            (NumPy releases the GIL).  The result and its cache entry are the
+            same as for a serial call.
+        max_workers : int, optional
+            Thread-pool size when *parallel*; defaults to ``min(CPUs, 6)``.
 
         Returns
         -------
@@ -364,99 +382,115 @@ class MoleculeDict(ObservableMixin, dict):
         if wave_data is None:
             return np.array([]), np.array([])
 
-        molecules = list(self.get_visible_molecules() if visible_only else self.keys())
+        molecules = [name for name in (self.get_visible_molecules() if visible_only else self.keys())
+                     if name in self]
         if not molecules:
             return np.array([]), np.array([])
 
-        # ---- cache check ------------------------------------------------
-        cache_key = self._get_flux_cache_key(wave_data, molecules)
-        if self._match_spectral_sampling:
-            cache_key = hash((cache_key, 'matched_sampling',
-                              wave_data.tobytes() if hasattr(wave_data, 'tobytes') else str(wave_data),
-                              self._global_stellar_rv,
-                              bool(extend_to_global_range), self._global_wavelength_range))
+        cache_key = self._summed_flux_cache_key(wave_data, molecules, extend_to_global_range)
         current_param_hash = self._compute_molecules_parameter_hash(molecules)
+        cached = self._summed_flux_cache.get(cache_key)
+        if (cached is not None and cached[2] == current_param_hash
+                and self._validate_summed_cache_entry(cached[0], cached[1])):
+            return cached[0].copy(), cached[1].copy()
 
-        if cache_key in self._summed_flux_cache:
-            cached_wavelengths, cached_flux, cached_param_hash = self._summed_flux_cache[cache_key]
-            if (cached_param_hash == current_param_hash and
-                self._validate_summed_cache_entry(cached_wavelengths, cached_flux)):
-                return cached_wavelengths.copy(), cached_flux.copy()
+        use_interpolation, target_wave = self._summed_flux_target(wave_data, extend_to_global_range)
 
-        # ---- determine interpolation settings ---------------------------
-        use_interpolation, target_wave = self.get_matched_sampling_wavelengths(wave_data)
-        if use_interpolation and extend_to_global_range:
-            # Let the plotted sum reach the model range beyond the data.
-            target_wave = self.extend_grid_to_global_range(target_wave)
+        def fetch(name: str):
+            return self._molecule_flux(name, target_wave, use_interpolation)
 
-        # ---- canonical output grid (Step 1) -----------------------------
-        # When matched-sampling is off, each molecule's get_flux returns its
-        # own Nyquist-sampled internal grid whose size depends on that
-        # molecule's FWHM. This produces different grid lengths per molecule
-        # and causes the ValueError below.  Fix: always force a single shared
-        # grid defined by the global wavelength range and pixel resolution so
-        # that every molecule is resampled to identical pixel positions via
-        # spectres before being accumulated.
-        if not use_interpolation and self._global_wavelength_range and self._global_model_pixel_res:
-            lam_min, lam_max = self._global_wavelength_range
-            canonical_grid = np.arange(lam_min, lam_max, self._global_model_pixel_res)
-            if len(canonical_grid) >= 2:
-                use_interpolation = True
-                target_wave = canonical_grid
+        if parallel:
+            self.calculate_intensities_parallel(molecules, max_workers=max_workers)
+            from concurrent.futures import ThreadPoolExecutor
+            workers = max_workers or min(os.cpu_count() or 4, 6, len(molecules))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                fluxes = list(pool.map(fetch, molecules))
+        else:
+            fluxes = [fetch(name) for name in molecules]
 
-        # ---- accumulate flux from each molecule -------------------------
-        combined_wavelengths: np.ndarray | None = None
-        combined_flux: np.ndarray | None = None
-
-        for mol_name in molecules:
-            if mol_name not in self:
-                continue
-
-            molecule = self[mol_name]
-            # Safety: ensure molecule uses the global range.
-            # Use the property setter so dirty flags and sub-object
-            # propagation are handled by the mixin hook.
-            if molecule._wavelength_range != self._global_wavelength_range:
-                molecule.wavelength_range = self._global_wavelength_range
-
-            try:
-                # Call get_flux the same way individual plotting does:
-                # when matching is on, resample to the rest-frame target;
-                # otherwise use the molecule's native grid.
-                mol_wavelengths, mol_flux = molecule.get_flux(
-                    wavelength_array=target_wave if use_interpolation else None,
-                    return_wavelengths=True,
-                    interpolate_to_input=use_interpolation,
-                )
-
-                if mol_wavelengths is None or mol_flux is None or len(mol_wavelengths) == 0:
-                    continue
-
-                if not np.all(np.isfinite(mol_flux)):
-                    mol_flux = np.nan_to_num(mol_flux, nan=0.0, posinf=0.0, neginf=0.0)
-
-                if combined_wavelengths is None:
-                    combined_wavelengths = mol_wavelengths.copy()
-                    combined_flux = mol_flux.copy()
-                else:
-                    if len(mol_wavelengths) != len(combined_wavelengths):
-                        # Step 2: defensive spectres resample instead of dropping
-                        # the molecule.  This catches any edge case (e.g. a stale
-                        # cache entry) that slips past the canonical grid above.
-                        _, _spectres = _get_spectral_utils()
-                        mol_flux = _spectres(
-                            combined_wavelengths, mol_wavelengths, mol_flux, fill=0.0
-                        )
-                    combined_flux += mol_flux
-
-            except Exception as e:
-                print(f"Warning: Failed to get flux for molecule {mol_name}: {e}")
-
+        combined_wavelengths, combined_flux = self._accumulate_fluxes(zip(molecules, fluxes))
         if combined_wavelengths is None:
             return np.array([]), np.array([])
 
-        # ---- cache & return ---------------------------------------------
         self._cache_summed_flux_result(cache_key, combined_wavelengths, combined_flux, current_param_hash)
+        return combined_wavelengths, combined_flux
+
+    def _summed_flux_cache_key(self, wave_data: np.ndarray, molecules: list[str],
+                               extend_to_global_range: bool) -> int:
+        """Key of the :meth:`get_summed_flux` cache entry for these inputs."""
+        cache_key = self._get_flux_cache_key(wave_data, molecules)
+        if not self._match_spectral_sampling:
+            return cache_key
+        return hash((cache_key, 'matched_sampling',
+                     wave_data.tobytes() if hasattr(wave_data, 'tobytes') else str(wave_data),
+                     self._global_stellar_rv,
+                     bool(extend_to_global_range), self._global_wavelength_range))
+
+    def _summed_flux_target(self, wave_data: np.ndarray,
+                            extend_to_global_range: bool) -> tuple[bool, np.ndarray | None]:
+        """``(interpolate, target_grid)`` every molecule is resampled onto for the sum.
+
+        Under matched sampling that is the rest-frame observed grid (padded to
+        the global range when *extend_to_global_range*).  Otherwise it is one
+        canonical grid over the global range: each molecule's native grid is
+        sized by its own FWHM, so the grids would not line up.
+        """
+        use_interpolation, target_wave = self.get_matched_sampling_wavelengths(wave_data)
+        if use_interpolation:
+            if extend_to_global_range:
+                target_wave = self.extend_grid_to_global_range(target_wave)
+            return True, target_wave
+        if self._global_wavelength_range and self._global_model_pixel_res:
+            lam_min, lam_max = self._global_wavelength_range
+            canonical_grid = np.arange(lam_min, lam_max, self._global_model_pixel_res)
+            if len(canonical_grid) >= 2:
+                return True, canonical_grid
+        return False, None
+
+    def _molecule_flux(self, name: str, wavelength_array: np.ndarray | None,
+                       interpolate: bool) -> tuple[np.ndarray | None, np.ndarray | None]:
+        """``(wavelengths, flux)`` of molecule *name* over the global range; ``(None, None)`` on failure."""
+        molecule = self[name]
+        # Use the property setter so dirty flags and sub-object propagation
+        # are handled by the mixin hook.
+        if molecule._wavelength_range != self._global_wavelength_range:
+            molecule.wavelength_range = self._global_wavelength_range
+        try:
+            return molecule.get_flux(
+                wavelength_array=wavelength_array if interpolate else None,
+                return_wavelengths=True,
+                interpolate_to_input=interpolate,
+            )
+        except Exception as e:
+            print(f"Warning: Failed to get flux for molecule {name}: {e}")
+            return None, None
+
+    @staticmethod
+    def _accumulate_fluxes(named_fluxes) -> tuple[np.ndarray | None, np.ndarray | None]:
+        """Sum ``(name, (wavelengths, flux))`` pairs onto the first usable grid.
+
+        Non-finite flux counts as zero.  A molecule on a different grid (which
+        the shared target grid should prevent) is resampled with spectres
+        rather than dropped.
+        """
+        combined_wavelengths: np.ndarray | None = None
+        combined_flux: np.ndarray | None = None
+        for name, (mol_wavelengths, mol_flux) in named_fluxes:
+            if mol_wavelengths is None or mol_flux is None or len(mol_wavelengths) == 0:
+                continue
+            try:
+                if not np.all(np.isfinite(mol_flux)):
+                    mol_flux = np.nan_to_num(mol_flux, nan=0.0, posinf=0.0, neginf=0.0)
+                if combined_wavelengths is None:
+                    combined_wavelengths = mol_wavelengths.copy()
+                    combined_flux = mol_flux.copy()
+                    continue
+                if len(mol_wavelengths) != len(combined_wavelengths):
+                    _, _spectres = _get_spectral_utils()
+                    mol_flux = _spectres(combined_wavelengths, mol_wavelengths, mol_flux, fill=0.0)
+                combined_flux += mol_flux
+            except Exception as e:
+                print(f"Warning: Failed to add flux for molecule {name}: {e}")
         return combined_wavelengths, combined_flux
 
     def get_summed_flux_resampled(
@@ -495,30 +529,13 @@ class MoleculeDict(ObservableMixin, dict):
         if wave_rest is None or len(wave_rest) == 0:
             return np.array([]), np.array([])
 
-        molecules = list(self.get_visible_molecules() if visible_only else self.keys())
-        if not molecules:
-            return wave_rest, np.zeros_like(wave_rest, dtype=float)
-
         combined_flux = np.zeros_like(wave_rest, dtype=float)
-        for mol_name in molecules:
-            if mol_name not in self:
+        for name in (self.get_visible_molecules() if visible_only else self.keys()):
+            if name not in self:
                 continue
-            molecule = self[mol_name]
-            if molecule._wavelength_range != self._global_wavelength_range:
-                molecule.wavelength_range = self._global_wavelength_range
-            try:
-                _, mol_flux = molecule.get_flux(
-                    wavelength_array=wave_rest,
-                    return_wavelengths=True,
-                    interpolate_to_input=True,
-                )
-                if mol_flux is not None and len(mol_flux) == len(wave_rest):
-                    combined_flux += np.nan_to_num(
-                        mol_flux, nan=0.0, posinf=0.0, neginf=0.0
-                    )
-            except Exception as exc:
-                print(f"Warning: Failed to get flux for molecule {mol_name}: {exc}")
-
+            _, mol_flux = self._molecule_flux(name, wave_rest, True)
+            if mol_flux is not None and len(mol_flux) == len(wave_rest):
+                combined_flux += np.nan_to_num(mol_flux, nan=0.0, posinf=0.0, neginf=0.0)
         return wave_rest, combined_flux
 
     def _get_flux_cache_key(self, wave_data: np.ndarray, molecules: list[str]) -> int:
@@ -701,159 +718,13 @@ class MoleculeDict(ObservableMixin, dict):
 
     def get_summed_flux_parallel(self, wave_data: np.ndarray, visible_only: bool = True,
                                  max_workers: int | None = None) -> tuple[np.ndarray, np.ndarray]:
-        """
-        Get summed flux with parallel pre-calculation of intensities.
-
-        Optimised version of :meth:`get_summed_flux` that pre-calculates
-        all molecule intensities in parallel before summing.
-
-        Parameters
-        ----------
-        wave_data : np.ndarray
-            **Observer-frame** wavelength array.  When
-            ``match_spectral_sampling`` is True each molecule's model
-            flux is resampled to the corresponding rest-frame pixel
-            positions.
-        visible_only : bool, default True
-            Whether to include only visible molecules.
-        max_workers : int, optional
-            Maximum number of parallel workers.
-
-        Returns
-        -------
-        Tuple[np.ndarray, np.ndarray]
-            ``(wavelengths, summed_flux)`` — rest-frame wavelength grid
-            and the summed flux array.
-        """
+        """:meth:`get_summed_flux` with ``parallel=True`` (fills the same cache entry)."""
         section = PerformanceSection("MoleculeDict.get_summed_flux_parallel")
         section.start()
-
-        if wave_data is None:
+        try:
+            return self.get_summed_flux(wave_data, visible_only, parallel=True, max_workers=max_workers)
+        finally:
             section.end()
-            return np.array([]), np.array([])
-
-        molecules = list(self.get_visible_molecules() if visible_only else self.keys())
-        if not molecules:
-            section.end()
-            return np.array([]), np.array([])
-
-        # ---- cache check ------------------------------------------------
-        cache_key = self._get_flux_cache_key(wave_data, molecules)
-        if self._match_spectral_sampling:
-            cache_key = hash((cache_key, 'matched_sampling',
-                              wave_data.tobytes() if hasattr(wave_data, 'tobytes') else str(wave_data),
-                              self._global_stellar_rv))
-        current_param_hash = self._compute_molecules_parameter_hash(molecules)
-
-        if cache_key in self._summed_flux_cache:
-            cached_wavelengths, cached_flux, cached_param_hash = self._summed_flux_cache[cache_key]
-            if (cached_param_hash == current_param_hash and
-                self._validate_summed_cache_entry(cached_wavelengths, cached_flux)):
-                section.mark("cache_hit")
-                section.end()
-                return cached_wavelengths.copy(), cached_flux.copy()
-
-        section.mark("parallel_intensity_calc")
-
-        # Pre-calculate all intensities in parallel
-        self.calculate_intensities_parallel(molecules, max_workers=max_workers)
-
-        section.mark("sum_fluxes")
-
-        # ---- determine interpolation settings ---------------------------
-        use_interpolation, target_wave = self.get_matched_sampling_wavelengths(wave_data)
-
-        # ---- canonical output grid (mirrors get_summed_flux fix) --------
-        if not use_interpolation and self._global_wavelength_range and self._global_model_pixel_res:
-            lam_min, lam_max = self._global_wavelength_range
-            canonical_grid = np.arange(lam_min, lam_max, self._global_model_pixel_res)
-            if len(canonical_grid) >= 2:
-                use_interpolation = True
-                target_wave = canonical_grid
-
-        # ---- parallel get_flux calls ------------------------------------
-        def get_molecule_flux(mol_name: str) -> tuple[str, np.ndarray | None, np.ndarray | None, float]:
-            """Get flux for a single molecule (runs in thread)."""
-            import time as _time
-            _start = _time.perf_counter()
-
-            if mol_name not in self:
-                return (mol_name, None, None, 0.0)
-
-            molecule = self[mol_name]
-            # Safety: ensure molecule uses the global range.
-            if molecule._wavelength_range != self._global_wavelength_range:
-                molecule.wavelength_range = self._global_wavelength_range
-
-            try:
-                mol_wavelengths, mol_flux = molecule.get_flux(
-                    wavelength_array=target_wave if use_interpolation else None,
-                    return_wavelengths=True,
-                    interpolate_to_input=use_interpolation,
-                )
-                _elapsed = _time.perf_counter() - _start
-                return (mol_name, mol_wavelengths, mol_flux, _elapsed)
-            except Exception as e:
-                print(f"Warning: Failed to get flux for molecule {mol_name}: {e}")
-                return (mol_name, None, None, _time.perf_counter() - _start)
-
-        flux_results = {}
-        flux_times = {}
-
-        if max_workers is None:
-            flux_workers = min(os.cpu_count() or 4, 6, len(molecules))
-        else:
-            flux_workers = max_workers
-        
-        from concurrent.futures import ThreadPoolExecutor, as_completed
-        with ThreadPoolExecutor(max_workers=flux_workers) as executor:
-            futures = {executor.submit(get_molecule_flux, name): name for name in molecules}
-
-            for future in as_completed(futures):
-                mol_name, mol_wavelengths, mol_flux, elapsed = future.result()
-                flux_times[mol_name] = elapsed
-                if mol_wavelengths is not None and mol_flux is not None:
-                    flux_results[mol_name] = (mol_wavelengths, mol_flux)
-
-        # ---- accumulate -------------------------------------------------
-        combined_wavelengths: np.ndarray | None = None
-        combined_flux: np.ndarray | None = None
-
-        for mol_name in molecules:
-            if mol_name not in flux_results:
-                continue
-
-            mol_wavelengths, mol_flux = flux_results[mol_name]
-
-            if len(mol_wavelengths) == 0:
-                continue
-
-            if not np.all(np.isfinite(mol_flux)):
-                mol_flux = np.nan_to_num(mol_flux, nan=0.0, posinf=0.0, neginf=0.0)
-
-            if combined_wavelengths is None:
-                combined_wavelengths = mol_wavelengths.copy()
-                combined_flux = mol_flux.copy()
-            else:
-                if len(mol_wavelengths) != len(combined_wavelengths):
-                    # Defensive spectres resample — same safety net as get_summed_flux
-                    _, _spectres = _get_spectral_utils()
-                    mol_flux = _spectres(
-                        combined_wavelengths, mol_wavelengths, mol_flux, fill=0.0
-                    )
-                combined_flux += mol_flux
-
-        if combined_wavelengths is None:
-            section.end()
-            return np.array([]), np.array([])
-
-        # Cache result
-        self._cache_summed_flux_result(cache_key, combined_wavelengths, combined_flux, current_param_hash)
-
-        section.end()
-        section.get_breakdown(print_output=True)
-
-        return combined_wavelengths, combined_flux
 
     def process_molecules(self, operation: str, molecule_names: list[str] | None = None, 
                          use_parallel: bool = None, max_workers: int | None = None, 

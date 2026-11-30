@@ -828,7 +828,7 @@ def empty_md():
     from iSLAT.Modules.DataTypes.MoleculeDict import MoleculeDict
     md = MoleculeDict(global_wavelength_range=(4.9, 5.2))
     yield md
-    Molecule.remove_molecule_parameter_change_callback(md._on_molecule_parameter_changed)
+    md.close()
 
 
 @pytest.fixture
