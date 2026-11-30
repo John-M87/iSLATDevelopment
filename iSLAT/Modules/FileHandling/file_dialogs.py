@@ -10,6 +10,27 @@ import tkinter as tk
 from tkinter import filedialog
 
 
+def activate_macos_app() -> None:
+    """Bring this process to the front (``[NSApp activateIgnoringOtherApps:YES]``).
+
+    Called through the Objective-C runtime with ctypes: importing PyObjC's
+    AppKit for this costs ~0.1 s before the startup dialog can show.
+    """
+    import ctypes
+    import ctypes.util
+
+    objc = ctypes.CDLL(ctypes.util.find_library("objc"))
+    ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
+    objc.objc_getClass.restype = objc.sel_registerName.restype = ctypes.c_void_p
+    objc.objc_getClass.argtypes = objc.sel_registerName.argtypes = [ctypes.c_char_p]
+    send_id = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(("objc_msgSend", objc))
+    send_bool = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_bool)(("objc_msgSend", objc))
+    app = send_id(objc.objc_getClass(b"NSApplication"), objc.sel_registerName(b"sharedApplication"))
+    if not app:
+        raise OSError("NSApplication is not available")
+    send_bool(app, objc.sel_registerName(b"activateIgnoringOtherApps:"), True)
+
+
 def file_selector(title: str = None, filetypes=None, initialdir=None, use_abspath=True, allow_multiple=False):
     """Ask for one file (a path, ``""`` when cancelled) or several (a list).
 
@@ -39,11 +60,9 @@ def file_selector(title: str = None, filetypes=None, initialdir=None, use_abspat
     # dialog is not hidden behind other application windows.
     if platform.system() == "Darwin":
         try:
-            from AppKit import NSApp, NSApplication  # type: ignore[import-untyped]
-            NSApplication.sharedApplication()
-            NSApp.activateIgnoringOtherApps_(True)
-        except ImportError:
-            # PyObjC not available — fall back to osascript
+            activate_macos_app()
+        except Exception:
+            # Objective-C runtime not usable — fall back to osascript
             try:
                 import subprocess
                 subprocess.Popen(

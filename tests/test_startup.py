@@ -11,7 +11,8 @@
 * The dialog's hidden Tk root is handed to iSLAT and becomes the main window,
   so no second Tk root is created.
 * After the imports, the same thread fills matplotlib's font caches, so the
-  first draw searches no fonts.
+  first draw searches no fonts, and loads PyObjC for the Retina plots (macOS).
+  The dialog brings the app to the front without PyObjC.
 * The chosen file is loaded like a file picked in iSLAT's own dialog: it
   wins over the configured default and counts as chosen by the user (a new
   primary spectrum clears the sample).
@@ -105,7 +106,7 @@ def test_dialog_opens_while_importing_then_runs_with_the_chosen_file(launch):
     assert state["dialog_title"] == startup.SPECTRUM_DIALOG_TITLE
     assert state["apps"][0].run_kwargs == {"spectrum_file": state["picked"], "show_banner": False,
                                            "tk_root": state["root"]}
-    assert state["warm_up"] is startup.warm_text_rendering
+    assert state["warm_up"] is startup.warm_up_startup
 
 
 def test_no_dialog_with_a_default_spectrum_but_the_startup_root(launch):
@@ -226,6 +227,69 @@ def _font_searches_in_first_draw(mode):
 def test_warm_up_leaves_no_font_searches_for_the_first_draw():
     assert _font_searches_in_first_draw("cold") > 10
     assert _font_searches_in_first_draw("warm") == 0
+
+
+def test_startup_warm_up_runs_every_step_even_after_a_failing_one(monkeypatch):
+    import iSLAT.startup as startup
+    ran = []
+
+    def failing():
+        ran.append("text")
+        raise RuntimeError("no fonts")
+
+    monkeypatch.setattr(startup, "warm_text_rendering", failing)
+    monkeypatch.setattr(startup, "warm_retina_display", lambda: ran.append("retina"))
+    startup.warm_up_startup()
+    assert ran == ["text", "retina"]
+
+
+def _run_snippet(code):
+    result = subprocess.run([sys.executable, "-c", code], cwd=REPO, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    return result.stdout.strip().splitlines()[-1]
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Retina plots are macOS only")
+def test_retina_warm_up_loads_pyobjc_on_the_import_thread():
+    pytest.importorskip("AppKit")
+    assert _run_snippet(
+        "import sys, threading, tkinter\n"
+        "from iSLAT.startup import warm_retina_display\n"
+        "t = threading.Thread(target=warm_retina_display); t.start(); t.join()\n"
+        "from iSLAT.Modules.Plotting.RetinaDisplay import _native\n"
+        "print('AppKit' in sys.modules, _native.cache_info().currsize == 1, _native() is not None)\n"
+    ) == "True True True"
+
+
+# ----------------------------------------------------------------------
+# Bringing the app to the front for the dialog (macOS)
+# ----------------------------------------------------------------------
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
+def test_activation_does_not_import_pyobjc():
+    assert _run_snippet(
+        "import sys, tkinter\n"
+        "root = tkinter.Tk(); root.withdraw()\n"
+        "from iSLAT.Modules.FileHandling.file_dialogs import activate_macos_app\n"
+        "activate_macos_app()\n"
+        "print('AppKit' in sys.modules or 'objc' in sys.modules)\n"
+        "root.destroy()\n"
+    ) == "False"
+
+
+def test_dialog_falls_back_to_osascript_when_activation_fails(monkeypatch):
+    import iSLAT.Modules.FileHandling.file_dialogs as file_dialogs
+    launched = []
+
+    def failing():
+        raise OSError("no Objective-C runtime")
+
+    monkeypatch.setattr(file_dialogs.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(file_dialogs, "activate_macos_app", failing)
+    monkeypatch.setattr(file_dialogs.tk, "_default_root", object())  # no temporary root
+    monkeypatch.setattr(file_dialogs.filedialog, "askopenfilename", lambda **kw: "C:/data/x.csv")
+    monkeypatch.setattr("subprocess.Popen", lambda args, **kw: launched.append(args[0]))
+    assert file_dialogs.file_selector(title="T", initialdir="C:/data") == "C:/data/x.csv"
+    assert launched == ["osascript"]
 
 
 # ----------------------------------------------------------------------

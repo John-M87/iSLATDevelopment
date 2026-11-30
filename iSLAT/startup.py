@@ -61,6 +61,19 @@ def warm_text_rendering() -> None:
         renderer.get_text_width_height_descent("x", prop, ismath=False)
         renderer.get_text_width_height_descent("$x_2$", prop, ismath=True)
 
+def warm_retina_display() -> None:
+    """Load PyObjC for the Retina plot layer (~0.1 s in the plot's constructor otherwise; macOS)."""
+    if sys.platform != "darwin" or "_tkinter" not in sys.modules:
+        return  # _native() looks up Tk's library, so tkinter must be loaded first
+    from iSLAT.Modules.Plotting.RetinaDisplay import _native
+    _native()
+
+def warm_up_startup() -> None:
+    """The import thread's warm-up steps; each one that fails is skipped."""
+    for step in (warm_text_rendering, warm_retina_display):
+        with contextlib.suppress(Exception):
+            step()
+
 
 class BackgroundImports:
     """Import *modules* on a daemon thread; :meth:`wait` joins it and re-raises an import error.
@@ -142,7 +155,7 @@ def main() -> None:
     from iSLAT.Modules.FileHandling import example_data_folder_path
     from iSLAT.Modules.FileHandling.file_dialogs import file_selector
 
-    imports = BackgroundImports(warm_up=warm_text_rendering).start()
+    imports = BackgroundImports(warm_up=warm_up_startup).start()
 
     # The GUI's main window, made while the imports run (also with a default
     # spectrum): Tk initialisation costs 0.2-0.3 s, and a root mapped for the
