@@ -34,6 +34,7 @@ import numpy as np
 import iSLAT.Constants as c
 
 from ._byte_lru import ByteLRU
+from ._curve_of_growth import cog_isolated
 
 __all__ = [
     "Geometry", "NodeRule", "OverlapPlan",
@@ -278,7 +279,7 @@ def line_integrals(tau_self: np.ndarray, esc: np.ndarray, w_self: np.ndarray) ->
 
 def isolated_integrals(center_tau: np.ndarray, rule: NodeRule) -> np.ndarray:
     """Plain integral of lines without neighbours, on the same nodes (no thin shortcut)."""
-    return (-np.expm1(-center_tau[..., None] * rule.exp_x2)) @ rule.w
+    return cog_isolated(center_tau, rule.exp_x2, rule.w)
 
 
 # ----------------------------------------------------------------------

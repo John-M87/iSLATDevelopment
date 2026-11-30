@@ -31,6 +31,9 @@ import iSLAT.Constants as c
 from iSLAT.Modules.Debug.PerformanceLogger import log_timing
 
 from . import _overlap_perline as _overlap
+from ._curve_of_growth import SQRT_LN2_INV as _SQRT_LN2_INV_CONST
+from ._curve_of_growth import cog_isolated as _cog_isolated
+from ._curve_of_growth import line_prefactor as _line_prefactor
 from ._mixins import WavelengthRangeMixin
 from ._overlap_perline import build_tables as _perline_build_tables
 from ._overlap_perline import perline_fint as _perline_fint
@@ -108,7 +111,7 @@ class Intensity(WavelengthRangeMixin):
     _BB_X_FACTOR = c.PLANCK_CONSTANT / c.BOLTZMANN_CONSTANT
     
     # Pre-computed constants for intensity calculation (avoid recomputing every call)
-    _SQRT_LN2_INV = 1.0 / (2.0 * np.sqrt(np.log(2.0)))  # ~ 0.6005
+    _SQRT_LN2_INV = _SQRT_LN2_INV_CONST  # 1 / (2 sqrt(ln 2)) ~ 0.6005 (defined in _curve_of_growth)
     _C3_OVER_8PI = (c.SPEED_OF_LIGHT_CGS ** 3) / (8.0 * np.pi)  # c^3/(8π)
     _INV_FGAUSS_1E5 = 1.0 / (1e5 * c.FGAUSS_PREFACTOR)  # 1/(10^5 * FGAUSS_PREFACTOR)
     _TWO_SQRT_LN2 = 2.0 * np.sqrt(np.log(2.0))  # ~ 1.6651, for converting dv to x-units
@@ -382,7 +385,8 @@ class Intensity(WavelengthRangeMixin):
         Algorithm Overview:
         1. Look up (or build) the neighbour table: for every line, the lines within
            7 Doppler parameters b = dv / (2*sqrt(ln(2))) of it (see ``_get_perline_tables``)
-        2. No line has a neighbour: isolated-line fast path (``_cog_with_tau_shortcuts``)
+        2. No line has a neighbour: isolated-line fast path (``_curve_of_growth.cog_isolated``
+           with the thin-line shortcut)
         3. Otherwise: per-line overlap integral for all lines (``_overlap_perline.perline_fint``)
         
         Physical Basis:
@@ -430,19 +434,10 @@ class Intensity(WavelengthRangeMixin):
         if not cls._GAUSS_QUAD_INITIALIZED:
             cls._initialize_gauss_quad()
         
-        # Setup arrays and extract dimensions
         dv_cond = np.atleast_1d(dv_cond)
-        n_cond, n_lines = center_tau.shape
-        
-        # Quadrature setup for curve-of-growth integration
-        exp_neg_x_squared = cls._GAUSS_QUAD_EXP  # (n_quad,) - don't add dimension yet
-        weights = cls._GAUSS_QUAD_W
-        
+
         # Pre-compute physical factors once (used by both code paths below)
-        physical_factors = np.empty((n_cond, n_lines), dtype=np.float64)
-        np.multiply(freq_ratio, bb_vals, out=physical_factors)
-        physical_factors *= (sqrt_ln2_inv * 1e5)
-        physical_factors *= dv_cond[:, np.newaxis]
+        physical_factors = _line_prefactor(freq_ratio, bb_vals, dv_cond, sqrt_ln2_inv)
 
         # Per-line overlap windows: every line is integrated on its own window
         # with the opacity of its neighbours summed in (see _overlap_perline).
@@ -450,8 +445,10 @@ class Intensity(WavelengthRangeMixin):
         # over-complete for the conditions with a smaller dv.
         tables = self._get_perline_tables(frequencies, float(np.max(dv_cond)))
         if tables is None:
-            # No line has a neighbour: isolated-line fast path (tau-regime shortcuts)
-            fint_vals = self._cog_with_tau_shortcuts(center_tau, exp_neg_x_squared, weights)
+            # No line has a neighbour: isolated-line fast path (thin-line shortcut)
+            fint_vals = _cog_isolated(center_tau, cls._GAUSS_QUAD_EXP, cls._GAUSS_QUAD_W,
+                                      thin_tau=cls._TAU_THIN,
+                                      thin_slope=cls._GAUSS_QUAD_SQRT_PI_SUM)
         else:
             fint_vals = _perline_fint(center_tau, dv_cond, tables, cls._GAUSS_QUAD_X, cls._GAUSS_QUAD_W)
         np.multiply(physical_factors, fint_vals, out=physical_factors)
@@ -471,75 +468,6 @@ class Intensity(WavelengthRangeMixin):
             cached = (key, _perline_build_tables(frequencies, dv_max))
             self._perline_tables = cached
         return cached[1]          # None = every line isolated
-
-    def _cog_with_tau_shortcuts(self, center_tau: np.ndarray,
-                                exp_neg_x_squared: np.ndarray,
-                                weights: np.ndarray) -> np.ndarray:
-        """Curve-of-growth integration with thin-regime shortcut for isolated lines.
-        
-        Partitions lines into two regimes:
-        - Thin (tau_0 < 0.01): F(tau_0) ~ tau_0 * Sum_k w_k exp(-x_k^2)  (linear, no exp needed)
-        - Normal: full Gauss-Hermite quadrature (exact for all tau_0)
-        
-        Parameters
-        ----------
-        center_tau : np.ndarray, shape (n_cond, n_lines)
-            Line center optical depths
-        exp_neg_x_squared : np.ndarray, shape (n_quad,)
-            Pre-computed exp(-x_k^2) at quadrature points
-        weights : np.ndarray, shape (n_quad,)
-            Quadrature weights
-            
-        Returns
-        -------
-        np.ndarray, shape (n_cond, n_lines)
-            Curve-of-growth integral values F(tau_0)
-        """
-        cls = self.__class__
-        n_cond, n_lines = center_tau.shape
-        sqrt_pi_sum = cls._GAUSS_QUAD_SQRT_PI_SUM  # ~ sqrt(pi) from quadrature initialization
-        tau_thin = cls._TAU_THIN
-        
-        # Find max tau across all conditions for each line to classify regime
-        tau_max = np.max(center_tau, axis=0) if n_cond > 1 else center_tau[0]
-        
-        # Fast path: all lines optically thin
-        all_thin = tau_max.max() < tau_thin if tau_max.size > 0 else False
-        
-        if all_thin:
-            # All lines optically thin: F(tau_0) ~= tau_0 * sqrt_pi_sum
-            return center_tau * sqrt_pi_sum
-        
-        # Fast path: no lines are thin -- full quadrature for all
-        all_normal = tau_max.min() >= tau_thin if tau_max.size > 0 else True
-        
-        if all_normal:
-            tau_exp = center_tau[:, :, np.newaxis] * exp_neg_x_squared
-            np.negative(tau_exp, out=tau_exp)
-            np.expm1(tau_exp, out=tau_exp)
-            np.negative(tau_exp, out=tau_exp)
-            return tau_exp @ weights
-        
-        # Mixed: some thin, some normal
-        fint_vals = np.empty_like(center_tau)
-        
-        thin_mask = tau_max < tau_thin
-        normal_mask = ~thin_mask
-        
-        # Thin regime: F ~ tau_0 * sqrt_pi_sum
-        if np.any(thin_mask):
-            fint_vals[:, thin_mask] = center_tau[:, thin_mask] * sqrt_pi_sum
-        
-        # Normal regime: full quadrature (handles all tau_0 values exactly)
-        if np.any(normal_mask):
-            tau_normal = center_tau[:, normal_mask]
-            tau_exp = tau_normal[:, :, np.newaxis] * exp_neg_x_squared
-            np.negative(tau_exp, out=tau_exp)
-            np.expm1(tau_exp, out=tau_exp)
-            np.negative(tau_exp, out=tau_exp)
-            fint_vals[:, normal_mask] = tau_exp @ weights
-        
-        return fint_vals
 
     def _calc_intensity_core(self, t_kin_vals: np.ndarray, n_mol_vals: np.ndarray, 
                             dv_vals: np.ndarray, method: str = "curve_growth") -> tuple:
@@ -1319,7 +1247,6 @@ class Intensity(WavelengthRangeMixin):
         freq = ctx['freq']
         part_t = ctx['partition_t']
         part_q = ctx['partition_q']
-        n_lines = ctx['n_lines']
 
         # Use cached float32 arrays
         e_low_f = ctx['e_low_f32']
@@ -1356,20 +1283,13 @@ class Intensity(WavelengthRangeMixin):
         # --- Blackbody (kept in float64 for numerical safety, cast after) ---
         bb_vals = self._bb(freq, t_kin_array).astype(np.float32)
 
-        # --- Physical factors: (freq_ratio * bb) * sqrt_ln2_inv * 1e5 * dv ---
-        physical_factors = np.empty((n_cond, n_lines), dtype=np.float32)
-        np.multiply(freq_ratio_f, bb_vals, out=physical_factors)
-        physical_factors *= np.float32(cls._SQRT_LN2_INV * 1e5)
-        dv_f = dv_array.astype(np.float32)
-        physical_factors *= dv_f[:, np.newaxis]
+        # --- Physical factors: (freq_ratio * bb) * sqrt_ln2_inv * 1e5 * dv, in float32 ---
+        physical_factors = _line_prefactor(freq_ratio_f, bb_vals, dv_array, cls._SQRT_LN2_INV)
 
-        # --- Quadrature arrays (pre-cast in prepare_batch_context) ---
-        exp_neg_x2 = ctx['exp_neg_x2_f32']
-        weights = ctx['w_quad_f32']
-        sqrt_pi_sum = ctx['sqrt_pi_sum_f32']
-        x_quad = ctx['x_quad_f32']
-        two_sqrt_ln2 = ctx['two_sqrt_ln2_f32']
-        tau_thin = ctx['tau_thin_f32']
+        # --- Isolated-line integral, float32 (arrays pre-cast in prepare_batch_context) ---
+        def isolated_fint():
+            return _cog_isolated(center_tau, ctx['exp_neg_x2_f32'], ctx['w_quad_f32'],
+                                 thin_tau=ctx['tau_thin_f32'], thin_slope=ctx['sqrt_pi_sum_f32'])
 
         # ===============================================================
         # Use pre-computed overlap structure - NO re-sorting / neighbour search
@@ -1379,9 +1299,7 @@ class Intensity(WavelengthRangeMixin):
 
         if all_isolated:
             # --- Fast path: every line is isolated ---
-            fint = self._cog_batch_f32(center_tau, exp_neg_x2, weights,
-                                       sqrt_pi_sum, tau_thin)
-            np.multiply(physical_factors, fint, out=physical_factors)
+            np.multiply(physical_factors, isolated_fint(), out=physical_factors)
             return physical_factors
 
         # --- Some lines have neighbours: per-line overlap windows ---
@@ -1389,8 +1307,7 @@ class Intensity(WavelengthRangeMixin):
         if float(np.max(dv_array)) > tables['dv_max'] * (1.0 + 1e-9):   # caller passed too small a dv
             tables = _perline_build_tables(ctx['freq'], float(np.max(dv_array)))
             if tables is None:
-                fint = self._cog_batch_f32(center_tau, exp_neg_x2, weights, sqrt_pi_sum, tau_thin)
-                np.multiply(physical_factors, fint, out=physical_factors)
+                np.multiply(physical_factors, isolated_fint(), out=physical_factors)
                 return physical_factors if ctx.get('line_indices') is None else physical_factors[:, ctx['line_indices']]
             overlap.update(self._overlap_structure(tables))
         fint = _perline_fint(center_tau, dv_array, tables, ctx['x_quad'], ctx['w_quad'])
@@ -1402,65 +1319,6 @@ class Intensity(WavelengthRangeMixin):
             return physical_factors[:, cached_idx]
 
         return physical_factors
-
-    @staticmethod
-    def _cog_batch_f32(center_tau: np.ndarray,
-                       exp_neg_x2: np.ndarray,
-                       weights: np.ndarray,
-                       sqrt_pi_sum: np.float32,
-                       tau_thin: np.float32) -> np.ndarray:
-        """Curve-of-growth integration in float32 for isolated lines.
-
-        Mirrors ``_cog_with_tau_shortcuts`` but operates entirely in
-        ``float32`` and is a static method (no instance lookups).
-
-        Parameters
-        ----------
-        center_tau : (n_cond, n_lines) float32
-        exp_neg_x2 : (n_quad,) float32
-        weights : (n_quad,) float32
-        sqrt_pi_sum : float32
-        tau_thin : float32
-
-        Returns
-        -------
-        (n_cond, n_lines) float32
-        """
-        n_cond = center_tau.shape[0]
-        tau_max = np.max(center_tau, axis=0) if n_cond > 1 else center_tau[0]
-
-        tmax_global = tau_max.max() if tau_max.size > 0 else np.float32(0.0)
-
-        # All optically thin
-        if tmax_global < tau_thin:
-            return center_tau * sqrt_pi_sum
-
-        # All normal (no thin lines)
-        tmin_global = tau_max.min() if tau_max.size > 0 else np.float32(1.0)
-        if tmin_global >= tau_thin:
-            tau_exp = center_tau[:, :, np.newaxis] * exp_neg_x2
-            np.negative(tau_exp, out=tau_exp)
-            np.expm1(tau_exp, out=tau_exp)
-            np.negative(tau_exp, out=tau_exp)
-            return tau_exp @ weights
-
-        # Mixed
-        fint = np.empty_like(center_tau)
-        thin_mask = tau_max < tau_thin
-        normal_mask = ~thin_mask
-
-        if np.any(thin_mask):
-            fint[:, thin_mask] = center_tau[:, thin_mask] * sqrt_pi_sum
-
-        if np.any(normal_mask):
-            tau_n = center_tau[:, normal_mask]
-            tau_exp = tau_n[:, :, np.newaxis] * exp_neg_x2
-            np.negative(tau_exp, out=tau_exp)
-            np.expm1(tau_exp, out=tau_exp)
-            np.negative(tau_exp, out=tau_exp)
-            fint[:, normal_mask] = tau_exp @ weights
-
-        return fint
 
     # ---- backward-compatible aliases --------------------------------
     @property

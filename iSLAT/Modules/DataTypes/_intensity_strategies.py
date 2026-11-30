@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 import numpy as np
 
+from ._curve_of_growth import cog_isolated, line_prefactor
+
 if TYPE_CHECKING:
     from .Intensity import Intensity
 
@@ -145,20 +147,10 @@ class CurveOfGrowthNoOverlapStrategy:
         if not cls._GAUSS_QUAD_INITIALIZED:
             cls._initialize_gauss_quad()
 
-        original_shape = center_tau.shape
-        tau_flat = center_tau.ravel()
-        integrand = 1.0 - np.exp(
-            -tau_flat[:, np.newaxis] * cls._GAUSS_QUAD_EXP[np.newaxis, :]
-        )
-        fint_vals = np.dot(integrand, cls._GAUSS_QUAD_W).reshape(original_shape)
-
-        return (
-            sqrt_ln2_inv * 1e5
-            * dv_vals[:, np.newaxis]
-            * freq_ratio
-            * bb_vals
-            * fint_vals
-        )
+        fint_vals = cog_isolated(center_tau, cls._GAUSS_QUAD_EXP, cls._GAUSS_QUAD_W)
+        intensity = line_prefactor(freq_ratio, bb_vals, dv_vals, sqrt_ln2_inv)
+        np.multiply(intensity, fint_vals, out=intensity)
+        return intensity
 
 # ===================================================================
 #  Default registry

@@ -31,6 +31,7 @@ import numpy as np
 
 import iSLAT.Constants as c
 import iSLAT.Modules.DataTypes._overlap_perline as overlap_perline
+from iSLAT.Modules.DataTypes._curve_of_growth import cog_isolated
 from iSLAT.Modules.DataTypes.Intensity import Intensity
 from iSLAT.Modules.DataTypes.MoleculeLineList import MoleculeLineList
 
@@ -471,7 +472,7 @@ class TestIsolatedLists:
 
     @pytest.mark.parametrize("n_mol", [1e12, 1e17, 1e20])
     def test_fint_multi_is_the_isolated_fast_path(self, n_mol):
-        """Bit-identical to ``_cog_with_tau_shortcuts`` times the physical factors.
+        """Bit-identical to ``cog_isolated`` (thin shortcut on) times the physical factors.
 
         ``n_mol`` covers all-thin, mixed and all-thick lists (the thin
         shortcut applies below tau = 0.01).
@@ -491,8 +492,9 @@ class TestIsolatedLists:
         np.multiply(freq_ratio, bb_vals, out=expected)
         expected *= (cls._SQRT_LN2_INV * 1e5)
         expected *= dv[:, np.newaxis]
-        np.multiply(expected, inten._cog_with_tau_shortcuts(
-            center_tau, cls._GAUSS_QUAD_EXP, cls._GAUSS_QUAD_W), out=expected)
+        np.multiply(expected, cog_isolated(
+            center_tau, cls._GAUSS_QUAD_EXP, cls._GAUSS_QUAD_W,
+            thin_tau=cls._TAU_THIN, thin_slope=cls._GAUSS_QUAD_SQRT_PI_SUM), out=expected)
         np.testing.assert_array_equal(got, expected)
         np.testing.assert_array_equal(inten.intensity, expected[0])
 
