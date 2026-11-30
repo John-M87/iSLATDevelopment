@@ -1,0 +1,4 @@
+_build/
+api/generated/
+# copied from Examples/Notebooks by conf.py
+examples/notebooks/

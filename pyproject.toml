@@ -48,6 +48,7 @@ dependencies = [
 notebooks = ["ipython", "ipywidgets"]
 macos = ["pyobjc-framework-Cocoa; sys_platform == 'darwin'"]
 dev = ["pytest", "pytest-cov"]
+docs = ["sphinx>=8", "myst-nb>=1.1", "pydata-sphinx-theme>=0.16", "sphinx-copybutton", "sphinx-autobuild"]
 
 [dependency-groups]
 dev = [
