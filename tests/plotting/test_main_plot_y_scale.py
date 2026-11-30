@@ -450,14 +450,14 @@ class TestModelFluxAutoscale:
         return ax, mol, fill
 
     def test_fits_visible_model_lines_and_summed_fill(self):
-        from iSLAT.Modules.Plotting.PlotView import fit_y_limits_to_model
+        from iSLAT.Modules.Plotting.YLimits import fit_y_limits_to_model
         ax, _mol, _fill = self._axes_with_model()
         lo, hi = fit_y_limits_to_model(ax)
         assert lo == pytest.approx(0.0)
         assert hi == pytest.approx(3.0 + 3.0 / 8)      # summed peak wins; data and hidden line ignored
 
     def test_respects_xrange(self):
-        from iSLAT.Modules.Plotting.PlotView import fit_y_limits_to_model
+        from iSLAT.Modules.Plotting.YLimits import fit_y_limits_to_model
         ax, _mol, fill = self._axes_with_model()
         fill.set_visible(False)
         ax.set_xlim(7.5, 10.0)                            # only the 0.5 and 0.0 samples remain
@@ -465,7 +465,7 @@ class TestModelFluxAutoscale:
         assert hi == pytest.approx(0.5 + 0.5 / 8)
 
     def test_none_without_drawn_model(self):
-        from iSLAT.Modules.Plotting.PlotView import fit_y_limits_to_model
+        from iSLAT.Modules.Plotting.YLimits import fit_y_limits_to_model
         ax = Figure().add_subplot(111)
         ax.plot([1, 2], [1, 2])
         assert fit_y_limits_to_model(ax) is None
@@ -611,7 +611,7 @@ class TestDataYRangeHelpers:
     FLUX = WAVE.copy()                  # flux equals wavelength
 
     def test_normalize_scope(self):
-        from iSLAT.Modules.Plotting.PlotView import normalize_y_data_sync
+        from iSLAT.Modules.Plotting.YLimits import normalize_y_data_sync
         assert normalize_y_data_sync("Global") == "global"
         assert normalize_y_data_sync(" panel ") == "panel"
         assert normalize_y_data_sync("view") == "view"
@@ -620,24 +620,24 @@ class TestDataYRangeHelpers:
         assert normalize_y_data_sync("garbage") is None
 
     def test_global_is_exact_min_max_ignoring_nan(self):
-        from iSLAT.Modules.Plotting.PlotView import data_y_range
+        from iSLAT.Modules.Plotting.YLimits import data_y_range
         flux = self.FLUX.copy()
         flux[0] = np.nan
         assert data_y_range(self.WAVE, flux) == (5.5, 10.0)   # no headroom added
 
     def test_ranges_select_points_in_any_range(self):
-        from iSLAT.Modules.Plotting.PlotView import data_y_range
+        from iSLAT.Modules.Plotting.YLimits import data_y_range
         assert data_y_range(self.WAVE, self.FLUX, [(6.0, 7.0)]) == (6.0, 7.0)
         assert data_y_range(self.WAVE, self.FLUX, [(9.0, 8.0)]) == (8.0, 9.0)   # reversed pair
         assert data_y_range(self.WAVE, self.FLUX, [(5.0, 5.5), (9.5, 10.0)]) == (5.0, 10.0)
 
     def test_flat_selection_is_widened(self):
-        from iSLAT.Modules.Plotting.PlotView import data_y_range
+        from iSLAT.Modules.Plotting.YLimits import data_y_range
         assert data_y_range(self.WAVE, self.FLUX, [(6.9, 7.1)]) == pytest.approx((6.65, 7.35))
         assert data_y_range([1.0, 2.0], [0.0, 0.0]) == pytest.approx((-0.05, 0.05))
 
     def test_none_without_usable_data(self):
-        from iSLAT.Modules.Plotting.PlotView import data_y_range
+        from iSLAT.Modules.Plotting.YLimits import data_y_range
         assert data_y_range(self.WAVE, None) is None
         assert data_y_range(self.WAVE, np.full(11, np.nan)) is None
         assert data_y_range(self.WAVE, self.FLUX, [(20.0, 30.0)]) is None
@@ -645,7 +645,7 @@ class TestDataYRangeHelpers:
         assert data_y_range(self.WAVE[:5], self.FLUX, [(5.0, 6.0)]) is None   # mismatched lengths
 
     def test_synced_limits_per_scope(self):
-        from iSLAT.Modules.Plotting.PlotView import data_synced_y_limits
+        from iSLAT.Modules.Plotting.YLimits import data_synced_y_limits
         fig = Figure()
         ax_a, ax_b = fig.add_subplot(211), fig.add_subplot(212)
         ax_a.set_xlim(5.0, 6.0)

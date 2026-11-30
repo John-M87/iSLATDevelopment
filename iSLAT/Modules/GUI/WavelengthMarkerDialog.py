@@ -3,7 +3,7 @@
 Works with any *marker store*: an object exposing ``wavelength_markers``,
 ``add_wavelength_marker(...)``, ``remove_wavelength_marker(index)`` and
 ``clear_wavelength_markers()`` - see
-:class:`~iSLAT.Modules.Plotting.PlotView.WavelengthMarkerStoreMixin`.  The
+:class:`~iSLAT.Modules.Plotting.WavelengthMarkers.WavelengthMarkerStoreMixin`.  The
 main plot controller and the Display Full Spectrum window each provide one.
 """
 import tkinter as tk
@@ -13,7 +13,7 @@ from typing import Any
 
 from matplotlib.colors import to_hex
 
-from iSLAT.Modules.Plotting.PlotView import (
+from iSLAT.Modules.Plotting.WavelengthMarkers import (
     DEFAULT_WAVELENGTH_MARKER_COLOR,
     DEFAULT_WAVELENGTH_MARKER_OPACITY,
 )

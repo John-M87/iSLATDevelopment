@@ -12,7 +12,7 @@ import pytest
 from matplotlib.collections import LineCollection, PolyCollection
 from matplotlib.figure import Figure
 
-from iSLAT.Modules.Plotting.PlotView import (
+from iSLAT.Modules.Plotting.WavelengthMarkers import (
     DEFAULT_WAVELENGTH_MARKER_COLOR,
     WAVELENGTH_MARKER_TAG,
     clear_wavelength_markers,

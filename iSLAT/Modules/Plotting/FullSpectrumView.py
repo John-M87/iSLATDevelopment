@@ -61,8 +61,6 @@ from .PlotView import (
     PlotView,
     ask_save_path,
     default_save_name,
-    draw_wavelength_markers,
-    normalize_y_data_sync,
     notify_user,
 )
 from .ResidualSpectrumPlot import ResidualSpectrumPlot
@@ -76,6 +74,8 @@ from .SpectralPanel import GapMode, XScaling
 from .StackedSpectralPanel import StackedSpectralPanel
 from .Theming import apply_canvas_theme
 from .ToggleMixin import ToggleMixin
+from .WavelengthMarkers import draw_wavelength_markers
+from .YLimits import data_synced_y_limits, normalize_y_data_sync
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -726,7 +726,6 @@ class FullSpectrumView(ToggleMixin, OwnedCanvasMixin, PlotView):
         """Sample-stack rows sync to their own spectrum's data min / max."""
         if not isinstance(self._plot, SampleStackPlot):
             return super()._data_synced_y_limits_by_axes(scope)
-        from .PlotView import data_synced_y_limits
         if self._plot.layout != "rows":
             return []
         pairs = []

@@ -44,6 +44,7 @@ from .ModelOverlays import draw_molecule_traces, draw_summed_fill
 from .SpectralPanel import SpectralPanel, peak_ylim
 from .SpectrumPanel import SpectrumPanel
 from .StackedSpectralPanel import draw_boxed_label
+from .YLimits import data_y_range, fit_y_limits_to_data, fit_y_limits_to_model
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
@@ -551,7 +552,6 @@ class SampleStackPlot(FullSpectrumPlot):
         panel); then the ``"model"`` source fits the drawn model; otherwise
         the spectrum's peak in the panel plus :attr:`ymax_factor`.
         """
-        from .PlotView import data_y_range, fit_y_limits_to_data, fit_y_limits_to_model
         if self.y_limits is not None:
             return self.y_limits
         if self.y_data_sync is not None:

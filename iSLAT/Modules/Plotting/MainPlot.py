@@ -20,16 +20,13 @@ from .MainPlotGrid import MainPlotGrid
 from .OpticalDepthView import TAU_OPTION_DEFAULTS, OpticalDepthView
 from .PlotView import (
     PlotView,
-    WavelengthMarkerStoreMixin,
-    data_synced_y_limits,
-    data_y_range,
-    fit_y_limits_to_data,
-    normalize_y_data_sync,
     notify_user,
 )
 from .PopulationDiagramView import PopulationDiagramView
 from .Theming import apply_canvas_theme, apply_figure_theme
 from .ThreePanelView import ThreePanelView
+from .WavelengthMarkers import WavelengthMarkerStoreMixin
+from .YLimits import data_synced_y_limits, data_y_range, fit_y_limits_to_data, normalize_y_data_sync
 
 # Grid lines (H key): a neutral gray, faint enough for the light and dark themes.
 GRID_LINE_PROPS = {"color": "#808080", "alpha": 0.35, "linewidth": 0.5}

@@ -106,7 +106,7 @@ class _MarkerStore:
     """Plot-manager stand-in with the real Shift+M marker API."""
 
     def __init__(self):
-        from iSLAT.Modules.Plotting.PlotView import WavelengthMarkerStoreMixin
+        from iSLAT.Modules.Plotting.WavelengthMarkers import WavelengthMarkerStoreMixin
 
         class _Store(WavelengthMarkerStoreMixin):
             def __init__(self):

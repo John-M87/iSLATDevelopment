@@ -32,6 +32,7 @@ from .ModelOverlays import (
 from .SpectralPanel import GapMode, SpectralPanel
 from .SpectrumPanel import SpectrumPanel
 from .StackedSpectralPanel import StackedSpectralPanel
+from .YLimits import data_y_range, fit_y_limits_to_data, fit_y_limits_to_model, normalize_y_data_sync
 
 if TYPE_CHECKING:
     from matplotlib.gridspec import SubplotSpec
@@ -152,7 +153,6 @@ class FullSpectrumPlot(StackedSpectralPanel):
         self.y_autoscale_source: str = (
             "model" if str(y_autoscale_source).lower() == "model" else "data"
         )
-        from .PlotView import normalize_y_data_sync
         self.y_data_sync: str | None = normalize_y_data_sync(y_data_sync)
 
     # ------------------------------------------------------------------
@@ -285,7 +285,6 @@ class FullSpectrumPlot(StackedSpectralPanel):
             if lims is not None:
                 return lims
         if self.y_autoscale_source == "model":
-            from .PlotView import fit_y_limits_to_data, fit_y_limits_to_model
             lims = fit_y_limits_to_model(ax)
             if lims is None:
                 lims = fit_y_limits_to_data(ax, self.wave_data, self.flux_data)
@@ -304,7 +303,6 @@ class FullSpectrumPlot(StackedSpectralPanel):
         panel's wavelength range, and ``"panel"`` the data inside *ax*'s
         own x-range.  ``None`` when there is no data there.
         """
-        from .PlotView import data_y_range
         if self.y_data_sync == "global":
             return data_y_range(self.wave_data, self.flux_data)
         if self.y_data_sync == "panel":

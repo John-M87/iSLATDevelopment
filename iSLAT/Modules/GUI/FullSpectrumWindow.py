@@ -30,7 +30,8 @@ import numpy as np
 from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
 
 from iSLAT.Modules.Plotting.FullSpectrumView import SKIP_GAPS_TIP, FullSpectrumView
-from iSLAT.Modules.Plotting.PlotView import WavelengthMarkerStoreMixin, normalize_y_data_sync
+from iSLAT.Modules.Plotting.WavelengthMarkers import WavelengthMarkerStoreMixin
+from iSLAT.Modules.Plotting.YLimits import normalize_y_data_sync
 
 from .PopoutWindow import fit_to_screen
 from .PanelRanges import (  # noqa: F401 - parse_panel_ranges & co. are re-exported

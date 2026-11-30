@@ -26,14 +26,9 @@ from .ArtistTags import OBSERVED_TAG, SUMMED_TAG, iter_tagged, set_tagged_visibl
 from .FullSpectrumView import DEFAULT_PANEL_EXPORT_HEIGHT, FullSpectrumView, draw_toggle_state_markers
 from .OpticalDepthPanel import TOTAL_TAU_TAG
 from .OpticalDepthSpectrumPlot import OpticalDepthSpectrumPlot
-from .PlotView import (
-    PlotView,
-    data_synced_y_limits,
-    fit_y_limits_to_data,
-    fit_y_limits_to_model,
-    normalize_y_data_sync,
-)
+from .PlotView import PlotView
 from .SpectralPanel import XScaling
+from .YLimits import data_synced_y_limits, fit_y_limits_to_data, fit_y_limits_to_model, normalize_y_data_sync
 
 if TYPE_CHECKING:
     import numpy as np

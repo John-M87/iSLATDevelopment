@@ -18,7 +18,7 @@ from collections.abc import Callable
 from tkinter import ttk
 from typing import Any
 
-from iSLAT.Modules.Plotting.PlotView import normalize_y_data_sync
+from iSLAT.Modules.Plotting.YLimits import normalize_y_data_sync
 
 from .Tooltips import CreateToolTip, MenuToolTip
 

@@ -331,7 +331,7 @@ class TestYAxis:
 
 class TestMarkersSaveRefresh:
     def test_marks_start_from_gui_then_are_window_only(self, make_window, tmp_path):
-        from iSLAT.Modules.Plotting.PlotView import WAVELENGTH_MARKER_TAG
+        from iSLAT.Modules.Plotting.WavelengthMarkers import WAVELENGTH_MARKER_TAG
         marker = {"start": 7.0, "end": 7.0, "label": "", "color": "red"}
         islat = _islat(tmp_path, _gui_state(wavelength_markers=[marker]))
         win, _ = make_window(islat)
@@ -347,7 +347,7 @@ class TestMarkersSaveRefresh:
         assert not _tagged(win, WAVELENGTH_MARKER_TAG)
 
     def test_marks_dialog_adds_to_window(self, make_window):
-        from iSLAT.Modules.Plotting.PlotView import WAVELENGTH_MARKER_TAG
+        from iSLAT.Modules.Plotting.WavelengthMarkers import WAVELENGTH_MARKER_TAG
         win, islat = make_window()
         win.open_marker_dialog()
         dlg = win._marker_dialog
