@@ -37,9 +37,10 @@ def _get_scipy():
         _scipy_imported = True
     return fixed_quad
 
-from ._mixins import WavelengthRangeMixin
 from . import _overlap_perline as _overlap
-from ._overlap_perline import build_tables as _perline_build_tables, perline_fint as _perline_fint
+from ._mixins import WavelengthRangeMixin
+from ._overlap_perline import build_tables as _perline_build_tables
+from ._overlap_perline import perline_fint as _perline_fint
 from ._pandas_import import get_pandas as _get_pandas
 
 if TYPE_CHECKING:
@@ -95,13 +96,13 @@ class Intensity(WavelengthRangeMixin):
         self._sorted_idx: np.ndarray | None = None
         self._sorted_freq: np.ndarray | None = None
         # Pre-computed line constants (molecule-dependent, not parameter-dependent)
-        self._cached_line_scalar: Optional[np.ndarray] = None
-        self._cached_e_delta: Optional[np.ndarray] = None
-        self._cached_dv_star: Optional[np.ndarray] = None  # per-neighbor dv thresholds for overlap
-        self._cached_freq_ratio: Optional[np.ndarray] = None  # freq / c, shape (1, n_lines)
+        self._cached_line_scalar: np.ndarray | None = None
+        self._cached_e_delta: np.ndarray | None = None
+        self._cached_dv_star: np.ndarray | None = None  # per-neighbor dv thresholds for overlap
+        self._cached_freq_ratio: np.ndarray | None = None  # freq / c, shape (1, n_lines)
         # ((n_lines, dv_max), neighbour tables or None) of the last overlap
         # calculation (see _get_perline_tables).
-        self._perline_tables: Optional[tuple] = None
+        self._perline_tables: tuple | None = None
         # (raw lines, partition function, (t_kin, n_mol, dv, method, quadrature),
         # intensity, tau) of the last full-range calculation (see _compute_full_range_intensity).
         self._full_range_cache: tuple | None = None
@@ -480,7 +481,7 @@ class Intensity(WavelengthRangeMixin):
         np.multiply(physical_factors, fint_vals, out=physical_factors)
         return physical_factors
 
-    def _get_perline_tables(self, frequencies: np.ndarray, dv_max: float) -> Optional[dict]:
+    def _get_perline_tables(self, frequencies: np.ndarray, dv_max: float) -> dict | None:
         """Neighbour tables of the per-line overlap integral for *dv_max* (km/s).
 
         One entry is kept per instance, keyed on the number of lines and
@@ -1288,7 +1289,7 @@ class Intensity(WavelengthRangeMixin):
         ctx['overlap'] = self._overlap_structure(_perline_build_tables(ctx['freq'], dv))
 
     @staticmethod
-    def _overlap_structure(tables: Optional[dict]) -> dict:
+    def _overlap_structure(tables: dict | None) -> dict:
         """The ``ctx['overlap']`` entry for neighbour *tables* (``None``: no line has a neighbour)."""
         if tables is None:
             return {'all_isolated': True}
