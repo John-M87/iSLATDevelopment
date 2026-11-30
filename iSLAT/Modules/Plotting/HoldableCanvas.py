@@ -382,9 +382,17 @@ class HoldableFigureCanvasTkAgg(FigureCanvasTkAgg):
         except Exception:
             return False  # anything unexpected: the full draw repaints everything
         DrawEvent("draw_event", self, renderer)._process()
-        for box in dirty + areas:
-            self.blit(box)
+        boxes = dirty + areas
+        if boxes and self._blits_whole_frame():
+            self.blit()  # one upload of the whole frame covers every box
+        else:
+            for box in boxes:
+                self.blit(box)
         return True
+
+    def _blits_whole_frame(self) -> bool:
+        """Whether :meth:`blit` shows the whole frame whatever its bbox (the Retina layer)."""
+        return self.retina_layer is not None and self.device_pixel_ratio != 1
 
     def _redraw_cell(self, cell: Bbox, cell_axes: list[Any], renderer: Any) -> None:
         """Clear *cell* to the figure background and draw *cell_axes* in it; leave the rest untouched."""

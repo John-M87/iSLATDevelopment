@@ -191,6 +191,7 @@ class RetinaLayer:
         cf.CFRelease(data)
         if not image:
             return False
+        was_showing = self._showing
         try:
             if not self._ensure_layers():
                 return False
@@ -199,7 +200,11 @@ class RetinaLayer:
             self._showing = True
         finally:
             cg.CGImageRelease(image)
-        self._last_geometry = None
+        if not was_showing:
+            # Place and unhide the layer even if the widget's geometry matches
+            # the last placement (e.g. new layers after destroy()).  While it is
+            # showing, sync() only needs to act when the geometry changed.
+            self._last_geometry = None
         self.sync()
         self._schedule_poll()
         return True

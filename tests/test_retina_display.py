@@ -270,6 +270,30 @@ class TestPlacement:
         layer.show(_pixels(), opaque=True)
         assert not layer._clip.hidden and layer.showing
 
+    def test_showing_again_keeps_an_unchanged_placement(self, make_layer, window):
+        layer, *_ = make_layer(window)
+        layer.show(_pixels(), opaque=True)
+        frames = []
+        layer._clip.setFrame_ = frames.append
+        layer.show(_pixels(), opaque=True)
+        assert frames == [] and not layer._clip.hidden
+        assert layer._image.contents == ("image", 3)
+
+    def test_showing_again_follows_a_moved_widget(self, make_layer, window):
+        layer, widget, *_ = make_layer(window)
+        layer.show(_pixels(), opaque=True)
+        widget.rootx += 5
+        layer.show(_pixels(), opaque=True)
+        assert layer._clip.frame == ((15, 270), (200, 100))
+
+    def test_shows_again_after_destroy(self, make_layer, window):
+        layer, *_ = make_layer(window)
+        layer.show(_pixels(), opaque=True)
+        layer.destroy()
+        assert layer.show(_pixels(), opaque=True)
+        assert not layer._clip.hidden
+        assert layer._clip.frame == ((10, 270), (200, 100))
+
     def test_no_window_yet(self, make_layer):
         layer, *_ = make_layer(None)
         assert not layer.show(_pixels(), opaque=True)
@@ -439,6 +463,43 @@ class TestRetinaCanvas:
         retina_canvas.draw()
         assert retina_canvas.retina_layer.hidden
         tk_blit.assert_called()
+
+    @staticmethod
+    def _two_changed_axes(canvas):
+        """Draw a three-axes figure, then change the data of two of them."""
+        fig = canvas.figure
+        fig.clear()
+        lines = [fig.add_subplot(1, 3, i + 1).plot([0, 1], [0, 1])[0] for i in range(3)]
+        # Apart enough that each axes keeps a cell of its own (a partial redraw).
+        fig.subplots_adjust(left=0.1, right=0.95, wspace=1.0)
+        canvas.draw()
+        for line in lines[:2]:
+            line.set_ydata([0.2, 0.8])
+        assert sum(ax.stale for ax in fig.axes) == 2
+
+    def test_partial_redraw_shows_the_frame_once(self, retina_canvas, monkeypatch):
+        import iSLAT.Modules.Plotting.HoldableCanvas as HC
+        tk_blit = MagicMock()
+        monkeypatch.setattr(HC._backend_tk, "blit", tk_blit)
+        retina_canvas._update_device_pixel_ratio()
+        retina_canvas._resize_figure_for_canvas_size(300, 200)
+        self._two_changed_axes(retina_canvas)
+        shown = len(retina_canvas.retina_layer.shown)
+        assert retina_canvas._draw_changed_axes_only()
+        assert len(retina_canvas.retina_layer.shown) == shown + 1
+        tk_blit.assert_not_called()
+
+    def test_partial_redraw_without_retina_blits_each_box(self, retina_canvas, monkeypatch):
+        import iSLAT.Modules.Plotting.HoldableCanvas as HC
+        tk_blit = MagicMock()
+        monkeypatch.setattr(HC._backend_tk, "blit", tk_blit)
+        retina_canvas.retina_layer.scale = 1.0
+        retina_canvas._update_device_pixel_ratio()
+        self._two_changed_axes(retina_canvas)
+        tk_blit.reset_mock()
+        assert retina_canvas._draw_changed_axes_only()
+        assert tk_blit.call_count == 2
+        assert all(call.kwargs["bbox"] is not None for call in tk_blit.call_args_list)
 
     def test_non_retina_screen_draws_through_tk(self, retina_canvas, monkeypatch):
         import iSLAT.Modules.Plotting.HoldableCanvas as HC
