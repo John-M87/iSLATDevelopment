@@ -1237,13 +1237,15 @@ class iSLAT:
             return None
 
     # === GUI METHODS ===
-    def init_gui(self):
+    def init_gui(self, tk_root=None):
         """
         Initialize the GUI components of iSLAT.
         This function sets up the main window, menus, and other GUI elements.
-        
+
         The spectrum display is now handled asynchronously by the GUI class,
         allowing the GUI to appear immediately while calculations run in the background.
+
+        *tk_root*, a withdrawn Tk root (the startup dialog's), becomes the main window.
         """
         section = PerformanceSection("iSLAT.init_gui")
         section.start()
@@ -1269,6 +1271,7 @@ class iSLAT:
                     config=self.user_settings,
                     islat_class_ref=self,
                     model_calculation=model_calculation,
+                    root=tk_root,
                 )
                 
                 if self.GUI is None:
@@ -1302,7 +1305,7 @@ class iSLAT:
             self.GUI = None
             raise
 
-    def run(self, spectrum_file: str | None = None, show_banner: bool = True):
+    def run(self, spectrum_file: str | None = None, show_banner: bool = True, tk_root=None):
         """
         Run the iSLAT application.
 
@@ -1315,6 +1318,8 @@ class iSLAT:
             the dialog is shown.
         show_banner : bool, default True
             Print the version banner (the startup already printed it).
+        tk_root : tkinter.Tk, optional
+            The startup dialog's withdrawn root, used as the main window instead of a new one.
         """
         if show_banner:
             from .startup import print_banner
@@ -1328,8 +1333,8 @@ class iSLAT:
                 sys.exit(0)
             if self.user_settings.get("restore_sample_on_startup", True):
                 self.restore_sample_state()
-            self.init_gui()
-            
+            self.init_gui(tk_root=tk_root)
+
         except Exception as e:
             print(f"Error during iSLAT initialization: {e}")
             import traceback

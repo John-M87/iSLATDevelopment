@@ -8,6 +8,8 @@
   and runs iSLAT with the chosen file.  Cancelling the dialog exits without
   building iSLAT.  BackgroundImports re-raises an import error on the main
   thread.
+* The dialog's hidden Tk root is handed to iSLAT and becomes the main window,
+  so no second Tk root is created.
 * After the imports, the same thread fills matplotlib's font caches, so the
   first draw searches no fonts.
 * The chosen file is loaded like a file picked in iSLAT's own dialog: it
@@ -67,6 +69,15 @@ def launch(monkeypatch):
         state["dialog_title"] = title
         return state["picked"]
 
+    class RecordingRoot:
+        def destroy(self):
+            events.append("root destroyed")
+
+    def hidden_tk_root():
+        events.append("root")
+        state["root"] = RecordingRoot()
+        return state["root"]
+
     class RecordingApp:
         def __init__(self):
             events.append("iSLAT built")
@@ -80,6 +91,7 @@ def launch(monkeypatch):
     monkeypatch.setattr(startup, "BackgroundImports", RecordingImports)
     monkeypatch.setattr(startup, "configured_default_spectrum", lambda: state["default"])
     monkeypatch.setattr(startup, "enable_windows_dpi_awareness", lambda: events.append("dpi"))
+    monkeypatch.setattr(startup, "hidden_tk_root", hidden_tk_root)
     monkeypatch.setattr(file_dialogs, "file_selector", file_selector)
     monkeypatch.setattr(islat_module, "iSLAT", RecordingApp)
     state["events"] = events
@@ -89,9 +101,10 @@ def launch(monkeypatch):
 def test_dialog_opens_while_importing_then_runs_with_the_chosen_file(launch):
     startup, state = launch
     startup.main()
-    assert state["events"] == ["dpi", "imports started", "dialog", "imports waited for", "iSLAT built", "run"]
+    assert state["events"] == ["dpi", "imports started", "root", "dialog", "imports waited for", "iSLAT built", "run"]
     assert state["dialog_title"] == startup.SPECTRUM_DIALOG_TITLE
-    assert state["apps"][0].run_kwargs == {"spectrum_file": state["picked"], "show_banner": False}
+    assert state["apps"][0].run_kwargs == {"spectrum_file": state["picked"], "show_banner": False,
+                                           "tk_root": state["root"]}
     assert state["warm_up"] is startup.warm_text_rendering
 
 
@@ -99,8 +112,8 @@ def test_no_dialog_with_a_default_spectrum(launch):
     startup, state = launch
     state["default"] = "C:/data/default.csv"
     startup.main()
-    assert "dialog" not in state["events"]
-    assert state["apps"][0].run_kwargs == {"spectrum_file": None, "show_banner": False}
+    assert "dialog" not in state["events"] and "root" not in state["events"]
+    assert state["apps"][0].run_kwargs == {"spectrum_file": None, "show_banner": False, "tk_root": None}
 
 
 def test_cancelling_the_dialog_exits(launch):
@@ -109,7 +122,7 @@ def test_cancelling_the_dialog_exits(launch):
     with pytest.raises(SystemExit) as exit_info:
         startup.main()
     assert exit_info.value.code == 0
-    assert state["events"] == ["dpi", "imports started", "dialog"]
+    assert state["events"] == ["dpi", "imports started", "root", "dialog", "root destroyed"]
 
 
 # ----------------------------------------------------------------------
@@ -288,10 +301,12 @@ def test_run_loads_the_chosen_file(app, monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(app, "check_HITRAN", lambda: calls.append("check_HITRAN"))
     monkeypatch.setattr(app, "load_spectrum", lambda **kwargs: calls.append(("load_spectrum", kwargs)) or True)
-    monkeypatch.setattr(app, "init_gui", lambda: calls.append("init_gui"))
+    monkeypatch.setattr(app, "init_gui", lambda **kwargs: calls.append(("init_gui", kwargs)))
     app._user_settings["restore_sample_on_startup"] = False
-    app.run(spectrum_file="C:/data/picked.csv", show_banner=False)
-    assert calls == ["check_HITRAN", ("load_spectrum", {"selected_file": "C:/data/picked.csv"}), "init_gui"]
+    root = object()
+    app.run(spectrum_file="C:/data/picked.csv", show_banner=False, tk_root=root)
+    assert calls == ["check_HITRAN", ("load_spectrum", {"selected_file": "C:/data/picked.csv"}),
+                     ("init_gui", {"tk_root": root})]
     assert "iSLAT" not in capsys.readouterr().out
 
     calls.clear()
@@ -312,6 +327,73 @@ def test_gui_file_selector_uses_the_light_dialog(monkeypatch):
     monkeypatch.setattr(file_dialogs, "file_selector", file_selector)
     assert GUI.file_selector(title="T", initialdir="C:/data", allow_multiple=False) == "C:/data/x.csv"
     assert asked == [dict(title="T", filetypes=None, initialdir="C:/data", use_abspath=True, allow_multiple=False)]
+
+
+# ----------------------------------------------------------------------
+# The dialog's Tk root becomes the main window
+# ----------------------------------------------------------------------
+def test_init_gui_hands_the_root_to_the_gui(monkeypatch):
+    import iSLAT.Modules.GUI as gui_package
+    from iSLAT.iSLATClass import iSLAT
+    built = []
+
+    class RecordingGUI:
+        @staticmethod
+        def start_model_calculation(islat_class):
+            return None
+
+        def __init__(self, **kwargs):
+            built.append(kwargs)
+
+        def start(self, display_spectrum_async=True):
+            pass
+
+    monkeypatch.setattr(gui_package, "GUI", RecordingGUI)
+    app = iSLAT()
+    app._user_settings = {"theme": {}}
+    root = object()
+    app.init_gui(tk_root=root)
+    assert built[0]["root"] is root and built[0]["master"] is None
+
+
+@pytest.fixture
+def gui_settings(tmp_path):
+    import shutil
+
+    import iSLAT.Modules.FileHandling.iSLATFileHandling as ifh
+    from iSLAT.Modules.FileHandling import user_configuration_file_path
+    shutil.copy(user_configuration_file_path / "DefaultUserSettings.json", tmp_path / "UserSettings.json")
+    return ifh.load_user_settings(file_path=tmp_path, file_name="UserSettings.json")
+
+
+def test_gui_uses_and_shows_the_given_root(gui_settings, monkeypatch):
+    import tkinter as tk
+
+    from iSLAT.Modules.GUI.GUI import GUI
+    try:
+        root = tk.Tk()
+    except tk.TclError:
+        pytest.skip("Tk display not available (headless environment)")
+    root.withdraw()
+    root.attributes("-alpha", 0.0)  # shown by the GUI, but invisible during the test
+    monkeypatch.setattr(GUI, "_set_window_icon", lambda self, window: None)
+    roots = []
+    original_init = tk.Tk.__init__
+
+    def counting(self, *args, **kwargs):
+        roots.append(self)
+        original_init(self, *args, **kwargs)
+
+    monkeypatch.setattr(tk.Tk, "__init__", counting)
+    try:
+        gui = GUI(master=None, molecule_data=None, wave_data=None, flux_data=None,
+                  config=gui_settings, islat_class_ref=None, root=root)
+        assert gui.master is root
+        assert roots == []
+        assert root.wm_state() == "normal"
+        assert root.title().startswith("iSLAT")
+    finally:
+        root.destroy()
 
 
 # ----------------------------------------------------------------------

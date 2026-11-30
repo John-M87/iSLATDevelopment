@@ -126,6 +126,13 @@ def print_banner() -> None:
     print("Please select a spectrum file to load.")
     print("=" * 60)
 
+def hidden_tk_root():
+    """A withdrawn Tk root for the startup dialog; the GUI later uses it as its main window."""
+    import tkinter as tk
+    root = tk.Tk()
+    root.withdraw()
+    return root
+
 def main() -> None:
     """Start iSLAT: dialog first, imports in the background, then the GUI."""
     enable_windows_dpi_awareness()
@@ -138,13 +145,17 @@ def main() -> None:
     imports = BackgroundImports(warm_up=warm_text_rendering).start()
 
     spectrum_file = None
+    tk_root = None
     if configured_default_spectrum() is None:
+        # Kept for the GUI: each new Tk root costs 0.2-0.3 s of Tk initialisation.
+        tk_root = hidden_tk_root()
         spectrum_file = file_selector(title=SPECTRUM_DIALOG_TITLE, initialdir=example_data_folder_path)
         if not spectrum_file:
             print("No spectrum selected. Exiting...")
+            tk_root.destroy()
             sys.exit(0)
 
     imports.wait()
     from iSLAT.iSLATClass import iSLAT
     app = iSLAT()
-    app.run(spectrum_file=spectrum_file, show_banner=False)
+    app.run(spectrum_file=spectrum_file, show_banner=False, tk_root=tk_root)

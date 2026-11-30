@@ -141,7 +141,7 @@ def set_windows_frame_icon(window, ico_path) -> None:
 
 class GUI:
     def __init__(self, master, molecule_data, wave_data, flux_data, config, islat_class_ref,
-                 model_calculation=None):
+                 model_calculation=None, root=None):
         """
         Parameters
         ----------
@@ -149,10 +149,13 @@ class GUI:
             Result queue of a model calculation already running (from
             :meth:`start_model_calculation`).  The spectrum display uses it
             instead of starting its own calculation.
+        root : tkinter.Tk, optional
+            With *master* None: a withdrawn root (the startup dialog's) set up
+            and shown as the main window instead of a new ``tk.Tk()``.
         """
         self._pending_model_calculation = model_calculation
         if master is None:
-            self.master = tk.Tk()
+            self.master = root if root is not None else tk.Tk()
             # Apply system DPI scaling for HiDPI / Retina displays
             apply_tk_scaling(self.master)
             self.style = ttk.Style()
@@ -165,6 +168,8 @@ class GUI:
             #self.master.attributes('-topmost', config.get("start_on_top", True))
             # Configure initial window size based on screen dimensions
             self._configure_initial_size()
+            if root is not None:
+                self.master.deiconify()
             # Set window / taskbar icon
         else:
             self.master = master
