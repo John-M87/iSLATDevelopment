@@ -44,6 +44,7 @@ for _name in EXAMPLE_NOTEBOOKS:
 # Show the outputs stored in the notebooks; the build machine may not have the line data.
 nb_execution_mode = "off"
 myst_enable_extensions = ["colon_fence", "dollarmath"]
+myst_heading_anchors = 3  # links like gui.md#manage-molecules-menu
 
 # --- API reference
 templates_path = ["_templates"]
@@ -70,3 +71,5 @@ html_theme_options = {
     "github_url": "https://github.com/spexod/iSLAT",
     "navigation_with_keys": False,
 }
+html_static_path = ["_static"]
+html_css_files = ["custom.css"]

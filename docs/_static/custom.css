@@ -1,0 +1,16 @@
+/* Home page logo: Logo1.png is square with empty bands above and below the artwork; show only the artwork. */
+img.islat-logo {
+  width: 320px;
+  height: 206px;
+  object-fit: cover;
+  margin-bottom: 1.5rem;
+}
+
+/* Black lettering on a transparent background: give it a white card in dark mode, without the theme's image dimming. */
+html[data-theme="dark"] img.islat-logo {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 8px;
+  box-sizing: content-box;
+  filter: none;
+}
