@@ -365,6 +365,39 @@ class TestPartitionType:
         assert MolecularDataReader()._partition_type is Partition
 
 
+class TestActiveRowsShareTheLineArray:
+    """The active rows of an in-memory, wavelength-ordered list are a read-only view, not a copy."""
+
+    @staticmethod
+    def _data(lams):
+        from iSLAT.Modules.DataTypes.MoleculeLineList import _build_line_array
+        return _build_line_array([{'nr': i + 1, 'lam': lam, 'freq': 1.0 / lam} for i, lam in enumerate(lams)])
+
+    def test_active_rows_of_a_line_list(self):
+        mll = TestWavelengthRangeExtension()._make_mll()
+        mll.wavelength_range = (5.0, 28.0)
+        active = mll.raw_lines()
+        raw = mll.raw_lines(full_range=True)
+        assert np.shares_memory(active, raw) and not active.flags.writeable
+        np.testing.assert_array_equal(active, raw[(raw['lam'] >= 5.0) & (raw['lam'] <= 28.0)])
+
+    def test_memory_mapped_data_is_copied(self, tmp_path):
+        from iSLAT.Modules.DataTypes.MoleculeLineList import _shared_rows
+        np.save(tmp_path / "lines.npy", self._data([5.0, 6.0, 7.0, 8.0]))
+        mapped = np.load(tmp_path / "lines.npy", mmap_mode='r')
+        rows = _shared_rows(mapped, slice(1, 3))
+        assert not isinstance(rows, np.memmap) and not np.shares_memory(rows, mapped)
+        np.testing.assert_array_equal(rows['lam'], [6.0, 7.0])
+        del rows, mapped
+
+    def test_unordered_data_is_copied(self):
+        from iSLAT.Modules.DataTypes.MoleculeLineList import _shared_rows
+        data = self._data([8.0, 5.0, 7.0])
+        rows = _shared_rows(data, data['lam'] >= 7.0)
+        assert not np.shares_memory(rows, data)
+        np.testing.assert_array_equal(rows['lam'], [8.0, 7.0])
+
+
 class TestCachedArraysReadOnly:
     def test_columns_and_namedtuple(self, molecule_line_list):
         lam = molecule_line_list.get_wavelengths()

@@ -65,6 +65,7 @@ CHANGES = [
     ("model_pixel_res", 0.0005),
     ("intensity_calculation_method", "curve_growth_no_overlap"),
     ("temp", 750.0),
+    ("rv_shift", 15.0),
 ]
 
 
@@ -105,6 +106,44 @@ class TestSummedModelFollowsChanges:
         _w, f = md.get_summed_flux(WAVE)
         np.testing.assert_array_equal(f, _fresh_sum(md)[1])
         assert not np.array_equal(f, before)
+
+
+class TestRvShift:
+    """An RV change only resamples: intensities and the convolved spectrum are kept."""
+
+    @pytest.fixture
+    def intensity_runs(self, monkeypatch):
+        """Counts ``Intensity._calc_intensity_core`` calls."""
+        from iSLAT.Modules.DataTypes.Intensity import Intensity
+        calls = []
+        real = Intensity._calc_intensity_core
+
+        def counting(self, *args, **kwargs):
+            calls.append(1)
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(Intensity, "_calc_intensity_core", counting)
+        return calls
+
+    def test_rv_change_keeps_intensity_and_spectrum(self, md, intensity_runs):
+        co = md["CO"]
+        before = co.get_flux(WAVE)
+        spectrum, pd_key = co.spectrum, co.line_flux_inputs()
+        intensity_runs.clear()
+        co.rv_shift = 15.0
+        after = co.get_flux(WAVE)
+        assert not intensity_runs and co.spectrum is spectrum
+        assert co.line_flux_inputs() == pd_key          # the population diagram does not redraw
+        assert not np.array_equal(before, after)
+
+    def test_flux_and_tau_equal_a_fresh_model(self, md):
+        co = md["CO"]
+        co.get_flux(WAVE)
+        co.rv_shift = -20.0
+        flux, tau = co.get_flux(WAVE), co.get_tau(WAVE)
+        co.force_recalculate()
+        np.testing.assert_array_equal(flux, co.get_flux(WAVE))
+        np.testing.assert_array_equal(tau, co.get_tau(WAVE))
 
 
 class TestParameterHash:

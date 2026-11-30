@@ -459,11 +459,11 @@ class TestLineFluxInputs:
         assert mol.line_flux_inputs() != before
 
     def test_values_whose_hashes_collide_are_told_apart(self):
-        """hash(-1.0) == hash(-2.0), so the inputs must not be hashed."""
-        assert hash(-1.0) == hash(-2.0)
-        mol = self._make_molecule(rv_shift=-1.0)
+        """hash(1.0) == hash(2.0**61), so the inputs must not be hashed."""
+        assert hash(1.0) == hash(2.0 ** 61)
+        mol = self._make_molecule(n_mol=1.0)
         before = mol.line_flux_inputs()
-        mol.rv_shift = -2.0
+        mol.n_mol = 2.0 ** 61
         assert mol.line_flux_inputs() != before
 
     def test_display_only_change_keeps_inputs(self):

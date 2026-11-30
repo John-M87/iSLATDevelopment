@@ -82,10 +82,12 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
     _shared_calculation_cache = {}
     _cache_lock = threading.Lock()
     
-    INTENSITY_AFFECTING_PARAMS = {'temp', 'n_mol', 'broad', 'rv_shift', 'wavelength_range', 'intensity_calculation_method'}
+    INTENSITY_AFFECTING_PARAMS = {'temp', 'n_mol', 'broad', 'wavelength_range', 'intensity_calculation_method'}
     # model_pixel_res is spectrum-affecting because Spectrum is built with dlambda=model_pixel_res
-    SPECTRUM_AFFECTING_PARAMS = {'radius', 'distance', 'fwhm', 'keplerian_fwhm', 'instrumental_profile_key', 'rv_shift', 'wavelength_range', 'model_pixel_res'}
-    FLUX_AFFECTING_PARAMS = INTENSITY_AFFECTING_PARAMS | SPECTRUM_AFFECTING_PARAMS | {'model_pixel_res'}
+    SPECTRUM_AFFECTING_PARAMS = {'radius', 'distance', 'fwhm', 'keplerian_fwhm', 'instrumental_profile_key', 'wavelength_range', 'model_pixel_res'}
+    # rv_shift is applied by get_flux / get_tau when resampling the spectrum, so it
+    # changes the returned flux but not the intensities or the convolved spectrum.
+    FLUX_AFFECTING_PARAMS = INTENSITY_AFFECTING_PARAMS | SPECTRUM_AFFECTING_PARAMS | {'model_pixel_res', 'rv_shift'}
     # Parameters that scale every line's observed flux by the same factor, the
     # emitting area over distance squared, without changing the per-line
     # intensities or optical depths.
@@ -279,7 +281,6 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
             self._fwhm,
             self._keplerian_fwhm,
             self._instrumental_profile_key,
-            self._rv_shift,
             self._model_pixel_res,  # Spectrum grid spacing (dlambda) depends on this
             wavelength_tuple,
             self._compute_intensity_hash()  # Include intensity hash for dependencies
@@ -305,7 +306,7 @@ class Molecule(CacheStatsMixin, WavelengthRangeMixin, ClassObservableMixin):
         )
 
     def _compute_full_parameter_hash(self):
-        return hash((self._compute_spectrum_hash(), self._model_pixel_res,
+        return hash((self._compute_spectrum_hash(), self._model_pixel_res, self._rv_shift,
                      getattr(self, '_line_list_version', 0)))
 
     def _load_from_user_save_data(self, kwargs: dict[str, Any]):

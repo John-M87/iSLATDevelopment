@@ -77,6 +77,16 @@ def _take_rows(data, rows):
     return np.array(out) if isinstance(rows, slice) else out
 
 
+def _shared_rows(data, rows):
+    """The rows of *data* at *rows*: a read-only view for a slice of in-memory data, else a copy.
+
+    A memory-mapped array is still copied, so the active lines are read into memory once.
+    """
+    if isinstance(rows, slice) and not isinstance(data, np.memmap):
+        return _read_only(data[rows])
+    return _take_rows(data, rows)
+
+
 def _rows_in_wavelength_range(data, lam_min: float, lam_max: float, order: int):
     """Copy of the rows of *data* with ``lam_min <= lam <= lam_max``, in their original order."""
     return _take_rows(data, _wavelength_range_rows(data, lam_min, lam_max, order))
@@ -483,7 +493,7 @@ class MoleculeLineList(WavelengthRangeMixin):
 
         lam_min, lam_max = self._wavelength_range
         rows = _wavelength_range_rows(self._raw_lines_data, lam_min, lam_max, self._get_lam_order())
-        self._filtered_raw_data = _take_rows(self._raw_lines_data, rows)
+        self._filtered_raw_data = _shared_rows(self._raw_lines_data, rows)
         self._active_rows = rows
         return self._filtered_raw_data
 
