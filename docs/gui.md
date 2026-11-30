@@ -5,25 +5,11 @@ elements.
 
 ## Keyboard shortcuts
 
-On macOS use `Cmd` in place of `Ctrl`.
+On macOS use `Cmd` in place of `Ctrl`. `Ctrl+K` opens the command palette, which lists every action and lets you
+search and run them. This table is generated from the GUI's key bindings.
 
-| Shortcut | Function |
-|----------|----------|
-| `Ctrl+S` | Save spectrum parameters |
-| `Ctrl+L` | Load spectrum parameters |
-| `F` | Toggle full spectrum view on/off |
-| `Ctrl+F` | Open full spectrum in a new window |
-| `Ctrl+Shift+F` | Output full spectrum to PDF |
-| `L` | Toggle legend on/off |
-| `A` | Toggle atomic lines on/off |
-| `S` | Toggle saved lines on/off |
-| `M` | Toggle total model on/off |
-| `V` | Toggle the visibility of the currently selected molecule on/off |
-| `Shift+V` | Toggle the visibility of all loaded molecules on/off |
-| `Up` arrow | Select previous molecule in the list |
-| `Down` arrow | Select next molecule in the list |
-| `Left` arrow | Select previous spectrum in a loaded sample |
-| `Right` arrow | Select next spectrum in a loaded sample |
+```{keyboard-shortcuts}
+```
 
 ## General functions
 

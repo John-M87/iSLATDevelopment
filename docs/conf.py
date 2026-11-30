@@ -7,6 +7,7 @@ DOCS = Path(__file__).resolve().parent
 REPO = DOCS.parent
 # Document this checkout, not another installed copy of iSLAT.
 sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(DOCS / "_ext"))
 
 import iSLAT  # noqa: E402
 
@@ -23,6 +24,7 @@ extensions = [
     "sphinx.ext.viewcode",
     "myst_nb",
     "sphinx_copybutton",
+    "shortcuts",  # docs/_ext/shortcuts.py: the keyboard-shortcuts table from KeyBindings.DEFAULT_KEYMAP
 ]
 
 exclude_patterns = ["_build", "README.md"]
