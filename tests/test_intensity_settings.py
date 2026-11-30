@@ -321,12 +321,12 @@ class TestWindow:
 
         window = isw.IntensitySettingsWindow.open(tk_root, islat)
         assert isw.IntensitySettingsWindow.open(tk_root, islat) is window  # singleton
-        radios = [w for w in _walk(window._win) if w.winfo_class() == "TRadiobutton"]
+        radios = [w for w in _walk(window) if w.winfo_class() == "TRadiobutton"]
         assert [r.cget("value") for r in radios] == METHODS
         assert window._method_var.get() == "curve_growth_no_overlap"
 
         window._method_buttons["radex"].invoke()
-        next(w for w in _walk(window._win) if w.winfo_class() == "TButton" and w.cget("text") == "Apply").invoke()
+        next(w for w in _walk(window) if w.winfo_class() == "TButton" and w.cget("text") == "Apply").invoke()
 
         assert islat.molecules_dict.global_intensity_calculation_method == "radex"
         assert messages and "RADEX" in messages[-1]
@@ -337,7 +337,7 @@ class TestWindow:
         islat = _islat()
         window = isw.IntensitySettingsWindow.open(tk_root, islat)
         window._method_buttons["radex"].invoke()
-        next(w for w in _walk(window._win) if w.winfo_class() == "TButton" and w.cget("text") == "Cancel").invoke()
+        next(w for w in _walk(window) if w.winfo_class() == "TButton" and w.cget("text") == "Cancel").invoke()
         assert islat.molecules_dict.global_intensity_calculation_method == "curve_growth"
         assert id(islat) not in isw.IntensitySettingsWindow._instances
 
@@ -416,4 +416,4 @@ class TestWindow:
 
 
 def _button(window, text):
-    return next(w for w in _walk(window._win) if w.winfo_class() == "TButton" and w.cget("text") == text)
+    return next(w for w in _walk(window) if w.winfo_class() == "TButton" and w.cget("text") == text)

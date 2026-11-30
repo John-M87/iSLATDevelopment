@@ -423,7 +423,7 @@ def _setup(tk_root, files, selection=(4.66, 4.65)):
     molecules = {f"m{i}": SimpleNamespace(filepath=f) for i, f in enumerate(files)}
     islat = SimpleNamespace(molecules_dict=molecules, GUI=None)
     win = lsw.LineSearchWindow.open(tk_root, islat, {}, plot)
-    win._win.withdraw()
+    win.withdraw()
     return win, islat, plot
 
 

@@ -53,6 +53,7 @@ from iSLAT.Modules.DataProcessing.LineListMaker import LineListMaker
 from iSLAT.Modules.DataProcessing.LineInfo import population_data_length as _population_row_count
 from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisEntry, PlotAxisRegistry
 from iSLAT.Modules.GUI.GUIFunctions import create_scrollable_frame
+from iSLAT.Modules.GUI.PopoutWindow import PopoutWindow, fit_to_screen
 from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 
 if TYPE_CHECKING:
@@ -1139,7 +1140,7 @@ class _GroupRow(ttk.LabelFrame):
 # LineListFilterWindow
 # ---------------------------------------------------------------------------
 
-class LineListFilterWindow(tk.Toplevel):
+class LineListFilterWindow(PopoutWindow):
     """Interactive popup for filtering a molecule's line list.
 
     Parameters
@@ -1157,50 +1158,30 @@ class LineListFilterWindow(tk.Toplevel):
         Active GUI theme; used only to pick readable error/muted colours.
     """
 
-    #: Live windows, keyed by (iSLAT instance, molecule name).
-    _instances: dict[tuple[int, str], LineListFilterWindow] = {}
-    #: Line-list format overrides, keyed like ``_instances`` so a molecule's
+    #: Line-list format overrides, keyed like the open windows so a molecule's
     #: choice survives closing and reopening its window.
     _format_overrides: dict[tuple[int, str], str] = {}
     #: Molecules whose window filters the whole line list rather than only
     #: the lines inside the model's wavelength range; keyed the same way.
     _whole_list_choices: dict[tuple[int, str], bool] = {}
 
-    @classmethod
-    def open(cls, parent, mol_obj: Molecule, data_field=None, islat=None,
-             theme=None) -> LineListFilterWindow:
-        """Open the filter window for *mol_obj*, or raise the existing one."""
-        key = (id(islat), str(getattr(mol_obj, "name", "")))
-        win = cls._instances.get(key)
-        if win is not None:
-            try:
-                if win.winfo_exists():
-                    win.lift()
-                    win.focus_force()
-                    return win
-            except tk.TclError:
-                pass
-            cls._instances.pop(key, None)
-        win = cls(parent, mol_obj, data_field, islat=islat, theme=theme)
-        cls._instances[key] = win
-        win._instance_key = key
-        return win
+    @staticmethod
+    def _key_for(parent, mol_obj: Molecule, data_field=None, islat=None, theme=None) -> tuple[int, str]:
+        """One window per (iSLAT instance, molecule name)."""
+        return (id(islat), str(getattr(mol_obj, "name", "")))
 
     def __init__(self, parent, mol_obj: Molecule, data_field=None, islat=None,
                  theme=None):
-        super().__init__(parent)
+        mol_name = getattr(mol_obj, "name", "Molecule")
+        super().__init__(parent, f"Filter Line List: {mol_name}")
         self.mol_obj = mol_obj
         self.data_field = data_field
         self._islat = islat
         self._theme = theme
-        self._instance_key: tuple[int, str] | None = None
         self._preview_job: str | None = None
         # File loaded via 'Load Line List…' (None = the molecule's own list)
         self._loaded_source: Path | None = None
 
-        mol_name = getattr(mol_obj, "name", "Molecule")
-        self.title(f"Filter Line List: {mol_name}")
-        self.resizable(True, True)
 
         # Build the maker from the molecule's line list
         line_list = mol_obj.line_list
@@ -1235,24 +1216,13 @@ class LineListFilterWindow(tk.Toplevel):
         self._table_job = None
 
         self._build_ui()
-        self._constrain_to_screen()
-        self.protocol("WM_DELETE_WINDOW", self._on_close)
+        fit_to_screen(self, max_size=(620, 760), screen_fraction=(0.50, 0.85), minsize=(560, 520))
         self._add_group()
         self._refresh_status()
 
     # ------------------------------------------------------------------
     # Layout
     # ------------------------------------------------------------------
-    def _constrain_to_screen(self):
-        screen_w = self.winfo_screenwidth()
-        screen_h = self.winfo_screenheight()
-        win_w = min(620, int(screen_w * 0.50))
-        win_h = min(760, int(screen_h * 0.85))
-        pos_x = max((screen_w - win_w) // 2, 0)
-        pos_y = max((screen_h - win_h) // 2, 0)
-        self.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
-        self.minsize(560, 520)
-
     def _configure_styles(self) -> None:
         """Two named styles for error and muted text.
 
@@ -2412,6 +2382,4 @@ class LineListFilterWindow(tk.Toplevel):
                 pass
             self._preview_job = None
         self._close_companions()
-        if self._instance_key is not None:
-            type(self)._instances.pop(self._instance_key, None)
-        self.destroy()
+        super()._on_close()

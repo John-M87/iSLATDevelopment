@@ -411,7 +411,7 @@ def test_bottom_buttons_are_packed_before_the_rows_area(monkeypatch):
     islat = SimpleNamespace(sample_spectra=["/data/a.csv", "/data/b.csv"], sample_spectra_index=0,
                             sample_spectra_params={}, sample_spectra_overrides={})
     try:
-        win = SampleManagerWindow(root, islat, {})._win
+        win = SampleManagerWindow(root, islat, {})
         slaves = win.pack_slaves()
         bar = next(w for w in slaves if any(isinstance(b, ttk.Button) and b.cget("text") == "Close"
                                             for b in w.winfo_children()))
@@ -460,9 +460,9 @@ def manager(monkeypatch):
 
     islat.switch_to_spectrum = switch
     window = SampleManagerWindow(root, islat, {})
-    window._win.update_idletasks()
+    window.update_idletasks()
     yield window, islat
-    window._win.destroy()
+    window.destroy()
     root.withdraw()
     root.destroy()
 
@@ -502,7 +502,7 @@ def test_rebuild_keeps_the_users_window_size(manager, monkeypatch):
     """Only the first build sizes the window; later rebuilds leave the user's size alone."""
     window, _islat = manager
     sizes = []
-    monkeypatch.setattr(window._win, "geometry", lambda *args: sizes.append(args))
+    monkeypatch.setattr(window, "geometry", lambda *args: sizes.append(args))
     window._rebuild_rows()
     window._activate(2)
     assert sizes == []

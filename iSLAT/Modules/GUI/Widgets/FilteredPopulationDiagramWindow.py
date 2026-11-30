@@ -33,6 +33,7 @@ from iSLAT.Modules.DataProcessing.LineInfo import (
     population_data_length,
     subset_population_data,
 )
+from iSLAT.Modules.GUI.PopoutWindow import FigureExportMixin, fit_to_screen
 from iSLAT.Modules.GUI.TrackpadNavigation import is_right_click
 from iSLAT.Modules.Plotting.PopulationDiagramContextMixin import (
     PopulationDiagramContextMixin,
@@ -187,7 +188,7 @@ class _FrozenPopulationSource:
 # ---------------------------------------------------------------------------
 # FilteredPopulationDiagramWindow
 # ---------------------------------------------------------------------------
-class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin):
+class FilteredPopulationDiagramWindow(FigureExportMixin, tk.Toplevel, PopulationDiagramContextMixin):
     """Live population diagram of a filtered subset of a molecule's lines.
 
     Parameters
@@ -226,7 +227,7 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
 
         self._status_var = tk.StringVar(value="No data yet.")
         self._build_ui()
-        self._constrain_to_screen()
+        fit_to_screen(self, max_size=(900, 760), screen_fraction=(0.55, 0.80), minsize=(480, 400))
         self.protocol("WM_DELETE_WINDOW", self.close)
 
     # ------------------------------------------------------------------
@@ -254,13 +255,6 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
             fig=self._fig,
             theme=self._theme() or None,
         )
-
-    def _constrain_to_screen(self) -> None:
-        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
-        w = min(900, int(sw * 0.55))
-        h = min(760, int(sh * 0.80))
-        self.geometry(f"{w}x{h}+{max((sw - w) // 2, 0)}+{max((sh - h) // 2, 0)}")
-        self.minsize(480, 400)
 
     def _theme(self) -> dict[str, Any]:
         """The GUI's live theme dict, or an empty dict before the GUI exists."""
@@ -377,80 +371,27 @@ class FilteredPopulationDiagramWindow(tk.Toplevel, PopulationDiagramContextMixin
         menu.add_command(label="Sync Settings from Main Diagram",
                          command=self._sync_from_main)
         menu.add_separator()
-        menu.add_command(label="Save Figure\u2026", command=self.save_figure)
-        menu.add_command(label="Copy Figure to Clipboard",
-                         command=self.copy_figure_to_clipboard)
+        self._add_figure_menu_items(menu)
         return menu
 
     # ------------------------------------------------------------------
     # Saving
     # ------------------------------------------------------------------
-    _SAVE_FILETYPES = (
-        ("PDF files", "*.pdf"), ("PNG files", "*.png"), ("SVG files", "*.svg"),
-        ("All files", "*.*"),
-    )
-
     def _default_figure_name(self) -> str:
         """Suggested file name (without extension) for :meth:`save_figure`."""
         return f"{getattr(self.mol_obj, 'name', 'molecule')}_population_diagram_filtered"
 
-    def save_figure(self, save_path: str | None = None, dpi: int = 300) -> str | None:
-        """Save the diagram as shown; the format follows the file extension (PDF, PNG, SVG, ...).
-
-        Opens a file dialog when *save_path* is ``None``.  Returns the saved
-        path, or ``None`` if cancelled or the save failed (the reason is shown
-        in the status bar).
-        """
-        import re
-        if self._fig is None:
-            return None
-        if save_path is None:
-            from tkinter import filedialog
-            stem = re.sub(r"[^\w.-]+", "_", self._default_figure_name())
-            save_path = filedialog.asksaveasfilename(
-                parent=self, title="Save Figure", defaultextension=".pdf",
-                initialfile=f"{stem}.pdf", filetypes=self._SAVE_FILETYPES,
-            )
-        if not save_path:
-            return None
-        try:
-            self._fig.savefig(save_path, bbox_inches="tight", dpi=dpi)
-        except Exception as exc:
-            self._status_var.set(f"Could not save figure: {exc}")
-            return None
-        message = f"Figure saved to: {save_path}"
-        self._status_var.set(message)
+    def _figure_message(self, text: str, *, error: bool, title: str) -> None:
+        """Outcomes go to the status bar, and successes to the main window's data field too."""
+        self._status_var.set(text)
+        if error:
+            return
         data_field = getattr(getattr(self._islat, "GUI", None), "data_field", None)
         if data_field is not None:
             try:
-                data_field.insert_text(message)
+                data_field.insert_text(text)
             except Exception:
                 pass
-        return str(save_path)
-
-    def copy_figure_to_clipboard(self) -> bool:
-        """Copy the diagram as shown to the clipboard as a PNG image.
-
-        Returns ``True`` when copied; the outcome is shown in the status bar
-        (and the main window's data field on success).
-        """
-        if self._fig is None:
-            return False
-        from iSLAT.Modules.Plotting.FigureClipboard import ClipboardError, copy_figure_to_clipboard
-        try:
-            copy_figure_to_clipboard(self._fig)
-        except ClipboardError as exc:
-            self._status_var.set(f"Could not copy figure: {exc}")
-            return False
-        message = "Figure copied to the clipboard."
-        self._status_var.set(message)
-        data_field = getattr(getattr(self._islat, "GUI", None), "data_field", None)
-        if data_field is not None:
-            try:
-                data_field.insert_text(message)
-            except Exception:
-                pass
-        return True
 
     def _clear_color_mapping(self) -> None:
         if self._pdp is not None:

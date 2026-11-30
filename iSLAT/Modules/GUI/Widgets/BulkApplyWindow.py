@@ -16,6 +16,8 @@ import tkinter.ttk as ttk
 from tkinter import messagebox
 from typing import Any
 
+from ..PopoutWindow import PopoutWindow, center_on_screen
+
 from iSLAT.Modules.DataProcessing.InstrumentalProfiles import PROFILE_DISPLAY_NAMES
 
 # Ordered mapping of display label -> molecule attribute. Each property is a
@@ -50,51 +52,21 @@ BULK_CHOICE_PROPERTIES: list[tuple[str, str, dict[str, str]]] = [
     ),
 ]
 
-class BulkApplyPropertiesWindow:
+class BulkApplyPropertiesWindow(PopoutWindow):
     """Popout window that bulk-applies properties to molecules."""
-    # Class-level registry: one window per (islat instance id)
-    _instances: dict[int, BulkApplyPropertiesWindow] = {}
-    # Public factory
-    @classmethod
-    def open(
-        cls,
-        parent: tk.Widget,
-        islat: Any,
-        control_panel: Any,
-        theme: dict[str, Any] | None = None,
-    ) -> BulkApplyPropertiesWindow:
-        """Open (or raise) the bulk-apply window for *islat*."""
-        key = id(islat)
-        existing = cls._instances.get(key)
-        if existing is not None:
-            try:
-                if existing._win.winfo_exists():
-                    existing._win.lift()
-                    existing._win.focus_force()
-                    return existing
-            except Exception:
-                pass
-            del cls._instances[key]
-
-        instance = cls(parent, islat, control_panel, theme or {})
-        cls._instances[key] = instance
-        return instance
 
     def __init__(
         self,
         parent: tk.Widget,
         islat: Any,
         control_panel: Any,
-        theme: dict[str, Any],
+        theme: dict[str, Any] | None = None,
     ) -> None:
         self._islat = islat
         self._control_panel = control_panel
-        self._theme = theme
+        self._theme = theme or {}
 
-        self._win = tk.Toplevel(parent)
-        self._win.title("Bulk Apply Properties")
-        self._win.resizable(False, False)
-        self._win.protocol("WM_DELETE_WINDOW", self._on_close)
+        super().__init__(parent, "Bulk Apply Properties", resizable=False)
 
         self._entry_vars: dict[str, tk.StringVar] = {
             attr: tk.StringVar() for _label, attr in BULK_PROPERTIES
@@ -110,17 +82,13 @@ class BulkApplyPropertiesWindow:
 
         self._build_ui()
 
-        # Centre over the parent window.
-        self._win.update_idletasks()
-        x = self._win.winfo_screenwidth() // 2 - self._win.winfo_width() // 2
-        y = self._win.winfo_screenheight() // 2 - self._win.winfo_height() // 2
-        self._win.geometry(f"+{x}+{y}")
+        center_on_screen(self)
 
     # ------------------------------------------------------------------
     # UI construction
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
-        win = self._win
+        win = self
 
         content = ttk.Frame(win)
         content.pack(fill="both", expand=True, padx=10, pady=10)
@@ -209,7 +177,7 @@ class BulkApplyPropertiesWindow:
             messagebox.showerror(
                 "Invalid value",
                 "Please enter numeric values for:\n" + ", ".join(invalid_labels),
-                parent=self._win,
+                parent=self,
             )
             return
 
@@ -217,7 +185,7 @@ class BulkApplyPropertiesWindow:
             messagebox.showinfo(
                 "Nothing to apply",
                 "Enter a value for at least one property.",
-                parent=self._win,
+                parent=self,
             )
             return
 
@@ -230,7 +198,7 @@ class BulkApplyPropertiesWindow:
                 "There are no visible molecules to apply properties to."
                 if visible_only
                 else "There are no molecules to apply properties to.",
-                parent=self._win,
+                parent=self,
             )
             return
 
@@ -240,7 +208,7 @@ class BulkApplyPropertiesWindow:
             )
         except Exception as exc:
             messagebox.showerror(
-                "Error", f"Failed to apply properties:\n{exc}", parent=self._win
+                "Error", f"Failed to apply properties:\n{exc}", parent=self
             )
             return
 
@@ -267,12 +235,6 @@ class BulkApplyPropertiesWindow:
                     f"BulkApplyPropertiesWindow: control-panel refresh warning — {exc}"
                 )
 
-    def _on_close(self) -> None:
-        BulkApplyPropertiesWindow._instances.pop(id(self._islat), None)
-        try:
-            self._win.destroy()
-        except Exception:
-            pass
 
 def build_parameter_dict(
     raw_values: dict[str, str],

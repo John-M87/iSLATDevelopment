@@ -27,6 +27,7 @@ from iSLAT.Modules.DataProcessing.PartitionFunctionExtender import (
     suggest_step,
 )
 from iSLAT.Modules.FileHandling.partition_function_writer import write_partition_function_csv
+from iSLAT.Modules.GUI.PopoutWindow import FigureExportMixin, PopoutWindow, fit_to_screen
 from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 from iSLAT.Modules.GUI.TrackpadNavigation import is_right_click
 
@@ -38,10 +39,6 @@ PARTITION_SAVE_FILETYPES = [
     ("Partition function table (CSV)", "*.csv"),
     ("All files", "*.*"),
 ]
-_FIGURE_FILETYPES = (
-    ("PDF files", "*.pdf"), ("PNG files", "*.png"), ("SVG files", "*.svg"),
-    ("All files", "*.*"),
-)
 #: Tables longer than this are shown decimated in the table tab.
 TABLE_ROW_LIMIT = 20000
 _EXTENDED_COLOR = "#d62728"
@@ -135,7 +132,7 @@ def write_partition_file(mol_obj, partition: ExtendedPartition, path) -> Path:
 # ---------------------------------------------------------------------------
 # Window
 # ---------------------------------------------------------------------------
-class PartitionFunctionWindow(tk.Toplevel):
+class PartitionFunctionWindow(FigureExportMixin, PopoutWindow):
     """View a molecule's partition function and extend its temperature range.
 
     Use :meth:`open` to get one window per molecule.
@@ -154,38 +151,23 @@ class PartitionFunctionWindow(tk.Toplevel):
         Active GUI theme, used to pick readable error colours.
     """
 
-    #: Live windows, keyed by (iSLAT instance, molecule name).
-    _instances: dict[tuple[int, str], PartitionFunctionWindow] = {}
+    @staticmethod
+    def _key_for(parent, mol_obj: Molecule, data_field=None, islat=None, theme=None) -> tuple[int, str]:
+        """One window per (iSLAT instance, molecule name)."""
+        return (id(islat), str(getattr(mol_obj, "name", "")))
 
-    @classmethod
-    def open(cls, parent, mol_obj: Molecule, data_field=None, islat=None,
-             theme=None) -> PartitionFunctionWindow:
-        """Open the window for *mol_obj*, or raise the existing one."""
-        key = (id(islat), str(getattr(mol_obj, "name", "")))
-        win = cls._instances.get(key)
-        if win is not None:
-            try:
-                if win.winfo_exists() and win.mol_obj is mol_obj:
-                    win.deiconify()
-                    win.lift()
-                    win.focus_force()
-                    return win
-            except tk.TclError:
-                pass
-            cls._instances.pop(key, None)
-        win = cls(parent, mol_obj, data_field, islat=islat, theme=theme)
-        cls._instances[key] = win
-        win._instance_key = key
-        return win
+    def _reopen(self, parent, mol_obj: Molecule, *args: Any, **kwargs: Any) -> bool:
+        """Reuse the window only while it shows this very molecule."""
+        return self.mol_obj is mol_obj
 
     def __init__(self, parent, mol_obj: Molecule, data_field=None, islat=None,
                  theme=None):
-        super().__init__(parent)
+        mol_name = getattr(mol_obj, "name", "Molecule")
+        super().__init__(parent, f"Partition Function: {mol_name}")
         self.mol_obj = mol_obj
         self.data_field = data_field
         self._islat = islat
         self._theme_name = theme
-        self._instance_key: tuple[int, str] | None = None
         self._preview: ExtendedPartition | None = None
         self._error: str | None = None
         self._preview_job: str | None = None
@@ -195,9 +177,6 @@ class PartitionFunctionWindow(tk.Toplevel):
         self._canvas = None
         self._right_click_cid = None
 
-        mol_name = getattr(mol_obj, "name", "Molecule")
-        self.title(f"Partition Function: {mol_name}")
-        self.resizable(True, True)
 
         base = molecule_partition(mol_obj)
         if base is None:
@@ -206,20 +185,12 @@ class PartitionFunctionWindow(tk.Toplevel):
 
         self._build_ui()
         self._reset_range(schedule=False)
-        self._constrain_to_screen()
-        self.protocol("WM_DELETE_WINDOW", self._on_close)
+        fit_to_screen(self, max_size=(760, 780), screen_fraction=(0.55, 0.85), minsize=(560, 560))
         self._recompute()
 
     # ------------------------------------------------------------------
     # Layout
     # ------------------------------------------------------------------
-    def _constrain_to_screen(self) -> None:
-        sw, sh = self.winfo_screenwidth(), self.winfo_screenheight()
-        w = min(760, int(sw * 0.55))
-        h = min(780, int(sh * 0.85))
-        self.geometry(f"{w}x{h}+{max((sw - w) // 2, 0)}+{max((sh - h) // 2, 0)}")
-        self.minsize(560, 560)
-
     def _configure_styles(self) -> None:
         style = ttk.Style(self)
         is_dark = "dark" in str(self._theme_name).lower()
@@ -567,46 +538,20 @@ class PartitionFunctionWindow(tk.Toplevel):
             return
         widget = self._canvas.get_tk_widget()
         menu = tk.Menu(widget, tearoff=0)
-        menu.add_command(label="Save Figure\u2026", command=self.save_figure)
-        menu.add_command(label="Copy Figure to Clipboard", command=self.copy_figure_to_clipboard)
+        self._add_figure_menu_items(menu)
         try:
             menu.tk_popup(widget.winfo_pointerx(), widget.winfo_pointery())
         finally:
             menu.grab_release()
 
-    def save_figure(self, save_path: str | None = None, dpi: int = 300) -> str | None:
-        """Save the plot; the format follows the extension. Returns the path or None."""
-        if self._fig is None:
-            return None
-        if save_path is None:
-            stem = re.sub(r"[^\w.-]+", "_", f"{getattr(self.mol_obj, 'name', 'molecule')}"
-                                             "_partition_function")
-            save_path = filedialog.asksaveasfilename(
-                parent=self, title="Save Figure", defaultextension=".pdf",
-                initialfile=f"{stem}.pdf", filetypes=_FIGURE_FILETYPES)
-        if not save_path:
-            return None
-        try:
-            self._fig.savefig(save_path, bbox_inches="tight", dpi=dpi)
-        except Exception as exc:
-            messagebox.showerror("Save Error", f"Could not save figure:\n{exc}", parent=self)
-            return None
-        self._report(f"Figure saved to: {save_path}", "Save Complete")
-        return str(save_path)
+    def _default_figure_name(self) -> str:
+        return f"{getattr(self.mol_obj, 'name', 'molecule')}_partition_function"
 
-    def copy_figure_to_clipboard(self) -> bool:
-        """Copy the plot to the clipboard as a PNG image. Returns True when copied."""
-        if self._fig is None:
-            return False
-        from iSLAT.Modules.Plotting.FigureClipboard import ClipboardError, copy_figure_to_clipboard
-        try:
-            copy_figure_to_clipboard(self._fig)
-        except ClipboardError as exc:
-            messagebox.showerror("Copy Error", f"Could not copy figure:\n{exc}", parent=self)
-            return False
-        if self.data_field is not None:
-            self.data_field.insert_text("Figure copied to the clipboard.")
-        return True
+    def _figure_message(self, text: str, *, error: bool, title: str) -> None:
+        if error:
+            messagebox.showerror(title, text, parent=self)
+        else:
+            self._report(text, title)
 
     # ------------------------------------------------------------------
     # Apply / duplicate / save
@@ -752,10 +697,4 @@ class PartitionFunctionWindow(tk.Toplevel):
             except Exception:
                 pass
         self._fig = self._ax = self._canvas = None
-        key = self._instance_key
-        if key is not None and type(self)._instances.get(key) is self:
-            del type(self)._instances[key]
-        try:
-            self.destroy()
-        except tk.TclError:
-            pass
+        super()._on_close()

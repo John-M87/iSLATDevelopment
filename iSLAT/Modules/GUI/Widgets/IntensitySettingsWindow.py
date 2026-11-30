@@ -23,6 +23,8 @@ import tkinter as tk
 import tkinter.ttk as ttk
 from typing import Any
 
+from ..PopoutWindow import PopoutWindow, center_on_screen
+
 DEFAULT_METHOD = "curve_growth"
 
 
@@ -203,62 +205,32 @@ def apply_quadrature(islat: Any, points: Any, half_width: Any, save: bool = True
 # ----------------------------------------------------------------------
 # Window
 # ----------------------------------------------------------------------
-class IntensitySettingsWindow:
+class IntensitySettingsWindow(PopoutWindow):
     """Singleton popout window for choosing the intensity calculation method."""
 
-    # Class-level registry: one window per (islat instance id)
-    _instances: dict[int, IntensitySettingsWindow] = {}
+    def _reopen(self, *args: Any, **kwargs: Any) -> bool:
+        """Show the current settings when the window is opened again."""
+        self._method_var.set(current_method(self._islat))
+        self._set_quadrature_fields(*current_quadrature())
+        return True
 
-    @classmethod
-    def open(
-        cls,
-        parent: tk.Widget,
-        islat: Any,
-        theme: dict[str, Any] | None = None,
-    ) -> IntensitySettingsWindow:
-        """Open (or raise) the intensity settings window for *islat*."""
-        key = id(islat)
-        existing = cls._instances.get(key)
-        if existing is not None:
-            try:
-                if existing._win.winfo_exists():
-                    existing._method_var.set(current_method(islat))
-                    existing._set_quadrature_fields(*current_quadrature())
-                    existing._win.lift()
-                    existing._win.focus_force()
-                    return existing
-            except Exception:
-                pass
-            del cls._instances[key]
-
-        instance = cls(parent, islat, theme or {})
-        cls._instances[key] = instance
-        return instance
-
-    def __init__(self, parent: tk.Widget, islat: Any, theme: dict[str, Any]) -> None:
+    def __init__(self, parent: tk.Widget, islat: Any, theme: dict[str, Any] | None = None) -> None:
         self._islat = islat
-        self._theme = theme
+        self._theme = theme or {}
 
-        self._win = tk.Toplevel(parent)
-        self._win.title("Intensity Settings")
-        self._win.resizable(False, False)
-        self._win.protocol("WM_DELETE_WINDOW", self._on_close)
+        super().__init__(parent, "Intensity Settings", resizable=False)
 
-        self._method_var = tk.StringVar(master=self._win, value=current_method(islat))
-        self._points_var = tk.StringVar(master=self._win)
-        self._half_width_var = tk.StringVar(master=self._win)
+        self._method_var = tk.StringVar(master=self, value=current_method(islat))
+        self._points_var = tk.StringVar(master=self)
+        self._half_width_var = tk.StringVar(master=self)
         self._set_quadrature_fields(*current_quadrature())
         self._build_ui()
 
-        # Centre on the screen.
-        self._win.update_idletasks()
-        x = self._win.winfo_screenwidth() // 2 - self._win.winfo_width() // 2
-        y = self._win.winfo_screenheight() // 2 - self._win.winfo_height() // 2
-        self._win.geometry(f"+{x}+{y}")
+        center_on_screen(self)
 
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
-        content = ttk.Frame(self._win)
+        content = ttk.Frame(self)
         content.pack(fill="both", expand=True, padx=12, pady=12)
 
         methods_frame = ttk.LabelFrame(content, text="Method")
@@ -333,8 +305,8 @@ class IntensitySettingsWindow:
             self._report(str(exc))
             return
         try:
-            self._win.config(cursor="watch")
-            self._win.update_idletasks()
+            self.config(cursor="watch")
+            self.update_idletasks()
             method_will_change = method != current_method(self._islat)
             # A method change recalculates and redraws everything itself, so
             # the rule change then skips its own redraw.
@@ -349,7 +321,7 @@ class IntensitySettingsWindow:
             return
         finally:
             try:
-                self._win.config(cursor="")
+                self.config(cursor="")
             except tk.TclError:
                 pass
         name = describe_method(method)[0]
@@ -366,10 +338,3 @@ class IntensitySettingsWindow:
             data_field.insert_text(message)
         else:
             print(message)
-
-    def _on_close(self) -> None:
-        IntensitySettingsWindow._instances.pop(id(self._islat), None)
-        try:
-            self._win.destroy()
-        except Exception:
-            pass

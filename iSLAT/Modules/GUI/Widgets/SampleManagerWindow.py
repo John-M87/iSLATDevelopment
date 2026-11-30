@@ -24,6 +24,7 @@ import tkinter as tk
 import tkinter.ttk as ttk
 from typing import TYPE_CHECKING, Any
 
+from iSLAT.Modules.GUI.PopoutWindow import PopoutWindow
 from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 from iSLAT.Modules.GUI.TrackpadNavigation import bind_touchpad_scroll
 
@@ -71,46 +72,8 @@ def format_override_value(value: Any, fmt: str = "{:.6g}") -> str:
     except Exception:
         return str(value)
 
-class SampleManagerWindow:
+class SampleManagerWindow(PopoutWindow):
     """Singleton popout window that manages the spectrum sample."""
-    # Class-level registry: one window per (islat instance id)
-    _instances: dict[int, SampleManagerWindow] = {}
-    # ------------------------------------------------------------------
-    # Public factory
-    # ------------------------------------------------------------------
-    @classmethod
-    def open(
-        cls,
-        parent: tk.Widget,
-        islat: Any,
-        theme: dict[str, Any] | None = None,
-    ) -> SampleManagerWindow:
-        """Open (or raise) the sample manager for *islat*.
-
-        Parameters
-        ----------
-        parent:
-            Tk parent widget (used as the ``Toplevel`` parent).
-        islat:
-            The active :class:`iSLAT` instance.
-        theme:
-            Optional theme dict used for highlight colours.
-        """
-        key = id(islat)
-        existing = cls._instances.get(key)
-        if existing is not None:
-            try:
-                if existing._win.winfo_exists():
-                    existing._win.lift()
-                    existing._win.focus_force()
-                    return existing
-            except Exception:
-                pass
-            del cls._instances[key]
-
-        instance = cls(parent, islat, theme or {})
-        cls._instances[key] = instance
-        return instance
 
     # ------------------------------------------------------------------
     # Constructor
@@ -119,17 +82,14 @@ class SampleManagerWindow:
         self,
         parent: tk.Widget,
         islat: Any,
-        theme: dict[str, Any],
+        theme: dict[str, Any] | None = None,
     ) -> None:
         self._islat = islat
-        self._theme = theme
+        self._theme = theme or {}
 
         # ------ top-level window --------------------------------------
-        self._win = tk.Toplevel(parent)
-        self._win.title("Manage Sample")
-        self._win.resizable(True, True)
-        self._win.minsize(680, 200)
-        self._win.protocol("WM_DELETE_WINDOW", self._on_close)
+        super().__init__(parent, "Manage Sample")
+        self.minsize(680, 200)
 
         self._active_var = tk.IntVar(
             value=int(getattr(islat, "sample_spectra_index", 0))
@@ -149,7 +109,7 @@ class SampleManagerWindow:
     # UI construction
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
-        win = self._win
+        win = self
 
         # Header
         hdr = tk.Frame(win)
@@ -178,7 +138,7 @@ class SampleManagerWindow:
         ttk.Button(btn_bar, text="Clear All", command=self._clear_all).pack(
             side="left", padx=4
         )
-        ttk.Button(btn_bar, text="Close", command=self._win.destroy).pack(
+        ttk.Button(btn_bar, text="Close", command=self._on_close).pack(
             side="right"
         )
 
@@ -358,7 +318,7 @@ class SampleManagerWindow:
             extra = sum(
                 len(self._fields) * 26 + 8 for p in sample if p in self._expanded
             )
-            self._win.geometry(f"680x{min(120 + n * 75 + extra, 600)}")
+            self.geometry(f"680x{min(120 + n * 75 + extra, 600)}")
 
     def _highlight_active(self, active_idx: int) -> None:
         """Highlight the row of the active spectrum (and only that row)."""
@@ -644,8 +604,3 @@ class SampleManagerWindow:
         bind_touchpad_scroll(widget, self._canvas, add=False)
         for child in widget.winfo_children():
             self._bind_scroll(child)
-
-    def _on_close(self) -> None:
-        key = id(self._islat)
-        SampleManagerWindow._instances.pop(key, None)
-        self._win.destroy()

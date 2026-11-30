@@ -36,6 +36,7 @@ from iSLAT.Modules.DataProcessing.LineFilterExpression import (
     vib_band_labels,
 )
 from iSLAT.Modules.DataProcessing.LineIdentity import LineRef, match_line
+from iSLAT.Modules.GUI.PopoutWindow import fit_to_screen
 from iSLAT.Modules.GUI.Widgets.LineListFilterWindow import (
     _DERIVED_KEYS,
     PropertySpec,
@@ -350,7 +351,7 @@ class LineListViewWindow(tk.Toplevel):
         mol_name = getattr(mol_obj, "name", "Molecule")
         self.title(title or f"Line List: {mol_name}")
         self.resizable(True, True)
-        self._constrain_to_screen()
+        fit_to_screen(self, max_size=(1100, 700), screen_fraction=(0.80, 0.75), minsize=(500, 300))
 
         self._all_rows: list[tuple] = []    # full unfiltered row data
         self._columns: list[str] = []
@@ -410,19 +411,6 @@ class LineListViewWindow(tk.Toplevel):
             self.focus_force()
         except tk.TclError:
             pass
-
-    # ------------------------------------------------------------------
-    # Geometry
-    # ------------------------------------------------------------------
-    def _constrain_to_screen(self) -> None:
-        sw = self.winfo_screenwidth()
-        sh = self.winfo_screenheight()
-        w = min(1100, int(sw * 0.80))
-        h = min(700, int(sh * 0.75))
-        x = max((sw - w) // 2, 0)
-        y = max((sh - h) // 2, 0)
-        self.geometry(f"{w}x{h}+{x}+{y}")
-        self.minsize(500, 300)
 
     # ------------------------------------------------------------------
     # UI construction

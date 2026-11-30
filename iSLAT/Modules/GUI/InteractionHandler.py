@@ -7,6 +7,7 @@ import numpy as np
 from matplotlib.widgets import SpanSelector
 
 from .KeyBindings import TEXT_INPUT_CLASSES, Action, ActionRegistry, CommandPalette, chord_from_event
+from .PopoutWindow import center_on_screen
 from .PlotStartScroller import PlotStartScroller
 from .TrackpadNavigation import is_right_click, trackpad_navigator
 
@@ -1294,10 +1295,7 @@ class InteractionHandler:
         win.bind("<Escape>", _cancel)
 
         # Center the dialog on screen and give the center entry focus.
-        win.update_idletasks()
-        x = win.winfo_screenwidth() // 2 - win.winfo_width() // 2
-        y = win.winfo_screenheight() // 2 - win.winfo_height() // 2
-        win.geometry(f"+{x}+{y}")
+        center_on_screen(win)
         center_entry.focus_set()
         center_entry.select_range(0, "end")
         try:

@@ -32,6 +32,7 @@ from matplotlib.backends.backend_tkagg import NavigationToolbar2Tk
 from iSLAT.Modules.Plotting.FullSpectrumView import SKIP_GAPS_TIP, FullSpectrumView
 from iSLAT.Modules.Plotting.PlotView import WavelengthMarkerStoreMixin, normalize_y_data_sync
 
+from .PopoutWindow import fit_to_screen
 from .PanelRanges import (  # noqa: F401 - parse_panel_ranges & co. are re-exported
     DATA_END_KEYWORD,
     DATA_START_KEYWORD,
@@ -231,7 +232,8 @@ class FullSpectrumWindow(tk.Toplevel):
         self.kwargs = kwargs
 
         self.title("Full Spectrum Output")
-        self._constrain_to_screen()
+        fit_to_screen(self, max_size=(1400, self.winfo_screenheight() - 80),
+                      screen_fraction=(0.85, 0.90), minsize=(600, 400))
 
         gui_plot = self._gui_plot()
         self.toggle_state: dict[str, Any] = copy.deepcopy(DEFAULT_WINDOW_TOGGLE_STATE)
@@ -510,18 +512,6 @@ class FullSpectrumWindow(tk.Toplevel):
         data_field = getattr(getattr(self.islat_ref, "GUI", None), "data_field", None)
         if data_field is not None:
             data_field.insert_text(text)
-
-    def _constrain_to_screen(self):
-        """Set initial window geometry so it fits comfortably on screen."""
-        screen_w = self.winfo_screenwidth()
-        screen_h = self.winfo_screenheight()
-        # Use at most 85% of screen width and 90% of screen height
-        win_w = min(int(screen_w * 0.85), 1400)
-        win_h = min(int(screen_h * 0.90), screen_h - 80)
-        pos_x = max((screen_w - win_w) // 2, 0)
-        pos_y = max((screen_h - win_h) // 2, 0)
-        self.geometry(f"{win_w}x{win_h}+{pos_x}+{pos_y}")
-        self.minsize(600, 400)
 
     def _sync_nav_toolbar(self) -> None:
         """(Re)attach the matplotlib navigation toolbar when the view swaps its canvas."""

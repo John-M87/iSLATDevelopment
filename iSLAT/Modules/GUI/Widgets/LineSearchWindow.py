@@ -37,6 +37,7 @@ from iSLAT.Modules.DataProcessing.LineRangeSearch import (
     normalize_range,
     search_line_lists,
 )
+from iSLAT.Modules.GUI.PopoutWindow import PopoutWindow, center_on_screen
 
 #: Results with more lines than this ask before being shown (a Tk table of
 #: that size takes a while to fill).
@@ -152,50 +153,23 @@ def add_paths(current: Sequence[str], new: Sequence[str]) -> tuple[list[str], in
 # ----------------------------------------------------------------------
 # Window
 # ----------------------------------------------------------------------
-class LineSearchWindow:
+class LineSearchWindow(PopoutWindow):
     """Singleton popout window for finding the lines in a wavelength range."""
 
-    # Class-level registries, keyed by id(islat): the open window, and the
-    # file list (remembered for the session when the window is closed).
-    _instances: dict[int, LineSearchWindow] = {}
+    # The file list per id(islat), remembered for the session when the window is closed.
     _session_files: dict[int, list[str]] = {}
 
-    @classmethod
-    def open(
-        cls,
-        parent: tk.Widget,
-        islat: Any,
-        theme: dict[str, Any] | None = None,
-        main_plot: Any = None,
-    ) -> LineSearchWindow:
-        """Open (or raise) the line search window for *islat*.
+    def _reopen(self, *args: Any, **kwargs: Any) -> bool:
+        """Take the range selected on the plot when ``Follow plot selection`` is on."""
+        if self._follow_var.get():
+            self.use_plot_selection(quiet=True)
+        return True
 
-        A window that is already open takes the range selected on the plot
-        (if there is one) when ``Follow plot selection`` is on.
-        """
-        key = id(islat)
-        existing = cls._instances.get(key)
-        if existing is not None:
-            try:
-                if existing._win.winfo_exists():
-                    if existing._follow_var.get():
-                        existing.use_plot_selection(quiet=True)
-                    existing._win.lift()
-                    existing._win.focus_force()
-                    return existing
-            except Exception:
-                pass
-            del cls._instances[key]
-
-        instance = cls(parent, islat, theme or {}, main_plot)
-        cls._instances[key] = instance
-        return instance
-
-    def __init__(self, parent: tk.Widget, islat: Any, theme: dict[str, Any],
+    def __init__(self, parent: tk.Widget, islat: Any, theme: dict[str, Any] | None = None,
                  main_plot: Any = None) -> None:
         self._parent = parent
         self._islat = islat
-        self._theme = theme
+        self._theme = theme or {}
         self._main_plot = main_plot if main_plot is not None else getattr(
             getattr(islat, "GUI", None), "plot", None)
 
@@ -210,15 +184,13 @@ class LineSearchWindow:
         self._cancel: threading.Event | None = None
         self._poll_id: str | None = None
 
-        self._win = tk.Toplevel(parent)
-        self._win.title("Find Lines in Range")
-        self._win.protocol("WM_DELETE_WINDOW", self._on_close)
-        self._win.minsize(560, 380)
+        super().__init__(parent, "Find Lines in Range")
+        self.minsize(560, 380)
 
-        self._min_var = tk.StringVar(master=self._win)
-        self._max_var = tk.StringVar(master=self._win)
-        self._follow_var = tk.BooleanVar(master=self._win, value=True)
-        self._status_var = tk.StringVar(master=self._win)
+        self._min_var = tk.StringVar(master=self)
+        self._max_var = tk.StringVar(master=self)
+        self._follow_var = tk.BooleanVar(master=self, value=True)
+        self._status_var = tk.StringVar(master=self)
         start = initial_range(self._main_plot)
         if start is not None:
             self.set_range(*start)
@@ -233,11 +205,7 @@ class LineSearchWindow:
         if handler is not None and hasattr(handler, "add_selection_callback"):
             handler.add_selection_callback(self._callback_name, self._on_plot_selection)
 
-        # Centre on the screen.
-        self._win.update_idletasks()
-        x = self._win.winfo_screenwidth() // 2 - self._win.winfo_width() // 2
-        y = self._win.winfo_screenheight() // 2 - self._win.winfo_height() // 2
-        self._win.geometry(f"+{max(x, 0)}+{max(y, 0)}")
+        center_on_screen(self)
 
     # ------------------------------------------------------------------
     # UI construction
@@ -245,7 +213,7 @@ class LineSearchWindow:
     def _build_ui(self) -> None:
         from iSLAT.Modules.GUI.Tooltips import CreateToolTip
 
-        content = ttk.Frame(self._win)
+        content = ttk.Frame(self)
         content.pack(fill="both", expand=True, padx=10, pady=10)
         content.columnconfigure(0, weight=1)
         content.rowconfigure(1, weight=1)
@@ -309,7 +277,7 @@ class LineSearchWindow:
             button = ttk.Button(buttons, text=text, command=command)
             button.grid(row=row, column=0, sticky="ew", pady=(0, 4))
             CreateToolTip(button, tip)
-        self._count_var = tk.StringVar(master=self._win)
+        self._count_var = tk.StringVar(master=self)
         ttk.Label(files_frame, textvariable=self._count_var).grid(
             row=1, column=0, columnspan=3, sticky="w", padx=6, pady=(0, 6))
 
@@ -428,7 +396,7 @@ class LineSearchWindow:
 
     def _browse_files(self) -> None:
         paths = filedialog.askopenfilenames(
-            parent=self._win,
+            parent=self,
             title="Select line lists to search",
             initialdir=self._initial_dir(),
             filetypes=[
@@ -443,7 +411,7 @@ class LineSearchWindow:
 
     def _browse_folder(self) -> None:
         folder = filedialog.askdirectory(
-            parent=self._win, title="Select a folder of line lists",
+            parent=self, title="Select a folder of line lists",
             initialdir=self._initial_dir(),
         )
         if not folder:
@@ -494,7 +462,7 @@ class LineSearchWindow:
         self._search_btn.configure(text="Cancel", command=self.cancel_search)
         self._set_status(f"Searching {len(files)} file{'' if len(files) == 1 else 's'}\u2026")
         threading.Thread(target=work, name="LineSearch", daemon=True).start()
-        self._poll_id = self._win.after(_POLL_MS, self._poll)
+        self._poll_id = self.after(_POLL_MS, self._poll)
         return True
 
     def cancel_search(self) -> None:
@@ -525,7 +493,7 @@ class LineSearchWindow:
                 else:
                     self._set_status(f"Search failed: {payload}")
                 return
-        self._poll_id = self._win.after(_POLL_MS, self._poll)
+        self._poll_id = self.after(_POLL_MS, self._poll)
 
     def _search_finished(self) -> None:
         self._queue = None
@@ -547,7 +515,7 @@ class LineSearchWindow:
             "Many Lines Found",
             f"{result.n_lines:,} lines were found. A table this large can take a "
             "while to display.\n\nShow them anyway? (Choose No to narrow the range.)",
-            parent=self._win,
+            parent=self,
         ):
             return
         self._open_results(result)
@@ -589,15 +557,11 @@ class LineSearchWindow:
         self._queue = None
         if self._poll_id is not None:
             try:
-                self._win.after_cancel(self._poll_id)
+                self.after_cancel(self._poll_id)
             except tk.TclError:
                 pass
             self._poll_id = None
         handler = getattr(self._main_plot, "interaction_handler", None)
         if handler is not None and hasattr(handler, "remove_selection_callback"):
             handler.remove_selection_callback(self._callback_name)
-        LineSearchWindow._instances.pop(id(self._islat), None)
-        try:
-            self._win.destroy()
-        except Exception:
-            pass
+        super()._on_close()

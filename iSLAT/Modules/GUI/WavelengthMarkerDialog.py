@@ -19,6 +19,7 @@ from iSLAT.Modules.Plotting.PlotView import (
 )
 
 from .GUIFunctions import ColorButton
+from .PopoutWindow import center_on_screen
 
 #: (value, display name) pairs for the dialog's label-position and line-style choices.
 LABEL_SIDE_CHOICES = (("left", "Left"), ("center", "Center"), ("right", "Right"))
@@ -307,10 +308,7 @@ def open_wavelength_marker_dialog(
     win.protocol("WM_DELETE_WINDOW", _close)
     _refresh_list()
 
-    win.update_idletasks()
-    x = win.winfo_screenwidth() // 2 - win.winfo_width() // 2
-    y = win.winfo_screenheight() // 2 - win.winfo_height() // 2
-    win.geometry(f"+{x}+{y}")
+    center_on_screen(win)
     focus_entry = wave_entry if mode_var.get() == "single" else start_entry
     focus_entry.focus_set()
     focus_entry.select_range(0, "end")

@@ -15,6 +15,8 @@ import tkinter as tk
 import tkinter.ttk as ttk
 from typing import Any
 
+from ..PopoutWindow import PopoutWindow, center_on_screen
+
 # Ordered mapping of display label -> (molecule attribute, is_numeric).
 # ``is_numeric`` selects the sort key/normalisation used for that property.
 SORT_PROPERTIES: list[tuple[str, str, bool]] = [
@@ -29,39 +31,8 @@ SORT_PROPERTIES: list[tuple[str, str, bool]] = [
     ("RV Shift", "rv_shift", True),
 ]
 
-class SortMoleculesWindow:
+class SortMoleculesWindow(PopoutWindow):
     """Singleton popout window that sorts the control-panel molecules."""
-
-    # Class-level registry: one window per (islat instance id)
-    _instances: dict[int, SortMoleculesWindow] = {}
-
-    # ------------------------------------------------------------------
-    # Public factory
-    # ------------------------------------------------------------------
-    @classmethod
-    def open(
-        cls,
-        parent: tk.Widget,
-        islat: Any,
-        control_panel: Any,
-        theme: dict[str, Any] | None = None,
-    ) -> SortMoleculesWindow:
-        """Open (or raise) the sort window for *islat*."""
-        key = id(islat)
-        existing = cls._instances.get(key)
-        if existing is not None:
-            try:
-                if existing._win.winfo_exists():
-                    existing._win.lift()
-                    existing._win.focus_force()
-                    return existing
-            except Exception:
-                pass
-            del cls._instances[key]
-
-        instance = cls(parent, islat, control_panel, theme or {})
-        cls._instances[key] = instance
-        return instance
 
     # ------------------------------------------------------------------
     # Constructor
@@ -71,33 +42,26 @@ class SortMoleculesWindow:
         parent: tk.Widget,
         islat: Any,
         control_panel: Any,
-        theme: dict[str, Any],
+        theme: dict[str, Any] | None = None,
     ) -> None:
         self._islat = islat
         self._control_panel = control_panel
-        self._theme = theme
+        self._theme = theme or {}
 
-        self._win = tk.Toplevel(parent)
-        self._win.title("Sort Molecules")
-        self._win.resizable(False, False)
-        self._win.protocol("WM_DELETE_WINDOW", self._on_close)
+        super().__init__(parent, "Sort Molecules", resizable=False)
 
         self._property_var = tk.StringVar(value=SORT_PROPERTIES[0][0])
         self._order_var = tk.StringVar(value="ascending")
 
         self._build_ui()
 
-        # Centre over the parent window.
-        self._win.update_idletasks()
-        x = self._win.winfo_screenwidth() // 2 - self._win.winfo_width() // 2
-        y = self._win.winfo_screenheight() // 2 - self._win.winfo_height() // 2
-        self._win.geometry(f"+{x}+{y}")
+        center_on_screen(self)
 
     # ------------------------------------------------------------------
     # UI construction
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
-        win = self._win
+        win = self
 
         content = ttk.Frame(win)
         content.pack(fill="both", expand=True, padx=10, pady=10)
@@ -174,12 +138,6 @@ class SortMoleculesWindow:
 
         self._on_close()
 
-    def _on_close(self) -> None:
-        SortMoleculesWindow._instances.pop(id(self._islat), None)
-        try:
-            self._win.destroy()
-        except Exception:
-            pass
 
 def sort_molecule_names(
     mol_dict: Any,
