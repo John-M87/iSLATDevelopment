@@ -397,7 +397,10 @@ class iSLAT:
             }
             molecules_data.append(mol_data)
             print(f"mol_data is: {mol_data}")
-        
+
+        for mol_data, color in zip(molecules_data, self._new_molecule_colors(len(molecules_data))):
+            mol_data["Color"] = color
+
         print(f"Loading {len(molecules_data)} HITRAN molecule(s)...")
         
         try:
@@ -443,6 +446,18 @@ class iSLAT:
             print(f"Error during molecule loading: {e}")
             print("No molecules were loaded due to the error.")
             return False
+
+    def _new_molecule_colors(self, count: int) -> list[str]:
+        """*count* colors for new molecules, unlike the loaded molecules' colors (theme colors first)."""
+        from .Modules.Plotting.ModelOverlays import distinct_molecule_colors
+        try:
+            theme = self.user_settings.get("theme")
+        except AttributeError:
+            theme = None
+        palette = theme.get("default_molecule_colors", ()) if isinstance(theme, dict) else ()
+        molecules = getattr(self, "molecules_dict", None)
+        used = [getattr(mol, "color", None) for mol in molecules.values()] if isinstance(molecules, dict) else []
+        return distinct_molecule_colors(count, used=used, palette=palette)
 
     def check_HITRAN(self):
         """

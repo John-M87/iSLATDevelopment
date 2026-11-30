@@ -61,6 +61,52 @@ def molecule_color(molecule: Molecule) -> str:
     return color if color else "blue"
 
 
+#: Tried after the theme's molecule colors (matplotlib's tab10).
+_EXTRA_MOLECULE_COLORS = ("#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd",
+                          "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf")
+#: A color this close (RGB distance, 0 to 1.73) to one in use counts as taken.
+_MIN_COLOR_DISTANCE = 0.12
+#: Generated colors tried before one is accepted although it is close to one in use.
+_MAX_GENERATED_TRIES = 500
+
+
+def distinct_molecule_colors(count: int, used: Iterable[Any] = (), palette: Iterable[Any] = ()) -> list[str]:
+    """*count* hex colors, each unlike the *used* colors and each other.
+
+    Taken in order from *palette* (e.g. the theme's ``default_molecule_colors``),
+    then tab10; after those, hues spread around the color wheel by the golden angle.
+    """
+    from matplotlib.colors import hsv_to_rgb, to_hex, to_rgb
+
+    def rgb(color):
+        try:
+            return np.array(to_rgb(color))
+        except (ValueError, TypeError):
+            return None
+
+    taken = [c for c in (rgb(color) for color in used if color) if c is not None]
+    chosen: list[str] = []
+
+    def take(color, check=True) -> None:
+        c = rgb(color)
+        if c is None or (check and any(np.linalg.norm(c - t) < _MIN_COLOR_DISTANCE for t in taken)):
+            return
+        chosen.append(to_hex(c))
+        taken.append(c)
+
+    for color in (*palette, *_EXTRA_MOLECULE_COLORS):
+        if len(chosen) == count:
+            return chosen
+        take(color)
+    step = 0
+    while len(chosen) < count:
+        hue = (step * 0.618033988749895) % 1.0
+        saturation, value = ((0.75, 0.85), (0.55, 0.95), (0.95, 0.6))[(step // 7) % 3]
+        take(hsv_to_rgb((hue, saturation, value)), check=step < _MAX_GENERATED_TRIES)
+        step += 1
+    return chosen
+
+
 def resolve_matched_sampling(
     molecules: MoleculeDict | None,
     ref_wave: np.ndarray | None,
