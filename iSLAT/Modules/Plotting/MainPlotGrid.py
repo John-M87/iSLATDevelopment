@@ -18,6 +18,7 @@ from .ArtistTags import (
     MOLECULE_TAG,
     OBSERVED_TAG,
     SUMMED_TAG,
+    clear_axes_for_redraw,
     iter_molecule_lines,
     iter_tagged,
     remove_molecule_lines,
@@ -984,9 +985,9 @@ class MainPlotGrid(CompositePlot):
         ax = self.ax_inspection
         if ax is None:
             return
-        ax.clear()
 
         if xmin is None or xmax is None or (xmax - xmin) < 0.0001:
+            clear_axes_for_redraw(ax)
             return
 
         if molecules is None:

@@ -53,6 +53,8 @@ class LineInspectionPlot(SpectrumPanel):
     ax : Axes, optional
         Pre-existing axes to draw into (for embedding in a larger figure).
     """
+    KEEP_AXIS_ON_REDRAW = True  # each draw sets its limits, labels and title again
+
     def __init__(
         self,
         wave_data: np.ndarray,

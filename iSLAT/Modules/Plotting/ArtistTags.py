@@ -120,3 +120,26 @@ def remove_molecule_lines(ax: Any, name: str | None = None) -> None:
     """Remove *name*'s model lines from *ax* (every molecule's when *name* is ``None``)."""
     for line in iter_molecule_lines(ax, name):
         line.remove()
+
+
+def clear_axes_for_redraw(ax: Any) -> None:
+    """Remove what is plotted on *ax* and reset titles, labels, limits and the color cycle.
+
+    Unlike ``ax.clear()`` the scales, locators, formatters, ticks and tick
+    settings are kept, so the redraw must set what it needs of them.  Axes
+    with a non-linear scale fall back to ``ax.clear()``.
+    """
+    if ax.get_xscale() != "linear" or ax.get_yscale() != "linear":
+        ax.clear()
+        return
+    for artist in list(ax._children):
+        artist.remove()
+    if ax.legend_ is not None:
+        ax.legend_.remove()
+    ax.containers.clear()
+    for text in (ax.title, ax._left_title, ax._right_title, ax.xaxis.label, ax.yaxis.label):
+        text.set_text("")
+    ax.set_prop_cycle(None)
+    ax.relim()
+    ax.set_xlim(0, 1, auto=True)
+    ax.set_ylim(0, 1, auto=True)

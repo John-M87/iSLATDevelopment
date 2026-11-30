@@ -32,6 +32,7 @@ from iSLAT.Modules.DataProcessing.LineInfo import (
 )
 from iSLAT.Modules.DataTypes.PlotAxisRegistry import PlotAxisRegistry as _AxisReg
 
+from .ArtistTags import clear_axes_for_redraw
 from .BasePlot import BasePlot
 
 if TYPE_CHECKING:
@@ -179,6 +180,8 @@ class PopulationDiagramPlot(BasePlot):
         self._color_mapping: dict[str, Any] | None = None
         # Tracked colorbar so it can be removed on the next regeneration
         self._colorbar = None
+        # True until a draw without category axes: the next draw then keeps the ticks.
+        self._category_axis_drawn = True
         # Axis configuration
         self._x_prop: str = "eu"
         self._y_prop: str = "rd_yax"
@@ -472,7 +475,12 @@ class PopulationDiagramPlot(BasePlot):
             self._ax = self.fig.add_subplot(111)
 
         ax = self._ax
-        ax.clear()
+        # Category tick label styles stick to the ticks; only clear() resets them.
+        if self._category_axis_drawn:
+            ax.clear()
+        else:
+            clear_axes_for_redraw(ax)
+        self._category_axis_drawn = False
 
         fg = self._get_theme_value("foreground", "black")
 
@@ -608,6 +616,7 @@ class PopulationDiagramPlot(BasePlot):
             self._apply_category_axis(ax, "x", x_categories)
         if y_categories is not None:
             self._apply_category_axis(ax, "y", y_categories)
+        self._category_axis_drawn = x_categories is not None or y_categories is not None
 
         # ---- User-specified axis limit overrides ---------------------
         def _apply_lim_override(ax_obj, axis: str, lim_spec, data_arr: np.ndarray) -> None:

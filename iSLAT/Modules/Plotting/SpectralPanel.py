@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Optional
 import numpy as np
 from matplotlib.axes import Axes
 
-from .ArtistTags import remove_tagged
+from .ArtistTags import clear_axes_for_redraw, remove_tagged
 from .BasePlot import BasePlot
 
 #: Lower y limit of a spectrum panel (a little below zero flux).
@@ -123,6 +123,8 @@ class SpectralPanel(BasePlot):
     #: Attribute tag used for gap-indicator artists so they can be
     #: selectively removed with :meth:`BasePlot._clear_tagged_artists`.
     _GAP_TAG = "_islat_gap_indicator"
+    #: Empty the axes with clear_axes_for_redraw (keeps ticks) instead of Axes.clear().
+    KEEP_AXIS_ON_REDRAW: bool = False
 
     def __init__(
         self,
@@ -692,5 +694,8 @@ class SpectralPanel(BasePlot):
             self._ensure_figure()
             self.fig.clf()
             self._ax = self.fig.add_subplot(111)
-        self._ax.clear()
+        if self.KEEP_AXIS_ON_REDRAW:
+            clear_axes_for_redraw(self._ax)
+        else:
+            self._ax.clear()
         return self._ax
