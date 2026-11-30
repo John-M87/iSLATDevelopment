@@ -1,6 +1,7 @@
 """Parameter Sets menu: lists the session's parameter sets and switches between them."""
 
 import tkinter as tk
+from collections.abc import Callable, Sequence
 from tkinter import messagebox, simpledialog
 from typing import Any
 
@@ -8,22 +9,32 @@ from iSLAT.Modules.DataTypes.Molecule import Molecule
 
 from ..GUIFunctions import create_menu_btn
 from ..KeyBindings import shortcut_text
-from ..Tooltips import CreateToolTip
+from ..Tooltips import CreateToolTip, MenuToolTip
 
 MODIFIED_MARK = " •"   # shown after a set with unsaved changes
 NO_SET_LABEL = "Parameter Sets"
 _MAX_LABEL_CHARS = 28
 
 
+#: A menu entry added below the set actions: (label, command, tooltip).
+FileEntry = tuple[str, Callable[[], Any], str]
+
+
 class ParameterSetMenu:
-    """A menu button showing the active parameter set, with every set listed to switch to."""
+    """A menu button showing the active parameter set, with every set listed to switch to.
+
+    *file_entries* (label, command, tooltip) are listed last, e.g. saving and loading parameter files.
+    """
 
     def __init__(self, parent: tk.Widget, theme: dict[str, Any], islat: Any,
-                 row: int, column: int, menu_options: dict[str, Any] | None = None) -> None:
+                 row: int, column: int, menu_options: dict[str, Any] | None = None,
+                 file_entries: Sequence[FileEntry] = ()) -> None:
         self.islat = islat
+        self.file_entries = tuple(file_entries)
         self.button = create_menu_btn(parent, theme, NO_SET_LABEL, row, column)
         self.menu = tk.Menu(self.button, tearoff=0, postcommand=self._rebuild, **(menu_options or {}))
         self.button.config(menu=self.menu)
+        MenuToolTip(self.menu, {label: tip for label, _, tip in self.file_entries if tip})
         self._choice = tk.StringVar(master=self.button)
         self._refresh_pending = False
         CreateToolTip(self.button,
@@ -95,6 +106,10 @@ class ParameterSetMenu:
         menu.add_command(label="New Set from Current Parameters…", command=self.new_set)
         menu.add_command(label="Rename Set…", command=self.rename_set, state=has_active)
         menu.add_command(label="Close Set", command=self.close_set, state=has_active)
+        if self.file_entries:
+            menu.add_separator()
+            for label, command, _tip in self.file_entries:
+                menu.add_command(label=label, command=command)
         self.refresh()
 
     def _announce(self, message: str) -> None:

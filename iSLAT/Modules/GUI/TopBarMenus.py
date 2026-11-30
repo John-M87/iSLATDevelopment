@@ -45,6 +45,18 @@ Y_DATA_SYNC_MENU_TIP = (
     "Choosing a range turns auto-scale on."
 )
 
+#: Saving, loading and importing parameter files: the end of Manage Molecules, also in the Parameter Sets menu.
+PARAMETER_FILE_ENTRIES = (
+    MenuEntry("Save Parameters", "save_parameters", action="save_parameters"),
+    MenuEntry("Load Parameters", "load_parameters", action="load_parameters"),
+    MenuEntry("Load Parameters From File", "load_parameters_from_file", action="load_parameters_from_file"),
+    MenuEntry("Import Parameters From File", "import_parameters_from_file",
+              tip="Load molecules from a CSV save file\nand add them to the existing set\n"
+                  "without replacing current molecules."),
+    MenuEntry("Save Parameters To File", "save_parameters_to_file", action="save_parameters_to_file"),
+    MenuEntry("Revert Parameters", "revert_parameters", action="revert_parameters"),
+)
+
 MANAGE_MOLECULES_MENU = TopMenu("Manage Molecules", (
     MenuEntry("HITRAN Query", "hitran_query",
               tip="Open the HITRAN molecule selector\nto query and add molecules by species."),
@@ -61,14 +73,7 @@ MANAGE_MOLECULES_MENU = TopMenu("Manage Molecules", (
                   "growth integration points.\nApplies to all molecules."),
     MenuEntry("Export Models", "export_models", action="export_models"),
     SEPARATOR,
-    MenuEntry("Save Parameters", "save_parameters", action="save_parameters"),
-    MenuEntry("Load Parameters", "load_parameters", action="load_parameters"),
-    MenuEntry("Load Parameters From File", "load_parameters_from_file", action="load_parameters_from_file"),
-    MenuEntry("Import Parameters From File", "import_parameters_from_file",
-              tip="Load molecules from a CSV save file\nand add them to the existing set\n"
-                  "without replacing current molecules."),
-    MenuEntry("Save Parameters To File", "save_parameters_to_file", action="save_parameters_to_file"),
-    MenuEntry("Revert Parameters", "revert_parameters", action="revert_parameters"),
+    *PARAMETER_FILE_ENTRIES,
 ))
 
 SPECTRAL_FUNCTIONS_MENU = TopMenu("Spectral Functions", (

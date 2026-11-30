@@ -53,7 +53,7 @@ from ..GUIFunctions import create_button, create_menu_btn
 from ..KeyBindings import action_description, action_tooltip, shortcut_text, with_shortcut
 from ..ThemeColors import menu_colors
 from ..Tooltips import CreateToolTip, MenuToolTip
-from ..TopBarMenus import MENUS, TOOLBAR_BUTTONS, VIEW_ENTRIES, VIEWS_MENU, MenuEntry
+from ..TopBarMenus import MENUS, PARAMETER_FILE_ENTRIES, TOOLBAR_BUTTONS, VIEW_ENTRIES, VIEWS_MENU, MenuEntry
 from ..YAxisDataSync import (
     Y_DATA_SYNC_OFF,
     add_y_data_range_controls,
@@ -308,10 +308,13 @@ class TopBar(tk.Frame):
                           tip_text=tip)
             column += 1
 
-        # Parameter sets: which one is shown, and switching between them
+        # Parameter sets: which one is shown, switching between them, and the
+        # parameter-file entries of Manage Molecules (save, load, import, ...)
         self.parameter_set_menu = ParameterSetMenu(
             self.button_frame, self.theme, self.islat, 0, column,
             menu_options=menu_colors(self.theme),
+            file_entries=[(menu_entry_label(entry), getattr(self, entry.command), menu_entry_tip(entry))
+                          for entry in PARAMETER_FILE_ENTRIES],
         )
 
         # Navigate buttons - compact with minimal padding

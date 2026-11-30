@@ -550,6 +550,20 @@ class TestParameterSetMenu:
         monkeypatch.setattr(mod.simpledialog, "askstring", lambda *a, **k: None)
         assert widget.new_set() is None       # cancelled
 
+    def test_file_entries_are_listed_last(self, menu):
+        from iSLAT.Modules.GUI.Widgets.ParameterSetMenu import ParameterSetMenu
+        _, islat, root = menu
+        saved = MagicMock()
+        widget = ParameterSetMenu(root, {}, islat, 0, 1,
+                                  file_entries=[("Save Parameters", saved, "Save them."),
+                                                ("Load Parameters", MagicMock(), "")])
+        try:
+            assert self._labels(widget)[-3:] == ["Close Set", "Save Parameters", "Load Parameters"]
+            widget.menu.invoke(widget.menu.index("end") - 1)
+            saved.assert_called_once_with()
+        finally:
+            Molecule.remove_molecule_parameter_change_callback(widget._on_parameter_change)
+
 
 def test_palette_lists_the_other_sets(dicts):
     from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
