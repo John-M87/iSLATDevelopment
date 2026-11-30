@@ -53,9 +53,8 @@ from ..GUIFunctions import create_button, create_menu_btn
 from ..KeyBindings import action_description, action_tooltip, shortcut_text, with_shortcut
 from ..ThemeColors import menu_colors
 from ..Tooltips import CreateToolTip, MenuToolTip
+from ..TopBarMenus import MENUS, TOOLBAR_BUTTONS, VIEW_ENTRIES, VIEWS_MENU, MenuEntry
 from ..YAxisDataSync import (
-    Y_DATA_SYNC_MENU_LABEL,
-    Y_DATA_SYNC_MENU_TIP,
     Y_DATA_SYNC_OFF,
     add_y_data_range_controls,
     add_y_data_sync_menu,
@@ -65,6 +64,18 @@ from .ParameterSetMenu import ParameterSetMenu
 
 if TYPE_CHECKING:
     from iSLAT.Modules.Plotting.MainPlot import iSLATPlot
+
+
+def menu_entry_label(entry: MenuEntry) -> str:
+    """Menu label of a TopBarMenus *entry*, with its action's key: ``"Fit Line (G)"``."""
+    return with_shortcut(entry.label, entry.action) if entry.action else entry.label
+
+
+def menu_entry_tip(entry: MenuEntry) -> str:
+    """Tooltip of a TopBarMenus *entry*: its own tip, else its action's description (with the key if asked)."""
+    if entry.tip or not entry.action:
+        return entry.tip
+    return action_tooltip(entry.action) if entry.key_in_tip else action_description(entry.action)
 
 # ---------------------------------------------------------------------------
 # TopBarSurface - ControlSurface implementation for the TopBar dynamic area
@@ -243,221 +254,115 @@ class TopBar(tk.Frame):
         self.line_toggle: bool = False
 
     def _create_buttons(self):
-        """Create all the button widgets."""
-        molecule_drpdwn = create_menu_btn(self.button_frame, self.theme, "Manage Molecules", 0, 0)
-
-        molecule_menu = tk.Menu(molecule_drpdwn, tearoff=0, **menu_colors(self.theme))
-        molecule_menu.add_command(label="HITRAN Query", command=self.hitran_query)
-        molecule_menu.add_command(label="Default Molecules", command=self.default_molecules)
-        add_molecule_label = f"Add Molecules ({shortcut_text('add_molecule')})"
-        molecule_menu.add_command(label=add_molecule_label, command=self.add_molecule)
-        molecule_menu.add_command(label="Sort Molecules", command=self.sort_molecules)
-        molecule_menu.add_command(label="Bulk Apply Properties", command=self.bulk_apply_properties)
-        molecule_menu.add_command(label="Intensity Settings", command=self.intensity_settings)
-        export_models_label = f"Export Models ({shortcut_text('export_models')})"
-        molecule_menu.add_command(label=export_models_label, command=self.export_models)
-        molecule_menu.add_separator()
-        save_params_label = f"Save Parameters ({shortcut_text('save_parameters')})"
-        load_params_label = f"Load Parameters ({shortcut_text('load_parameters')})"
-        load_params_file_label = f"Load Parameters From File ({shortcut_text('load_parameters_from_file')})"
-        save_params_file_label = f"Save Parameters To File ({shortcut_text('save_parameters_to_file')})"
-        molecule_menu.add_command(label=save_params_label, command=self.save_parameters)
-        molecule_menu.add_command(label=load_params_label, command=self.load_parameters)
-        molecule_menu.add_command(label=load_params_file_label, command=self.load_parameters_from_file)
-        molecule_menu.add_command(label="Import Parameters From File", command=self.import_parameters_from_file)
-        molecule_menu.add_command(label=save_params_file_label, command=self.save_parameters_to_file)
-        molecule_menu.add_command(label="Revert Parameters", command=self.revert_parameters)
-        molecule_drpdwn.config(menu=molecule_menu)
-        MenuToolTip(molecule_menu, {
-            "HITRAN Query":                        "Open the HITRAN molecule selector\nto query and add molecules by species.",
-            "Default Molecules":                   "Load the default set of molecules\nfor the current spectrum.",
-            add_molecule_label:                    action_description("add_molecule"),
-            "Sort Molecules":                      "Sort the molecules in the control panel\nby a chosen property (temperature, radius,\ncolumn density, …), ascending or descending.",
-            "Bulk Apply Properties":               "Set one or more properties on many molecules\nat once, optionally only the visible ones.",
-            "Intensity Settings":                  "Choose how line intensities are calculated\nfrom the optical depth, and the curve of\ngrowth integration points.\nApplies to all molecules.",
-            export_models_label:                   action_description("export_models"),
-            save_params_label:                     action_description("save_parameters"),
-            load_params_label:                     action_description("load_parameters"),
-            load_params_file_label:                action_description("load_parameters_from_file"),
-            "Import Parameters From File":         "Load molecules from a CSV save file\nand add them to the existing set\nwithout replacing current molecules.",
-            save_params_file_label:                action_description("save_parameters_to_file"),
-            "Revert Parameters":                   action_description("revert_parameters"),
-        })
-
-        spec_functions_drpwn = create_menu_btn(self.button_frame, self.theme, "Spectral Functions", 0, 1)
-        spec_functions_menu = tk.Menu(spec_functions_drpwn, tearoff=0, **menu_colors(self.theme))
-        save_line_label = f"Save Line ({shortcut_text('save_line')})"
-        fit_line_label = f"Fit Line ({shortcut_text('fit_line')})"
-        slab_fit_label = f"Single Slab Fit ({shortcut_text('single_slab_fit')})"
-        spec_functions_menu.add_command(label=save_line_label, command=self.save_line)
-        spec_functions_menu.add_command(label=fit_line_label, command=self.fit_selected_line)
-        spec_functions_menu.add_command(label="Fit Saved Lines", command=self.fit_saved_lines)
-        spec_functions_menu.add_command(label="Fit Saved Lines To Sample", command=self.fit_saved_lines_to_sample)
-        #spec_functions_menu.add_command(label="Fit from Batch Config", command=self.fit_from_batch_config)
-        #spec_functions_menu.add_command(label="Find Single Lines", command=self.find_single_lines)
-        spec_functions_menu.add_command(label=slab_fit_label, command=self.single_slab_fit)
-        spec_functions_menu.add_command(label="Line de-Blender", command=lambda: self.fit_selected_line(deblend=True))
-        spec_functions_menu.add_separator()
-        spec_functions_menu.add_command(label="Subtract Models from Data", command=self.subtract_models_from_data)
-        spec_functions_menu.add_separator()
-        output_fs_label = f"Output Full Spectrum ({shortcut_text('output_full_spectrum')})"
-        display_fs_label = f"Display Full Spectrum ({shortcut_text('open_full_spectrum_window')})"
-        center_view_label = f"Center View\u2026 ({shortcut_text('open_center_view_dialog')})"
-        mark_wavelengths_label = f"Mark Wavelengths\u2026 ({shortcut_text('open_wavelength_marker_dialog')})"
-        spec_functions_menu.add_command(label=output_fs_label, command=lambda: output_full_spectrum(self.islat))
-        spec_functions_menu.add_command(label="Full Spectrum Export Settings\u2026", command=self.open_full_spectrum_export_settings)
-        spec_functions_menu.add_command(label=display_fs_label, command=lambda: FullSpectrumWindow(self.master, self.islat))
-        spec_functions_menu.add_separator()
-        spec_functions_menu.add_command(label=center_view_label, command=self.open_center_view_dialog)
-        spec_functions_menu.add_command(label=mark_wavelengths_label, command=self.open_wavelength_marker_dialog)
-        spec_functions_menu.add_command(label="Find Lines in Range\u2026", command=self.find_lines_in_range)
-        spec_functions_menu.add_separator()
-        manage_sample_label = f"Manage Sample\u2026 ({shortcut_text('open_sample_manager')})"
-        spec_functions_menu.add_command(label=manage_sample_label, command=self.manage_sample)
-        
-        spec_functions_drpwn.config(menu=spec_functions_menu)
-        MenuToolTip(spec_functions_menu, {
-            save_line_label:                    action_description("save_line"),
-            fit_line_label:                     action_description("fit_line"),
-            "Fit Saved Lines":                  "Fit Gaussians to all lines\nin the saved line list.",
-            "Fit Saved Lines To Sample":        "Fit saved lines across a sample\nof spectrum files.",
-            slab_fit_label:                     action_description("single_slab_fit"),
-            "Line de-Blender":                  "Fit and de-blend overlapping\nspectral lines in the selection.",
-            "Subtract Models from Data":        "Subtract all visible molecule models\nfrom the observed spectrum.",
-            output_fs_label:                    action_description("output_full_spectrum"),
-            "Full Spectrum Export Settings\u2026": "Set the exported full-spectrum figure\nwidth, per-panel height and font sizes,\nand export a multi-page PDF (one page\nper range). Remembered for this session.",
-            display_fs_label:                   action_description("open_full_spectrum_window"),
-            manage_sample_label:                action_description("open_sample_manager"),
-            center_view_label:                  action_tooltip("open_center_view_dialog"),
-            mark_wavelengths_label:             action_tooltip("open_wavelength_marker_dialog"),
-            "Find Lines in Range\u2026":       "List every line in a wavelength range\n(typed in or selected on the plot)\nfrom a chosen set of .par files and\nCSV line lists, in a sortable table\nthat can be exported to CSV.",
-        })
-
-        # ── Views dropdown ─────────────────────────────────────────────
-        views_drpwn = create_menu_btn(self.button_frame, self.theme, "Views", 0, 2)
-        views_menu = tk.Menu(views_drpwn, tearoff=0, **menu_colors(self.theme))
-        # Views with a key that switches to them show it in their label.
-        view_shortcuts = {"Three Panel": "toggle_three_panel", "Full Spectrum": "toggle_full_spectrum"}
-        view_labels = {
-            name: with_shortcut(name, view_shortcuts[name]) if name in view_shortcuts else name
-            for name in self.main_plot.views
-        }
-        for _view_name, _view_label in view_labels.items():
-            views_menu.add_command(
-                label=_view_label,
-                command=lambda n=_view_name: self.main_plot.switch_view(n),
-            )
-
-        # Main-plot options: Y auto-scale / manual limits and observed-data
-        # visibility.  The check marks are re-read from the plot controller
-        # each time the menu opens so they always reflect the real state.
-        views_menu.add_separator()
+        """Create the menus and buttons listed in TopBarMenus."""
         self._y_autoscale_var = tk.BooleanVar(value=True)
-        self._observed_var = tk.BooleanVar(value=True)
-        y_autoscale_label = with_shortcut("Auto-scale Y Axis", "toggle_y_autoscale")
-        views_menu.add_checkbutton(
-            label=y_autoscale_label,
-            variable=self._y_autoscale_var,
-            command=lambda: self.main_plot.set_y_autoscale(self._y_autoscale_var.get()),
-        )
         self._y_model_var = tk.BooleanVar(value=False)
-        views_menu.add_checkbutton(
-            label="Auto-scale Y to Model Flux",
-            variable=self._y_model_var,
-            command=lambda: self.main_plot.set_y_autoscale_source(
-                "model" if self._y_model_var.get() else "data"),
-        )
         self._y_data_sync_var = tk.StringVar(value=Y_DATA_SYNC_OFF)
-        add_y_data_sync_menu(
-            views_menu, self._y_data_sync_var, self.main_plot.set_y_data_sync, **menu_colors(self.theme))
-        y_limits_label = f"Set Y Limits\u2026 ({shortcut_text('open_y_limits_dialog')})"
-        views_menu.add_command(label=y_limits_label, command=self.open_y_limits_dialog)
-        observed_label = with_shortcut("Show Observed Data", "toggle_observed_data")
-        views_menu.add_checkbutton(
-            label=observed_label,
-            variable=self._observed_var,
-            command=lambda: self.main_plot.toggle_observed_data(self._observed_var.get()),
-        )
+        self._observed_var = tk.BooleanVar(value=True)
         self._summed_var = tk.BooleanVar(value=True)
-        summed_label = with_shortcut("Show Total Model", "toggle_summed_spectrum")
-        views_menu.add_checkbutton(
-            label=summed_label,
-            variable=self._summed_var,
-            command=lambda: self.set_summed_spectrum_visible(self._summed_var.get()),
-        )
         self._legend_var = tk.BooleanVar(value=True)
-        legend_label = with_shortcut("Show Legend", "toggle_legend")
-        views_menu.add_checkbutton(
-            label=legend_label,
-            variable=self._legend_var,
-            command=lambda: self.set_legend_visible(self._legend_var.get()),
-        )
-        views_menu.add_separator()
         self._saved_labels_var = tk.BooleanVar(value=True)
-        views_menu.add_checkbutton(
-            label="Show Saved Line Labels",
-            variable=self._saved_labels_var,
-            command=lambda: self.set_saved_line_labels_visible(self._saved_labels_var.get()),
-        )
-        views_menu.add_command(label="Saved Line Labels\u2026", command=self.open_saved_line_label_dialog)
-        self._views_menu = views_menu
-        views_menu.configure(postcommand=self._sync_plot_option_vars)
-
-        views_drpwn.config(menu=views_menu)
-        view_tips = {
-            "Three Panel":        "Standard 3-panel layout:\nfull spectrum, line inspection,\nand population diagram.",
-            "Full Spectrum":      "Multi-panel full-spectrum view\nshowing the entire wavelength range.",
-            "Optical Depth":      "Multi-panel optical depth τ(λ)\nof the visible molecules over\nthe entire wavelength range.",
-            "Population Diagram": "Standalone Boltzmann / rotation\ndiagram for the active molecule.",
-            "Line Grid":          "Grid of individual line fits\nfrom the most recent fit run.",
+        # Check-button id -> (variable, command); cascade id -> function adding it to a menu.
+        checks = {
+            "y_autoscale": (self._y_autoscale_var,
+                            lambda: self.main_plot.set_y_autoscale(self._y_autoscale_var.get())),
+            "y_model": (self._y_model_var,
+                        lambda: self.main_plot.set_y_autoscale_source("model" if self._y_model_var.get() else "data")),
+            "observed": (self._observed_var,
+                         lambda: self.main_plot.toggle_observed_data(self._observed_var.get())),
+            "summed": (self._summed_var, lambda: self.set_summed_spectrum_visible(self._summed_var.get())),
+            "legend": (self._legend_var, lambda: self.set_legend_visible(self._legend_var.get())),
+            "saved_labels": (self._saved_labels_var,
+                             lambda: self.set_saved_line_labels_visible(self._saved_labels_var.get())),
         }
-        self._views_menu_tips = {
-            **{view_labels.get(name, name): tip for name, tip in view_tips.items()},
-            y_autoscale_label:    action_description("toggle_y_autoscale"),
-            "Auto-scale Y to Model Flux": "When auto-scaling, fit the Y axis to the\nplotted model (molecule lines and sum)\ninstead of the observed data.",
-            Y_DATA_SYNC_MENU_LABEL: Y_DATA_SYNC_MENU_TIP,
-            y_limits_label:       action_description("open_y_limits_dialog"),
-            observed_label:       action_description("toggle_observed_data"),
-            summed_label:         action_description("toggle_summed_spectrum"),
-            legend_label:         action_description("toggle_legend"),
-            "Show Saved Line Labels": "Show / hide the saved-line labels\nin the current view (each view\nremembers its own setting).",
-            "Saved Line Labels\u2026": "Choose which column of the input\nline list labels the saved lines,\nwith an optional prefix / suffix,\nand the views that show labels.",
+        cascades = {
+            "y_data_sync": lambda menu: add_y_data_sync_menu(
+                menu, self._y_data_sync_var, self.main_plot.set_y_data_sync, **menu_colors(self.theme)),
         }
-        MenuToolTip(views_menu, self._views_menu_tips)
-        # The active view's own toggles (residuals, data density, the optical
-        # depth options, ...) are added below the static entries by this
-        # surface; it is registered on the ControlBus as "views_menu".
-        self._views_menu_surface = ViewsMenuSurface(views_menu, self._views_menu_tips)
-        # ──────────────────────────────────────────────────────────────
 
-        saved_lines_tip = action_tooltip("toggle_saved_lines")
-        atomic_lines_tip = action_tooltip("toggle_atomic_lines")
-        #export_model_tip = "Export current\nmodels into csv files"
-        toggle_full_spectrum_tip = (
-            action_tooltip("toggle_full_spectrum")
-            + f"\n\nOpen in new window: {shortcut_text('open_full_spectrum_window')}"
-        )
-        create_button(self.button_frame, self.theme, "Saved Lines", self.toggle_saved_lines, 0, 3, tip_text=saved_lines_tip)
-        create_button(self.button_frame, self.theme, "Atomic Lines", self.toggle_atomic_lines, 0, 4, tip_text=atomic_lines_tip)
-        create_button(self.button_frame, self.theme, "Full Spectrum", self.toggle_full_spectrum, 0, 5, tip_text=toggle_full_spectrum_tip)
+        for column, spec in enumerate(MENUS):
+            button = create_menu_btn(self.button_frame, self.theme, spec.title, 0, column)
+            menu = tk.Menu(button, tearoff=0, **menu_colors(self.theme))
+            tips: dict[str, str] = {}
+            for entry in spec.entries:
+                self._add_menu_entry(menu, entry, tips, checks, cascades)
+            if spec is VIEWS_MENU:
+                self._views_menu = menu
+                # The check marks are re-read from the plot each time the menu opens.
+                menu.configure(postcommand=self._sync_plot_option_vars)
+            button.config(menu=menu)
+            MenuToolTip(menu, tips)
+            if spec is VIEWS_MENU:
+                self._views_menu_tips = tips
+                # The active view's own toggles (residuals, data density, the optical
+                # depth options, ...) are added below the static entries by this
+                # surface; it is registered on the ControlBus as "views_menu".
+                self._views_menu_surface = ViewsMenuSurface(menu, tips)
+
+        column = len(MENUS)
+        for entry in TOOLBAR_BUTTONS:
+            tip = action_tooltip(entry.action)
+            if entry.action == "toggle_full_spectrum":
+                tip += f"\n\nOpen in new window: {shortcut_text('open_full_spectrum_window')}"
+            create_button(self.button_frame, self.theme, entry.label, getattr(self, entry.command), 0, column,
+                          tip_text=tip)
+            column += 1
 
         # Parameter sets: which one is shown, and switching between them
         self.parameter_set_menu = ParameterSetMenu(
-            self.button_frame, self.theme, self.islat, 0, 6,
+            self.button_frame, self.theme, self.islat, 0, column,
             menu_options=menu_colors(self.theme),
         )
-        
+
         # Navigate buttons - compact with minimal padding
         retreat_tip = action_tooltip("retreat_plot_start")
         advance_tip = action_tooltip("advance_plot_start")
-        
+
         self._retreat_btn = ttk.Button(self.button_frame, text="<", command=self.retreat_plot_start, width=2)
-        self._retreat_btn.grid(row=0, column=7, padx=(4, 0), pady=2, sticky="nsew")
+        self._retreat_btn.grid(row=0, column=column + 1, padx=(4, 0), pady=2, sticky="nsew")
         CreateToolTip(self._retreat_btn, retreat_tip)
-        
+
         self._advance_btn = ttk.Button(self.button_frame, text=">", command=self.advance_plot_start, width=2)
-        self._advance_btn.grid(row=0, column=8, padx=(0, 1), pady=2, sticky="nsew")
+        self._advance_btn.grid(row=0, column=column + 2, padx=(0, 1), pady=2, sticky="nsew")
         CreateToolTip(self._advance_btn, advance_tip)
+
+    def _add_menu_entry(self, menu, entry: MenuEntry, tips: dict, checks: dict, cascades: dict) -> None:
+        """Add one TopBarMenus *entry* to *menu*, and its tooltip to *tips*."""
+        if entry.kind == "separator":
+            menu.add_separator()
+            return
+        if entry.kind == "views":
+            known = {view.label: view for view in VIEW_ENTRIES}
+            for name in self.main_plot.views:
+                view = known.get(name, MenuEntry(name))
+                label = menu_entry_label(view)
+                menu.add_command(label=label, command=lambda n=name: self.main_plot.switch_view(n))
+                if view.tip:
+                    tips[label] = view.tip
+            return
+        label = menu_entry_label(entry)
+        if entry.kind == "check":
+            variable, command = checks[entry.id]
+            menu.add_checkbutton(label=label, variable=variable, command=command)
+        elif entry.kind == "cascade":
+            cascades[entry.id](menu)
+        else:
+            menu.add_command(label=label, command=getattr(self, entry.command))
+        tip = menu_entry_tip(entry)
+        if tip:
+            tips[label] = tip
+
+    def deblend_selected_line(self):
+        """De-blend the selected feature (Spectral Functions > Line de-Blender)."""
+        self.fit_selected_line(deblend=True)
+
+    def output_full_spectrum_file(self):
+        """Save the full spectrum to a file (Spectral Functions > Output Full Spectrum)."""
+        output_full_spectrum(self.islat)
+
+    def display_full_spectrum_window(self):
+        """Open the full spectrum in its own window (Spectral Functions > Display Full Spectrum)."""
+        FullSpectrumWindow(self.master, self.islat)
 
     def save_line(self, save_type="selected"):
         """Save the currently selected line to the line saves file."""

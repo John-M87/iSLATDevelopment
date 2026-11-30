@@ -22,8 +22,9 @@ from iSLAT.Modules.Plotting.PlotView import normalize_y_data_sync
 
 from .Tooltips import CreateToolTip, MenuToolTip
 
-#: Label of the menu cascade holding the sync choices.
-Y_DATA_SYNC_MENU_LABEL = "Sync Y to Data Min/Max"
+# Label and tooltip of the menu cascade holding the sync choices (in the top bar's menu data).
+from .TopBarMenus import Y_DATA_SYNC_MENU_LABEL, Y_DATA_SYNC_MENU_TIP  # noqa: F401  (re-exported)
+
 #: Radio-button value for "not syncing".
 Y_DATA_SYNC_OFF = "off"
 #: ``(scope, menu label, dialog label)`` for every sync scope.
@@ -31,15 +32,6 @@ Y_DATA_SYNC_CHOICES: tuple[tuple[str, str, str], ...] = (
     ("global", "Global Data", "Global data"),
     ("view", "Active View", "Active view"),
     ("panel", "Each Panel", "Each panel"),
-)
-#: Tooltip for the cascade entry in the parent menu.
-Y_DATA_SYNC_MENU_TIP = (
-    "Auto-scale the Y axis to the exact\n"
-    "min / max of the observed data\n"
-    "(no extra headroom), over the whole\n"
-    "spectrum, the visible range, or\n"
-    "each panel's own range.\n"
-    "Choosing a range turns auto-scale on."
 )
 _SUBMENU_TIPS: dict[str, str] = {
     "Off": "Auto-scale with the normal rule.",
