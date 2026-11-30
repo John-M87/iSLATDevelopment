@@ -25,6 +25,8 @@ _MATCH_BTN_PADX = 3 if _IS_WINDOWS else 1
 # Column minimum pixel sizes for molecule visibility/color grid alignment
 # Col 0 = drag handle, Col 1 = checkbox, Col 2 = name, Col 3 = delete, Col 4 = color
 _VIS_COL_MINSIZES = (14, 30, 62, 30, 32) if _IS_WINDOWS else (12, 20, 42, 20, 22)
+# A font that has the drag-handle glyph; otherwise Windows searches every font for it (~150 ms at startup).
+_DRAG_HANDLE_FONT_FAMILY = "Segoe UI Symbol" if _IS_WINDOWS else None
 
 # ---------------------------------------------------------------------------
 # Drag-and-drop reorder helpers (pure functions, unit-tested without Tk)
@@ -473,6 +475,10 @@ class ControlPanel(ttk.Frame):
             'original_bgs': {},
         }
 
+        drag_handle_font = {}
+        if _DRAG_HANDLE_FONT_FAMILY:
+            drag_handle_font["font"] = (_DRAG_HANDLE_FONT_FAMILY, self.font.cget("size"))
+
         # Molecule rows — each packed with fill="x" for consistent width,
         # using identical column config so columns align across rows.
         for row, (mol_name, mol_obj) in enumerate(self.mol_dict.items()):
@@ -490,6 +496,7 @@ class ControlPanel(ttk.Frame):
                 text="⠿",
                 cursor="fleur",
                 fg="#888888",
+                **drag_handle_font,
             )
             drag_handle.grid(row=0, column=0, sticky="nsew", padx=1)
             CreateToolTip(drag_handle, "Drag to reorder\nSelected molecules move together")
