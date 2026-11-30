@@ -51,6 +51,7 @@ from iSLAT.Modules.Plotting.FullSpectrumView import (
 
 from ..GUIFunctions import create_button, create_menu_btn
 from ..KeyBindings import action_description, action_tooltip, shortcut_text, with_shortcut
+from ..ThemeColors import menu_colors
 from ..Tooltips import CreateToolTip, MenuToolTip
 from ..YAxisDataSync import (
     Y_DATA_SYNC_MENU_LABEL,
@@ -245,13 +246,7 @@ class TopBar(tk.Frame):
         """Create all the button widgets."""
         molecule_drpdwn = create_menu_btn(self.button_frame, self.theme, "Manage Molecules", 0, 0)
 
-        btn_theme = self.theme.get("buttons", {}).get("DefaultBotton", {})
-        molecule_menu = tk.Menu(molecule_drpdwn, tearoff=0,
-            bg=btn_theme.get("background", "lightgray"),
-            fg=self.theme.get("foreground", "#F0F0F0"),
-            activebackground=btn_theme.get("active_background", "gray"),
-            activeforeground=self.theme.get("foreground", "#F0F0F0"),
-        )
+        molecule_menu = tk.Menu(molecule_drpdwn, tearoff=0, **menu_colors(self.theme))
         molecule_menu.add_command(label="HITRAN Query", command=self.hitran_query)
         molecule_menu.add_command(label="Default Molecules", command=self.default_molecules)
         add_molecule_label = f"Add Molecules ({shortcut_text('add_molecule')})"
@@ -290,12 +285,7 @@ class TopBar(tk.Frame):
         })
 
         spec_functions_drpwn = create_menu_btn(self.button_frame, self.theme, "Spectral Functions", 0, 1)
-        spec_functions_menu = tk.Menu(spec_functions_drpwn, tearoff=0,
-            bg=btn_theme.get("background", "lightgray"),
-            fg=self.theme.get("foreground", "#F0F0F0"),
-            activebackground=btn_theme.get("active_background", "gray"),
-            activeforeground=self.theme.get("foreground", "#F0F0F0"),
-        )
+        spec_functions_menu = tk.Menu(spec_functions_drpwn, tearoff=0, **menu_colors(self.theme))
         save_line_label = f"Save Line ({shortcut_text('save_line')})"
         fit_line_label = f"Fit Line ({shortcut_text('fit_line')})"
         slab_fit_label = f"Single Slab Fit ({shortcut_text('single_slab_fit')})"
@@ -345,12 +335,7 @@ class TopBar(tk.Frame):
 
         # ── Views dropdown ─────────────────────────────────────────────
         views_drpwn = create_menu_btn(self.button_frame, self.theme, "Views", 0, 2)
-        views_menu = tk.Menu(views_drpwn, tearoff=0,
-            bg=btn_theme.get("background", "lightgray"),
-            fg=self.theme.get("foreground", "#F0F0F0"),
-            activebackground=btn_theme.get("active_background", "gray"),
-            activeforeground=self.theme.get("foreground", "#F0F0F0"),
-        )
+        views_menu = tk.Menu(views_drpwn, tearoff=0, **menu_colors(self.theme))
         # Views with a key that switches to them show it in their label.
         view_shortcuts = {"Three Panel": "toggle_three_panel", "Full Spectrum": "toggle_full_spectrum"}
         view_labels = {
@@ -384,12 +369,7 @@ class TopBar(tk.Frame):
         )
         self._y_data_sync_var = tk.StringVar(value=Y_DATA_SYNC_OFF)
         add_y_data_sync_menu(
-            views_menu, self._y_data_sync_var, self.main_plot.set_y_data_sync,
-            bg=btn_theme.get("background", "lightgray"),
-            fg=self.theme.get("foreground", "#F0F0F0"),
-            activebackground=btn_theme.get("active_background", "gray"),
-            activeforeground=self.theme.get("foreground", "#F0F0F0"),
-        )
+            views_menu, self._y_data_sync_var, self.main_plot.set_y_data_sync, **menu_colors(self.theme))
         y_limits_label = f"Set Y Limits\u2026 ({shortcut_text('open_y_limits_dialog')})"
         views_menu.add_command(label=y_limits_label, command=self.open_y_limits_dialog)
         observed_label = with_shortcut("Show Observed Data", "toggle_observed_data")
@@ -464,12 +444,7 @@ class TopBar(tk.Frame):
         # Parameter sets: which one is shown, and switching between them
         self.parameter_set_menu = ParameterSetMenu(
             self.button_frame, self.theme, self.islat, 0, 6,
-            menu_options=dict(
-                bg=btn_theme.get("background", "lightgray"),
-                fg=self.theme.get("foreground", "#F0F0F0"),
-                activebackground=btn_theme.get("active_background", "gray"),
-                activeforeground=self.theme.get("foreground", "#F0F0F0"),
-            ),
+            menu_options=menu_colors(self.theme),
         )
         
         # Navigate buttons - compact with minimal padding

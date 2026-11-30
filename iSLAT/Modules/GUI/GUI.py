@@ -13,6 +13,7 @@ from iSLAT.Modules.GUI.DisplayConfig import apply_tk_scaling
 from iSLAT.Modules.Plotting.RetinaDisplay import set_enabled as set_retina_enabled
 
 from .GUIFunctions import configure_all_button_styles
+from .ThemeColors import apply_theme_tree
 from .ThemeFonts import apply_theme_fonts
 from .Tooltips import set_tooltip_theme
 from .Widgets.ControlPanel import ControlPanel
@@ -307,154 +308,8 @@ class GUI:
         if hasattr(self, 'plot') and self.plot is not None:
             self.plot.apply_theme(new_theme)
 
-        # 4. Recurse through every tk/ttk widget in the window.
-        self._apply_theme_to_all_widgets(new_theme)
-
-    def _apply_theme_to_all_widgets(self, theme):
-        """Walk the entire widget tree and apply *theme* to every widget."""
-        for child in self.master.winfo_children():
-            self._apply_theme_to_widget_recursive(child, theme)
-
-    def _apply_theme_to_widget_recursive(self, widget, theme):
-        """Apply *theme* colors to *widget* and recurse into children."""
-        try:
-            # Skip matplotlib canvas widget subtrees entirely – they are
-            # already themed by MainPlot.apply_theme() and recursing into
-            # their many internal tk children triggers expensive redraws.
-            if 'FigureCanvasTkAgg' in type(widget).__name__:
-                return
-            if hasattr(widget, 'master') and 'FigureCanvasTkAgg' in type(widget.master).__name__:
-                return
-
-            widget_class = widget.winfo_class()
-
-            if widget_class in ('Frame', 'LabelFrame'):
-                try:
-                    widget.configure(bg=theme.get("background", "#181A1B"))
-                except tk.TclError:
-                    pass
-                if widget_class == 'LabelFrame':
-                    try:
-                        widget.configure(
-                            fg=theme.get("foreground", "#F0F0F0"),
-                            highlightbackground=theme.get("foreground", "#F0F0F0"),
-                        )
-                    except tk.TclError:
-                        pass
-
-            elif widget_class == 'Button':
-                btn_theme = theme.get("buttons", {}).get("DefaultBotton", {})
-                try:
-                    widget.configure(
-                        bg=btn_theme.get("background", "lightgray"),
-                        fg=theme.get("foreground", "#F0F0F0"),
-                        activebackground=btn_theme.get("active_background",
-                                                       theme.get("selection_color", "#00FF99")),
-                        activeforeground=theme.get("foreground", "#F0F0F0"),
-                    )
-                except tk.TclError:
-                    pass
-
-            elif widget_class == 'Label':
-                # Skip ColorButton instances – they use bg for the
-                # molecule color and must not be overwritten.
-                if not hasattr(widget, 'color'):
-                    try:
-                        widget.configure(
-                            bg=theme.get("background", "#181A1B"),
-                            fg=theme.get("foreground", "#F0F0F0"),
-                        )
-                    except tk.TclError:
-                        pass
-
-            elif widget_class == 'Entry':
-                try:
-                    widget.configure(
-                        bg=theme.get("background_accent_color", "#23272A"),
-                        fg=theme.get("foreground", "#F0F0F0"),
-                        insertbackground=theme.get("foreground", "#F0F0F0"),
-                        selectbackground=theme.get("selection_color", "#00FF99"),
-                        selectforeground=theme.get("background", "#181A1B"),
-                    )
-                except tk.TclError:
-                    pass
-
-            elif widget_class == 'Text':
-                try:
-                    widget.configure(
-                        bg=theme.get("data_field_background", "#23272A"),
-                        fg=theme.get("foreground", "#F0F0F0"),
-                        insertbackground=theme.get("foreground", "#F0F0F0"),
-                        selectbackground=theme.get("selection_color", "#00FF99"),
-                        selectforeground=theme.get("background", "#181A1B"),
-                    )
-                except tk.TclError:
-                    pass
-
-            elif widget_class == 'Listbox':
-                try:
-                    widget.configure(
-                        bg=theme.get("background_accent_color", "#23272A"),
-                        fg=theme.get("foreground", "#F0F0F0"),
-                        selectbackground=theme.get("selection_color", "#00FF99"),
-                        selectforeground=theme.get("background", "#181A1B"),
-                    )
-                except tk.TclError:
-                    pass
-
-            elif widget_class == 'Checkbutton':
-                try:
-                    widget.configure(
-                        bg=theme.get("background", "#181A1B"),
-                        fg=theme.get("foreground", "#F0F0F0"),
-                        selectcolor=theme.get("background_accent_color", "#23272A"),
-                        activebackground=theme.get("background", "#181A1B"),
-                        activeforeground=theme.get("foreground", "#F0F0F0"),
-                    )
-                except tk.TclError:
-                    pass
-
-            elif widget_class == 'Menubutton':
-                btn_theme = theme.get("buttons", {}).get("DefaultBotton", {})
-                try:
-                    widget.configure(
-                        bg=btn_theme.get("background", "lightgray"),
-                        fg=theme.get("foreground", "#F0F0F0"),
-                        activebackground=btn_theme.get("active_background",
-                                                       theme.get("selection_color", "#00FF99")),
-                        activeforeground=theme.get("foreground", "#F0F0F0"),
-                        highlightbackground=theme.get("background", "#181A1B"),
-                    )
-                except tk.TclError:
-                    pass
-
-            elif widget_class == 'Menu':
-                btn_theme = theme.get("buttons", {}).get("DefaultBotton", {})
-                try:
-                    widget.configure(
-                        bg=btn_theme.get("background", "lightgray"),
-                        fg=theme.get("foreground", "#F0F0F0"),
-                        activebackground=btn_theme.get("active_background",
-                                                       theme.get("selection_color", "#00FF99")),
-                        activeforeground=theme.get("foreground", "#F0F0F0"),
-                    )
-                except tk.TclError:
-                    pass
-
-            elif widget_class == 'Canvas':
-                # Skip matplotlib canvas widgets (handled by plot.apply_theme)
-                if 'NavigationToolbar2Tk' not in type(widget.master).__name__:
-                    try:
-                        widget.configure(bg=theme.get("background", "#181A1B"))
-                    except tk.TclError:
-                        pass
-
-            # Recurse into children
-            for child in widget.winfo_children():
-                self._apply_theme_to_widget_recursive(child, theme)
-
-        except tk.TclError:
-            pass
+        # 4. Every classic Tk widget in the window.
+        apply_theme_tree(self.master, new_theme)
 
     def _configure_initial_size(self):
         """Configure initial window size based on screen resolution."""
