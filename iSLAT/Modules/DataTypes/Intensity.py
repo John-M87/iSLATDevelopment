@@ -1,18 +1,23 @@
+"""Line intensities and optical depths of an LTE slab model.
 
-"""
-The class Intensity calculates the intensities
+:class:`Intensity` computes, for one molecule's line list, the line-centre
+optical depth and the line-integrated intensity of every line for given
+physical conditions (kinetic temperature, column density and intrinsic line
+width).  The optical depths follow Eq. A2 of Banzatti et al. (2012), the same
+algorithm as the original Fortran 90 code.  How an intensity is obtained from
+an optical depth is chosen by a calculation method (see
+``_intensity_strategies``): the curve of growth with line overlap (the
+default; McCaskill et al. 2026), the curve of growth without overlap
+(Eq. A1 of Banzatti et al. 2012), or the simpler ``1 - exp(-tau)`` expression
+used by RADEX (van der Tak et al. 2007).
 
-* The same algorithm as in the Fortran 90 code are used. This is explained in the appendix of Banzatti et al. 2012.
-        frequencies : np.ndarray
-            Line frequencies in Hz with shape (n_lines,)
-        sqrt_ln2_inv : float
-            Normalization constant
-
-        Returns read access to the fields is granted through properties
+Results are read through properties.  The class also provides the
+batch API used by fitting (``prepare_batch_context``,
+``prepare_overlap_structure``, ``calc_intensity_batch_fast``) and builds line
+tables for display.
 
 - 01/06/2020: SB, initial version
-- 11/01/2025 Johnny McCaskill, redesigned for performance and to enable overlapping line treatment
-
+- 11/01/2025: Johnny McCaskill, redesigned for performance and to enable overlapping line treatment
 """
 import threading
 import time
@@ -25,18 +30,6 @@ import iSLAT.Constants as c
 # Performance logging
 from iSLAT.Modules.Debug.PerformanceLogger import log_timing
 
-# Lazy imports for performance
-_scipy_imported = False
-
-def _get_scipy():
-    """Lazy import of scipy components"""
-    global _scipy_imported
-    if not _scipy_imported:
-        global fixed_quad
-        from scipy.integrate import fixed_quad
-        _scipy_imported = True
-    return fixed_quad
-
 from . import _overlap_perline as _overlap
 from ._mixins import WavelengthRangeMixin
 from ._overlap_perline import build_tables as _perline_build_tables
@@ -47,18 +40,12 @@ if TYPE_CHECKING:
     import pandas
 
     from .MoleculeLineList import MoleculeLineList
-else:
-    # Lazy import for runtime
-    def _get_molecule_line_list():
-        from .MoleculeLineList import MoleculeLineList
-        return MoleculeLineList
 
 __all__ = ["Intensity"]
 
 class Intensity(WavelengthRangeMixin):
-    __slots__ = ('_molecule', '_intensity', '_tau', '_t_kin', '_n_mol', '_dv', '_method', '_cache_valid', '_sorted_idx', '_sorted_freq',
-                 '_cached_line_scalar', '_cached_e_delta', '_cached_dv_star',
-                 '_cached_freq_ratio', '_wavelength_range', '_full_range_cache',
+    __slots__ = ('_molecule', '_intensity', '_tau', '_t_kin', '_n_mol', '_dv', '_method', '_cache_valid',
+                 '_cached_line_scalar', '_cached_e_delta', '_cached_freq_ratio', '_wavelength_range', '_full_range_cache',
                  '_full_range_helper', '_table_strings', '_perline_tables', '_quad_version')
     
     def __init__(self, molecule_line_list: 'MoleculeLineList',
@@ -93,12 +80,9 @@ class Intensity(WavelengthRangeMixin):
         self._method: str | None = None  # calculation method of the cached result
         self._quad_version: int | None = None  # quadrature rule of the cached result (see set_quadrature)
         self._cache_valid: bool = False
-        self._sorted_idx: np.ndarray | None = None
-        self._sorted_freq: np.ndarray | None = None
         # Pre-computed line constants (molecule-dependent, not parameter-dependent)
         self._cached_line_scalar: np.ndarray | None = None
         self._cached_e_delta: np.ndarray | None = None
-        self._cached_dv_star: np.ndarray | None = None  # per-neighbor dv thresholds for overlap
         self._cached_freq_ratio: np.ndarray | None = None  # freq / c, shape (1, n_lines)
         # ((n_lines, dv_max), neighbour tables or None) of the last overlap
         # calculation (see _get_perline_tables).
@@ -291,22 +275,14 @@ class Intensity(WavelengthRangeMixin):
         if not cls._GAUSS_QUAD_INITIALIZED:
             n_points = cls._GAUSS_QUAD_POINTS
             half_width = cls._GAUSS_QUAD_HALF_WIDTH
-            try:
-                from numpy.polynomial.legendre import leggauss
-                x_quad, w_quad = leggauss(n_points)
-                # Transform from [-1, 1] to [-half_width, half_width] and pre-compute exp(-x^2)
-                cls._GAUSS_QUAD_X = half_width * x_quad  # Store actual quadrature points
-                cls._GAUSS_QUAD_EXP = np.exp(-(cls._GAUSS_QUAD_X ** 2))
-                cls._GAUSS_QUAD_W = half_width * w_quad
-                cls._GAUSS_QUAD_SQRT_PI_SUM = float(np.dot(cls._GAUSS_QUAD_W, cls._GAUSS_QUAD_EXP))
-                cls._GAUSS_QUAD_INITIALIZED = True
-            except ImportError:
-                # Fallback if numpy.polynomial is not available: uniform nodes and weights
-                cls._GAUSS_QUAD_X = np.linspace(-half_width, half_width, n_points)
-                cls._GAUSS_QUAD_EXP = np.exp(-(cls._GAUSS_QUAD_X ** 2))
-                cls._GAUSS_QUAD_W = np.ones(n_points) * (2.0 * half_width / n_points)
-                cls._GAUSS_QUAD_SQRT_PI_SUM = float(np.dot(cls._GAUSS_QUAD_W, cls._GAUSS_QUAD_EXP))
-                cls._GAUSS_QUAD_INITIALIZED = True
+            from numpy.polynomial.legendre import leggauss
+            x_quad, w_quad = leggauss(n_points)
+            # Transform from [-1, 1] to [-half_width, half_width] and pre-compute exp(-x^2)
+            cls._GAUSS_QUAD_X = half_width * x_quad  # Store actual quadrature points
+            cls._GAUSS_QUAD_EXP = np.exp(-(cls._GAUSS_QUAD_X ** 2))
+            cls._GAUSS_QUAD_W = half_width * w_quad
+            cls._GAUSS_QUAD_SQRT_PI_SUM = float(np.dot(cls._GAUSS_QUAD_W, cls._GAUSS_QUAD_EXP))
+            cls._GAUSS_QUAD_INITIALIZED = True
 
     @staticmethod
     def _check_quadrature_points(points) -> int:
@@ -928,12 +904,9 @@ class Intensity(WavelengthRangeMixin):
         self._molecule.wavelength_range = new
         self.invalidate_cache()
         # Also invalidate pre-computed line constants since the set of lines changed
-        self._sorted_idx = None
-        self._sorted_freq = None
         self._perline_tables = None
         self._cached_line_scalar = None
         self._cached_e_delta = None
-        self._cached_dv_star = None
         self._cached_freq_ratio = None
 
     def __repr__(self) -> str:

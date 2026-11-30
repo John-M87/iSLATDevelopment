@@ -190,9 +190,11 @@ class TestIntensity:
         mll = self._make_mock_line_list()
         inten = Intensity(mll)
         inten.calc_intensity(t_kin=500.0, n_mol=1e18, dv=1.0)
+        assert inten._cached_line_scalar is not None
         inten.wavelength_range = (12.0, 16.0)
         assert inten._cache_valid is False
-        assert inten._sorted_idx is None
+        assert inten._cached_line_scalar is None
+        assert inten._perline_tables is None
 
     def test_calc_intensity_radex_method(self):
         """RADEX method should also produce valid results."""
