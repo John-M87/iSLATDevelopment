@@ -13,7 +13,7 @@ from iSLAT.Modules.GUI.DisplayConfig import apply_tk_scaling
 from iSLAT.Modules.Plotting.RetinaDisplay import set_enabled as set_retina_enabled
 
 from .GUIFunctions import configure_all_button_styles
-from .ThemeColors import apply_theme_tree
+from .ThemeColors import apply_theme_tree, match_native_appearance
 from .ThemeFonts import apply_theme_fonts
 from .Tooltips import set_tooltip_theme
 from .Widgets.ControlPanel import ControlPanel
@@ -156,6 +156,9 @@ class GUI:
         self._pending_model_calculation = model_calculation
         if master is None:
             self.master = root if root is not None else tk.Tk()
+            # Native widgets light / dark as the theme is, not as the system is (macOS),
+            # set before the window is shown.
+            match_native_appearance(self.master, config["theme"], config.get("_theme_key"))
             # Apply system DPI scaling for HiDPI / Retina displays
             apply_tk_scaling(self.master)
             self.style = ttk.Style()
@@ -173,6 +176,7 @@ class GUI:
             # Set window / taskbar icon
         else:
             self.master = master
+            match_native_appearance(self.master, config["theme"], config.get("_theme_key"))
 
         self.molecule_data = molecule_data
         self.wave_data = wave_data

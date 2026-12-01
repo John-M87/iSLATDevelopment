@@ -13,6 +13,9 @@
 - The `Manage Molecules` menu is now called `Manage Models`, and the `Parameter Sets` menu moved from its own top-bar button into it as a submenu, just above the parameter file entries. Its label shows the active set and a • for unsaved changes, e.g. `Parameter Sets (Untitled •)`; the save / load parameter entries are no longer repeated inside it
 - Added `Save All Sets to JSON…` and `Load Sets from JSON…` to the `Parameter Sets` submenu: every parameter set of the session (unsaved edits included) is saved to one JSON file, each as its name and the full text of its molsave CSV (the same CSV `Save Parameters To File` writes), along with the set that is shown. Loading adds the file's sets to the ones already open, names made unique, and shows that set. From code: `iSLAT.save_parameter_sets_to()` / `load_parameter_sets_from()`, `write_parameter_sets_json()` / `read_parameter_sets_json()`, `ParameterSet.to_csv_text()` / `from_csv_text()` and `ParameterSetStore.snapshot()` / `add()`
 
+### Bug Fixes
+- On macOS, a light theme on a Mac in dark mode (or a dark theme in light mode) no longer gives a dark GUI around light plots: the native widgets (entries, buttons, frames, scroll bars, title bars) of the main window and of every window opened later now follow the chosen theme instead of the system appearance. The `auto` theme still follows the system. Native file pickers, message boxes and menus still follow the system
+
 ## v5.03.05 - November 7, 2026
 
 ### New Features

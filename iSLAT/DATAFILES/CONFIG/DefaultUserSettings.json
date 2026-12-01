@@ -32,5 +32,5 @@
     "update_save_file_names_in_save_csv": true,
     "flux_col_name": "Flux_islat",
     "error_col_name": "Err_data",
-    "theme": "LightTheme"
+    "theme": "auto"
 }

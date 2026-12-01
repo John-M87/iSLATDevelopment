@@ -5,9 +5,14 @@ whose Tk class is in :data:`WIDGET_COLORS` (ttk widgets are styled through
 ``ttk.Style`` instead).  :func:`menu_colors` gives the options of a themed
 ``tk.Menu``; pass them when creating one (``tk.Menu(parent, **menu_colors(theme))``)
 so it matches before the first theme change.
+
+:func:`match_native_appearance` makes macOS draw its native widgets (ttk widgets,
+default-coloured Tk widgets, scroll bars, title bars) light or dark to match the
+theme, instead of following the system appearance.
 """
 from __future__ import annotations
 
+import platform
 import tkinter as tk
 from collections.abc import Callable
 from typing import Any
@@ -114,3 +119,79 @@ def apply_theme_tree(widget: tk.Misc, theme: dict[str, Any]) -> None:
             walk(child)
 
     walk(widget)
+
+
+# ---------------------------------------------------------------------------
+# macOS native appearance
+# ---------------------------------------------------------------------------
+#: Tk's appearance names: light, dark, and following the system.
+MAC_LIGHT, MAC_DARK, MAC_AUTO = "aqua", "darkaqua", "auto"
+
+
+def theme_is_dark(theme: dict[str, Any], widget: tk.Misc | None = None) -> bool:
+    """Whether *theme*'s background is dark (relative luminance below one half).
+
+    *widget* resolves named colours (e.g. ``"white"``); without it only ``#rgb`` / ``#rrggbb`` are read.
+    """
+    color = str(_color(theme, "background"))
+    try:
+        if widget is not None:
+            red, green, blue = (value / 65535 for value in widget.winfo_rgb(color))
+        else:
+            digits = color.lstrip("#")
+            if len(digits) == 3:
+                digits = "".join(c * 2 for c in digits)
+            red, green, blue = (int(digits[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    except (ValueError, tk.TclError):
+        return False
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 0.5
+
+
+def native_appearance(theme: dict[str, Any], theme_key: Any = None, widget: tk.Misc | None = None) -> str:
+    """The macOS appearance for *theme*: ``"auto"`` for the "auto" theme (it follows the system already)."""
+    if isinstance(theme_key, str) and theme_key.lower() == "auto":
+        return MAC_AUTO
+    return MAC_DARK if theme_is_dark(theme, widget) else MAC_LIGHT
+
+
+def _set_window_appearance(window: tk.Misc, appearance: str) -> None:
+    try:
+        if str(window.tk.call("::tk::unsupported::MacWindowStyle", "appearance", window)) != appearance:
+            window.tk.call("::tk::unsupported::MacWindowStyle", "appearance", window, appearance)
+    except tk.TclError:
+        pass  # Tk without appearance support, or a window being destroyed
+
+
+def _on_toplevel_map(event: tk.Event) -> None:
+    window = event.widget  # the class binding only fires for Toplevel windows
+    appearance = getattr(window._root(), "_islat_mac_appearance", None)
+    if appearance:
+        _set_window_appearance(window, appearance)
+
+
+def match_native_appearance(root: tk.Misc, theme: dict[str, Any], theme_key: Any = None) -> str | None:
+    """On macOS, draw every window's native widgets light or dark as *theme* is; returns the appearance used.
+
+    Tk's native widgets otherwise follow the system appearance, so a light theme on a
+    Mac in dark mode gave dark entries, buttons and frames around light plots.  The
+    main window is set now and each window opened later as it is shown.  Native
+    dialogs (file pickers, message boxes) and menus still follow the system.
+    Does nothing on other systems.
+    """
+    if platform.system() != "Darwin":
+        return None
+    root = root._root()
+    appearance = native_appearance(theme, theme_key, root)
+    first = getattr(root, "_islat_mac_appearance", None) is None
+    root._islat_mac_appearance = appearance
+    try:
+        root.update_idletasks()  # Tk can only set the appearance of a window that exists
+    except tk.TclError:
+        return None
+    _set_window_appearance(root, appearance)
+    for child in root.winfo_children():
+        if isinstance(child, tk.Toplevel):
+            _set_window_appearance(child, appearance)
+    if first:
+        root.bind_class("Toplevel", "<Map>", _on_toplevel_map, add="+")
+    return appearance
