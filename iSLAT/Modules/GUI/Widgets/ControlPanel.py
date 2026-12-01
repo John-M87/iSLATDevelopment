@@ -1,5 +1,7 @@
 #import traceback
 import platform
+
+import numpy as np
 import tkinter as tk
 from tkinter import colorchooser, messagebox, simpledialog, ttk
 
@@ -277,10 +279,16 @@ class ControlPanel(ttk.Frame):
         selected_frame.grid_rowconfigure(0, weight=1)
         selected_frame.grid_columnconfigure(0, weight=1)
 
-    def _create_simple_entry(self, parent, label_text, initial_value, row, col, on_change_callback, width=7, param_name = None, tip_text = None):
-        """Create a simple entry field with label and change callback"""
+    def _create_simple_entry(self, parent, label_text, initial_value, row, col, on_change_callback, width=7, param_name = None, tip_text = None, on_label_click = None):
+        """Create a simple entry field with label and change callback.
+
+        *on_label_click*, if given, is called (with no arguments) when the label is clicked.
+        """
         label = ttk.Label(parent, text=label_text)
         label.grid(row=row, column=col, padx=_ENTRY_LABEL_PADX, pady=5)
+        if on_label_click is not None:
+            label.configure(cursor="hand2")
+            label.bind("<Button-1>", lambda _event: on_label_click())
 
         if tip_text: 
             CreateToolTip(label, tip_text)
@@ -373,34 +381,39 @@ class ControlPanel(ttk.Frame):
 
     def _create_display_controls(self, parent, start_row, start_col):
         """Create plot start and range controls for display view"""
-        plot_start_tip = "Start wavelength\nfor the upper plot\nunits: μm"
+        plot_start_tip = "Start wavelength\nfor the upper plot\nunits: μm\nClick: start at the data minimum"
         plot_range_tip = ("Wavelength range\nfor the upper plot\nunits: μm\n"
-                          f"Halve: {shortcut_text('halve_plot_range')}  Double: {shortcut_text('double_plot_range')}")
+                          f"Halve: {shortcut_text('halve_plot_range')}  Double: {shortcut_text('double_plot_range')}\n"
+                          "Click: extend to the data maximum")
 
         # Plot start
         initial_start = getattr(self.islat, 'display_range', [4.5, 5.5])[0]
         self.plot_start_entry, self.plot_start_var = self._create_simple_entry(parent,
-            "Plot start:", initial_start, start_row, start_col, lambda _: self._update_display_range(), param_name="display_range_start", tip_text=plot_start_tip)
+            "Plot start:", initial_start, start_row, start_col, lambda _: self._update_display_range(), param_name="display_range_start", tip_text=plot_start_tip,
+            on_label_click=self.sync_plot_start_to_data)
         
         # Plot range
         display_range = getattr(self.islat, 'display_range', [4.5, 5.5])
         initial_range = round(display_range[1] - display_range[0], 2) # round to 2 decimal places
         self.plot_range_entry, self.plot_range_var = self._create_simple_entry(parent,
-            "Plot range:", initial_range, start_row, start_col + 2, lambda _: self._update_display_range(), param_name="display_range_range", tip_text=plot_range_tip)
+            "Plot range:", initial_range, start_row, start_col + 2, lambda _: self._update_display_range(), param_name="display_range_range", tip_text=plot_range_tip,
+            on_label_click=self.sync_plot_range_to_data)
 
     def _create_wavelength_controls(self, parent, start_row, start_col):
         """Create wavelength range controls for model calculation range"""
         if self._molecules_dict() is None:
             return
-        min_wave_tip = "Minimum wavelength\nto calculate the models\nunits: μm"
-        max_wave_tip = "Maximum wavelength\nto calculate the models\nunits: μm"
+        min_wave_tip = "Minimum wavelength\nto calculate the models\nunits: μm\nClick: set to the data minimum"
+        max_wave_tip = "Maximum wavelength\nto calculate the models\nunits: μm\nClick: set to the data maximum"
         molecules_dict = self.islat.molecules_dict
         min_wave, max_wave = molecules_dict.global_wavelength_range
         
         self.min_wavelength_entry, self.min_wavelength_var = self._create_simple_entry( parent,
-            "Min. Wave:", min_wave, start_row, start_col, self._update_wavelength_range, tip_text=min_wave_tip)
+            "Min. Wave:", min_wave, start_row, start_col, self._update_wavelength_range, tip_text=min_wave_tip,
+            on_label_click=self.sync_min_wavelength_to_data)
         self.max_wavelength_entry, self.max_wavelength_var = self._create_simple_entry( parent,
-            "Max. Wave:", max_wave, start_row, start_col + 2, self._update_wavelength_range, tip_text=max_wave_tip)
+            "Max. Wave:", max_wave, start_row, start_col + 2, self._update_wavelength_range, tip_text=max_wave_tip,
+            on_label_click=self.sync_max_wavelength_to_data)
 
     def _create_global_parameter_controls(self, parent, start_row, start_col):
         """Create global parameter entry fields using MoleculeDict properties"""
@@ -1390,6 +1403,74 @@ class ControlPanel(ttk.Frame):
             self._update_display_range()
         except (ValueError, AttributeError):
             pass
+
+    def _data_wave_range(self) -> tuple[float, float] | None:
+        """Return the (min, max) wavelength of the loaded spectrum, or None when no data is loaded."""
+        wave = getattr(self.islat, "wave_data", None)
+        if wave is None:
+            return None
+        try:
+            wave = np.asarray(wave, dtype=float)
+            wave = wave[np.isfinite(wave)]
+            if wave.size == 0:
+                return None
+            return float(wave.min()), float(wave.max())
+        except (TypeError, ValueError):
+            return None
+
+    def _no_data_message(self) -> None:
+        self.data_field.insert_text("No spectrum loaded: nothing to sync to.")
+
+    def sync_plot_start_to_data(self):
+        """Move the plot start to the data minimum, keeping the plot range."""
+        data_range = self._data_wave_range()
+        if data_range is None:
+            self._no_data_message()
+            return
+        self._set_var(self.plot_start_var, self._format_value(data_range[0], "display_range_start"))
+        self._update_display_range()
+
+    def sync_plot_range_to_data(self):
+        """Set the plot range so the plot ends at the data maximum, keeping the plot start."""
+        data_range = self._data_wave_range()
+        if data_range is None:
+            self._no_data_message()
+            return
+        try:
+            start = float(self.plot_start_var.get())
+        except ValueError:
+            return
+        new_range = data_range[1] - start
+        if new_range <= 0:
+            self.data_field.insert_text("Plot start is past the data maximum: cannot extend the plot range to it.")
+            return
+        self._set_var(self.plot_range_var, self._format_value(new_range, "display_range_range"))
+        self._update_display_range()
+
+    def _sync_wavelength_bound_to_data(self, index: int):
+        """Set the model wavelength range's min (index 0) or max (index 1) to the data's."""
+        if self._molecules_dict() is None:
+            return
+        data_range = self._data_wave_range()
+        if data_range is None:
+            self._no_data_message()
+            return
+        new_range = list(self.islat.molecules_dict.global_wavelength_range)
+        new_range[index] = data_range[index]
+        if new_range[0] >= new_range[1]:
+            self.data_field.insert_text("Min. Wave must be less than Max. Wave.")
+            return
+        self.islat.molecules_dict.global_wavelength_range = tuple(new_range)
+        self._set_var(self.min_wavelength_var, f'{new_range[0]:.6g}')
+        self._set_var(self.max_wavelength_var, f'{new_range[1]:.6g}')
+
+    def sync_min_wavelength_to_data(self):
+        """Set Min. Wave to the data minimum."""
+        self._sync_wavelength_bound_to_data(0)
+
+    def sync_max_wavelength_to_data(self):
+        """Set Max. Wave to the data maximum."""
+        self._sync_wavelength_bound_to_data(1)
 
     def _update_wavelength_range(self, value_str=None):
         """Update wavelength range for model calculations (not display)"""
