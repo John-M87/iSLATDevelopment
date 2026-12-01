@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import csv
+import io
+import json
 import os
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -13,7 +16,8 @@ if TYPE_CHECKING:
     from .Molecule import Molecule
     from .MoleculeDict import MoleculeDict
 
-__all__ = ["APPLIED_PARAMETERS", "SAVE_COLUMNS", "ApplyResult", "ParameterSet", "ParameterSetStore"]
+__all__ = ["APPLIED_PARAMETERS", "PARAMETER_SETS_FORMAT", "SAVE_COLUMNS", "ApplyResult", "ParameterSet",
+           "ParameterSetStore", "read_parameter_sets_json", "write_parameter_sets_json", "write_save_rows"]
 
 SAVE_COLUMNS = (
     "Molecule Name", "File Path", "Molecule Label", "Temp", "Rad", "N_Mol", "Color", "Vis",
@@ -27,6 +31,22 @@ APPLIED_PARAMETERS = (
 _DISPLAY_ATTRIBUTES = ("color", "displaylabel")
 
 Rows = Union[Mapping[str, Mapping[str, Any]], Iterable[Mapping[str, Any]]]
+
+#: The "format" of a parameter sets JSON file (see :func:`write_parameter_sets_json`).
+PARAMETER_SETS_FORMAT = "iSLAT parameter sets"
+PARAMETER_SETS_VERSION = 1
+
+# Values a raw row may leave out (rows captured from molecules have every column).
+_ROW_DEFAULTS = {"KeplerianFWHM": 0.0, "InstrumentalProfile": "constant"}
+
+
+def write_save_rows(stream, rows: Iterable[Mapping[str, Any]], lineterminator: str = "\r\n") -> None:
+    """Write molsave CSV *rows* (with the :data:`SAVE_COLUMNS` header) to the text *stream*."""
+    writer = csv.writer(stream, lineterminator=lineterminator)
+    writer.writerow(SAVE_COLUMNS)
+    for row in rows:
+        defaults = {**_ROW_DEFAULTS, "Molecule Label": row["Molecule Name"]}
+        writer.writerow([row.get(column, defaults.get(column, "")) for column in SAVE_COLUMNS])
 
 
 @dataclass
@@ -82,6 +102,22 @@ class ParameterSet:
         if not rows:
             return None
         return cls(rows, name=os.path.basename(file_path) if name is None else name)
+
+    @classmethod
+    def from_csv_text(cls, text: str, name: str = "", update_save_file_names: bool = False) -> ParameterSet:
+        """Parse the full text of a molsave CSV (as :meth:`to_csv_text` writes it)."""
+        rows = list(csv.DictReader(io.StringIO(text)))
+        if update_save_file_names:  # as read_from_user_csv does, in memory only
+            for row in rows:
+                if row.get("File Path"):
+                    row["File Path"] = row["File Path"].replace("data_Hitran_2020_", "data_Hitran_")
+        return cls(rows, name=name)
+
+    def to_csv_text(self) -> str:
+        """The full molsave CSV of this set: what Save Parameters To File writes (with ``\\n`` line ends)."""
+        stream = io.StringIO()
+        write_save_rows(stream, self._rows.values(), lineterminator="\n")
+        return stream.getvalue()
 
     @property
     def names(self) -> list[str]:
@@ -202,6 +238,59 @@ def _copy_parameters(source: Molecule, target: Molecule) -> bool:
             setattr(target, attribute, value)
             display_changed = True
     return bool(changes) or display_changed
+
+
+def write_parameter_sets_json(path: str, parameter_sets: Iterable[ParameterSet], active: str | None = None) -> str:
+    """Write *parameter_sets* to the JSON file *path*, each as its name and full molsave CSV text.
+
+    *active* names the set shown when they were saved.  The file is replaced only once it is written.
+    """
+    data = {
+        "format": PARAMETER_SETS_FORMAT,
+        "version": PARAMETER_SETS_VERSION,
+        "active": active,
+        "sets": [{"name": pset.name, "csv": pset.to_csv_text()} for pset in parameter_sets],
+    }
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    temp_path = f"{path}.tmp"
+    try:
+        with open(temp_path, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, indent=2, ensure_ascii=False)
+            stream.write("\n")
+        os.replace(temp_path, path)
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+    return path
+
+
+def read_parameter_sets_json(path: str, update_save_file_names: bool = False) -> tuple[list[ParameterSet], str | None]:
+    """Read a file written by :func:`write_parameter_sets_json`: (the sets, the name of the one shown).
+
+    Raises ``ValueError`` if it is not a parameter sets file.
+    """
+    with open(path, encoding="utf-8") as stream:
+        try:
+            data = json.load(stream)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{os.path.basename(path)} is not a JSON file: {exc}") from None
+    if not isinstance(data, dict) or data.get("format") != PARAMETER_SETS_FORMAT:
+        raise ValueError(f"{os.path.basename(path)} is not an iSLAT parameter sets file")
+    if not isinstance(data.get("version"), int) or data["version"] > PARAMETER_SETS_VERSION:
+        raise ValueError(f"{os.path.basename(path)} was written by a newer iSLAT (version {data.get('version')})")
+    entries = data.get("sets")
+    if not isinstance(entries, list):
+        raise ValueError(f"{os.path.basename(path)} has no list of sets")
+    sets = []
+    for index, entry in enumerate(entries, start=1):
+        if not isinstance(entry, dict) or not isinstance(entry.get("csv"), str):
+            raise ValueError(f"Set {index} of {os.path.basename(path)} has no CSV text")
+        name = str(entry.get("name") or f"Set {index}")
+        sets.append(ParameterSet.from_csv_text(entry["csv"], name=name,
+                                               update_save_file_names=update_save_file_names))
+    active = data.get("active")
+    return sets, active if isinstance(active, str) else None
 
 
 class ParameterSetStore:
@@ -338,6 +427,37 @@ class ParameterSetStore:
         if name in self._current:
             self._forget(name)
         self._changed()
+
+    def snapshot(self, molecules_dict: MoleculeDict) -> list[ParameterSet]:
+        """Every set as it is now, unsaved edits included (the active one read from *molecules_dict*)."""
+        return [ParameterSet.capture(molecules_dict, name) if name == self.active and molecules_dict is not None
+                else self._current[name] for name in self.names]
+
+    def add(self, parameter_sets: Iterable[ParameterSet], molecules_dict: MoleculeDict, apply,
+            active: str | None = None) -> list[str]:
+        """Add *parameter_sets* as new sets (not tied to a file); returns their names, made unique.
+
+        Each is applied once so it holds the values the molecules get.  The set named
+        *active* (else the first) is shown, and the shown set's edits stay in memory.
+        """
+        parameter_sets = list(parameter_sets)
+        if not parameter_sets:
+            return []
+        self._stash_active(molecules_dict)
+        names = []
+        for pset in parameter_sets:
+            apply(pset)
+            name = self._unique_name(pset.name or "Set")
+            self._current[name] = self._saved[name] = ParameterSet.capture(molecules_dict, name)
+            self._paths[name] = None
+            names.append(name)
+        original = [pset.name for pset in parameter_sets]
+        shown = names[original.index(active)] if active in original else names[0]
+        if shown != names[-1]:
+            apply(self._current[shown])
+        self.active = shown
+        self._changed()
+        return names
 
     def cycle(self, step: int, molecules_dict: MoleculeDict, apply) -> str | None:
         """Switch to the set *step* places after the active one (wrapping); returns its name."""

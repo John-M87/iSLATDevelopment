@@ -945,7 +945,7 @@ def write_molecules_to_csv(molecules_dict, file_path=save_folder_path, file_name
     # Ensure the directory exists
     os.makedirs(file_path, exist_ok=True)
 
-    from iSLAT.Modules.DataTypes.ParameterSet import SAVE_COLUMNS, ParameterSet
+    from iSLAT.Modules.DataTypes.ParameterSet import ParameterSet, write_save_rows
 
     # Detect whether we received live Molecule objects or raw dicts
     first_value = next(iter(molecules_dict.values()), None) if molecules_dict else None
@@ -958,16 +958,10 @@ def write_molecules_to_csv(molecules_dict, file_path=save_folder_path, file_name
     else:
         # Live MoleculeDict path: the same rows a captured parameter set holds
         rows = ParameterSet.capture(molecules_dict).rows()
-    # Missing values of raw rows (live rows have every column)
-    defaults = {"KeplerianFWHM": 0.0, "InstrumentalProfile": "constant"}
 
     try:
         with open(csv_filename, 'w', newline='') as csvfile:
-            writer = csv.writer(csvfile)
-            writer.writerow(SAVE_COLUMNS)
-            for row in rows:
-                defaults["Molecule Label"] = row["Molecule Name"]
-                writer.writerow([row.get(column, defaults.get(column, "")) for column in SAVE_COLUMNS])
+            write_save_rows(csvfile, rows)
 
         return csv_filename
 

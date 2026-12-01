@@ -9,7 +9,13 @@ import numpy as np
 from . import Constants as c
 from .Modules.DataTypes.Molecule import Molecule
 from .Modules.DataTypes.MoleculeDict import MoleculeDict
-from .Modules.DataTypes.ParameterSet import ApplyResult, ParameterSet, ParameterSetStore
+from .Modules.DataTypes.ParameterSet import (
+    ApplyResult,
+    ParameterSet,
+    ParameterSetStore,
+    read_parameter_sets_json,
+    write_parameter_sets_json,
+)
 
 # Performance logging - import early for startup timing
 from .Modules.Debug.PerformanceLogger import (
@@ -208,6 +214,38 @@ class iSLAT:
         if saved_file:
             self.parameter_sets.mark_saved(self.molecules_dict, saved_file)
         return saved_file
+
+    def save_parameter_sets_to(self, path: str) -> str:
+        """Write every parameter set (unsaved edits included) to the JSON file *path*; returns it.
+
+        Each set is stored as its name and the full molsave CSV text of its parameters.
+        The sets stay as they are: this does not save them to their CSV files.
+        """
+        store = self.parameter_sets
+        store.ensure_active(getattr(self, "molecules_dict", None))  # parameters in no set yet
+        return write_parameter_sets_json(path, store.snapshot(getattr(self, "molecules_dict", None)), store.active)
+
+    def load_parameter_sets_from(self, path: str) -> list[str]:
+        """Add the parameter sets of the JSON file *path* to the session; returns their names.
+
+        The sets already open are kept (clashing names get a number), and the set that
+        was shown when the file was saved is shown.  Raises ``ValueError`` for a file
+        that is not a parameter sets file.
+        """
+        sets, active = read_parameter_sets_json(
+            path, update_save_file_names=self.user_settings.get("update_save_file_names_in_save_csv", False))
+        if not hasattr(self, "molecules_dict"):
+            self.molecules_dict = MoleculeDict()
+        names = self.parameter_sets.add(sets, self.molecules_dict, self.apply_parameter_set, active=active)
+        if names:
+            self._refresh_gui_after_parameter_change()
+        return names
+
+    def parameter_sets_file_name(self) -> str:
+        """A default name for the parameter sets JSON file of the loaded spectrum."""
+        spectrum_name = getattr(self, "loaded_spectrum_name", None)
+        base = os.path.splitext(spectrum_name)[0] if spectrum_name else "iSLAT"
+        return f"{base}-parameter-sets.json"
 
     def revert_parameters(self) -> bool:
         """Restore the active parameter set to its last saved version; returns whether it did."""

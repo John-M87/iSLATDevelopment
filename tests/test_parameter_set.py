@@ -369,6 +369,105 @@ class TestIslatParameterSets:
         assert islat.revert_parameters() and islat.molecules_dict["CO"].temp == 1500.0
 
 
+class TestParameterSetsJson:
+    """Saving every parameter set to one JSON file (each as its full CSV text) and loading it back."""
+
+    @pytest.fixture
+    def islat(self, dicts):
+        from iSLAT.iSLATClass import iSLAT
+        obj = iSLAT.__new__(iSLAT)
+        obj._user_settings = {"default_active_molecule": "CO", "intensity_calculation_method": "curve_growth"}
+        obj._initial_molecule_parameters = {}
+        obj.molecules_dict = dicts(ROWS)
+        obj.parameter_sets = ParameterSetStore()
+        obj.GUI = None
+        return obj
+
+    def test_csv_text_is_what_save_parameters_to_file_writes(self, dicts, tmp_path):
+        from iSLAT.Modules.FileHandling.iSLATFileHandling import write_molecules_to_csv
+        md = dicts(ROWS)
+        md["COb"].is_visible = False
+        written = Path(write_molecules_to_csv(md, file_path=str(tmp_path), file_name="set.csv"))
+        text = ParameterSet.capture(md).to_csv_text()
+        assert text == written.read_text(newline="").replace("\r\n", "\n")
+        assert ParameterSet.from_csv_text(text).rows() == ParameterSet.from_csv(str(written)).rows()
+
+    def test_file_holds_every_set_as_full_csv_text(self, islat, tmp_path):
+        import json
+        a = str(tmp_path / "A.csv")
+        islat.save_parameters_to(a)
+        islat.parameter_sets.new(islat.molecules_dict, "Hot")
+        islat.molecules_dict["CO"].temp = 1500.0   # an unsaved edit of the shown set
+        path = islat.save_parameter_sets_to(str(tmp_path / "sets.json"))
+
+        data = json.loads(Path(path).read_text())
+        assert data["format"] == "iSLAT parameter sets" and data["version"] == 1 and data["active"] == "Hot"
+        assert [entry["name"] for entry in data["sets"]] == ["A.csv", "Hot"]
+        assert data["sets"][0]["csv"] == Path(a).read_text(newline="").replace("\r\n", "\n")
+        hot = ParameterSet.from_csv_text(data["sets"][1]["csv"])
+        assert hot.names == ["CO", "COb", "COc"] and float(hot.rows()[0]["Temp"]) == 1500.0
+        assert islat.parameter_sets.is_modified(islat.molecules_dict, "Hot")  # still unsaved: nothing marked saved
+
+    def test_load_adds_the_sets_and_shows_the_saved_active_one(self, islat, dicts, tmp_path):
+        islat.parameter_sets.ensure_active(islat.molecules_dict)
+        islat.molecules_dict["CO"].temp = 1500.0
+        islat.parameter_sets.new(islat.molecules_dict, "Hot")
+        islat.parameter_sets.new(islat.molecules_dict, "Cold")
+        islat.apply_parameter_set(ParameterSet([_row("CO", 300.0)]))  # edits Cold, the shown set
+        islat.switch_parameter_set("Hot")
+        path = islat.save_parameter_sets_to(str(tmp_path / "sets.json"))
+
+        # A fresh session with a set of the same name already open
+        islat.molecules_dict = dicts([_row("CO", 999.0)])
+        islat.parameter_sets = ParameterSetStore()
+        islat.parameter_sets.ensure_active(islat.molecules_dict)
+        islat.parameter_sets.rename("Untitled", "Cold")
+        assert islat.load_parameter_sets_from(path) == ["Untitled", "Hot", "Cold (2)"]
+        store = islat.parameter_sets
+        assert store.names == ["Cold", "Untitled", "Hot", "Cold (2)"]
+        assert store.active == "Hot" and islat.molecules_dict["CO"].temp == 1500.0
+        assert list(islat.molecules_dict) == ["CO", "COb", "COc"]
+        # Loaded sets hold the file's values as their saved version
+        assert not any(store.is_modified(islat.molecules_dict, name) for name in store.names)
+        assert store.path("Hot") is None   # not tied to a CSV file
+        islat.switch_parameter_set("Cold (2)")
+        assert list(islat.molecules_dict) == ["CO"] and islat.molecules_dict["CO"].temp == 300.0
+        islat.switch_parameter_set("Cold")
+        assert islat.molecules_dict["CO"].temp == 999.0  # the set that was open is untouched
+
+    def test_loaded_values_match_the_saved_ones(self, islat, tmp_path):
+        islat.molecules_dict["COb"].is_visible = False
+        islat.molecules_dict["COc"].displaylabel = "C O, \"c\""   # needs CSV quoting
+        before = _params(islat.molecules_dict)
+        path = islat.save_parameter_sets_to(str(tmp_path / "sets.json"))
+        islat.apply_parameter_set(ParameterSet([_row("CO", 100.0)]))
+        islat.load_parameter_sets_from(path)
+        assert _params(islat.molecules_dict) == before
+
+    @pytest.mark.parametrize("content, message", [
+        ("not json", "not a JSON file"),
+        ('{"format": "something else"}', "not an iSLAT parameter sets file"),
+        ('{"format": "iSLAT parameter sets", "version": 99, "sets": []}', "newer iSLAT"),
+        ('{"format": "iSLAT parameter sets", "version": 1, "sets": [{"name": "A"}]}', "no CSV text"),
+    ])
+    def test_bad_files_are_refused_and_change_nothing(self, islat, tmp_path, content, message):
+        path = tmp_path / "bad.json"
+        path.write_text(content)
+        islat.parameter_sets.ensure_active(islat.molecules_dict)
+        with pytest.raises(ValueError, match=message):
+            islat.load_parameter_sets_from(str(path))
+        assert islat.parameter_sets.names == ["Untitled"]
+
+    def test_a_failed_write_keeps_the_old_file(self, islat, tmp_path, monkeypatch):
+        import json
+        path = tmp_path / "sets.json"
+        path.write_text("old")
+        monkeypatch.setattr(json, "dump", MagicMock(side_effect=OSError("disk full")))
+        with pytest.raises(OSError):
+            islat.save_parameter_sets_to(str(path))
+        assert path.read_text() == "old" and list(tmp_path.iterdir()) == [path]
+
+
 class TestTopBarSave:
     @pytest.fixture
     def top_bar(self, monkeypatch):
@@ -561,9 +660,25 @@ class TestParameterSetMenu:
         monkeypatch.setattr(mod.simpledialog, "askstring", lambda *a, **k: None)
         assert widget.new_set() is None       # cancelled
 
-    def test_set_actions_are_listed_last(self, menu):
+    def test_set_actions_then_json_entries_are_listed_last(self, menu):
         widget, _, _ = menu
-        assert self._labels(widget)[-3:] == ["New Set from Current Parameters\u2026", "Rename Set\u2026", "Close Set"]
+        assert self._labels(widget)[-5:] == ["New Set from Current Parameters\u2026", "Rename Set\u2026", "Close Set",
+                                             "Save All Sets to JSON\u2026", "Load Sets from JSON\u2026"]
+
+    def test_json_dialogs(self, menu, monkeypatch, tmp_path):
+        widget, islat, root = menu
+        mod = importlib.import_module("iSLAT.Modules.GUI.Widgets.ParameterSetMenu")
+        path = str(tmp_path / "sets.json")
+        monkeypatch.setattr(mod.filedialog, "asksaveasfilename", lambda **k: path)
+        assert widget.save_sets_to_json() == path and Path(path).exists()
+        monkeypatch.setattr(mod.filedialog, "askopenfilename", lambda **k: path)
+        # The shown Untitled set is untouched, so it gives way to the loaded one
+        assert widget.load_sets_from_json() == ["Untitled"] and islat.parameter_sets.names == ["Untitled"]
+        monkeypatch.setattr(mod.filedialog, "askopenfilename", lambda **k: "")
+        assert widget.load_sets_from_json() == []    # cancelled
+        Path(path).write_text("{}")
+        monkeypatch.setattr(mod.filedialog, "askopenfilename", lambda **k: path)
+        assert widget.load_sets_from_json() == []    # not a sets file: reported, nothing added
 
 
 def test_palette_lists_the_other_sets(dicts):

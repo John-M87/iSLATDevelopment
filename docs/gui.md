@@ -44,7 +44,11 @@ More detail on some of these:
   or ALL molecules.
 - **Parameter Sets**: A submenu listing the parameter sets opened or made this session; its label shows the active
   set and a • when it has unsaved changes. Choose a set to show it (edits to the others are kept), step through them
-  with **Previous Set** / **Next Set**, or make, rename and close sets.
+  with **Previous Set** / **Next Set**, or make, rename and close sets. **Save All Sets to JSON…** writes every set,
+  unsaved edits included, to one JSON file (by default `<spectrum>-parameter-sets.json` in `iSLAT/DATAFILES/SAVES`),
+  each set as its name and the full text of its molsave CSV; it does not save the sets to their own CSV files.
+  **Load Sets from JSON…** adds the sets of such a file to the ones already open (a clashing name gets a number) and
+  shows the set that was shown when the file was saved.
 - **Save Parameters** (`Ctrl+S`): Save in an output file the current model parameters (temperature, radius, column
   density, FWHM, broadening, RV shift) for each molecule currently loaded into the GUI, plus the distance and stellar
   RV set by users for any input spectrum; the output file will have the same name as the input observed spectrum plus

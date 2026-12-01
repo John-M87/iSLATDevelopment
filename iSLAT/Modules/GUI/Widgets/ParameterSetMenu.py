@@ -1,7 +1,8 @@
 """Parameter Sets submenu (in Manage Models): lists the session's parameter sets and switches between them."""
 
 import tkinter as tk
-from tkinter import messagebox, simpledialog
+import os
+from tkinter import filedialog, messagebox, simpledialog
 from typing import Any
 
 from iSLAT.Modules.DataTypes.Molecule import Molecule
@@ -11,6 +12,9 @@ from ..KeyBindings import shortcut_text
 MODIFIED_MARK = " •"   # shown after a set with unsaved changes
 NO_SET_LABEL = "Parameter Sets"
 _MAX_LABEL_CHARS = 28
+SAVE_JSON_LABEL = "Save All Sets to JSON\u2026"
+LOAD_JSON_LABEL = "Load Sets from JSON\u2026"
+_JSON_FILETYPES = [("JSON files", "*.json"), ("All files", "*.*")]
 
 
 class ParameterSetMenu:
@@ -123,6 +127,10 @@ class ParameterSetMenu:
         menu.add_command(label="New Set from Current Parameters…", command=self.new_set)
         menu.add_command(label="Rename Set…", command=self.rename_set, state=has_active)
         menu.add_command(label="Close Set", command=self.close_set, state=has_active)
+        menu.add_separator()
+        has_sets = "normal" if store.names or len(getattr(self.islat, "molecules_dict", None) or ()) else "disabled"
+        menu.add_command(label=SAVE_JSON_LABEL, command=self.save_sets_to_json, state=has_sets)
+        menu.add_command(label=LOAD_JSON_LABEL, command=self.load_sets_from_json)
         self.refresh()
 
     def _announce(self, message: str) -> None:
@@ -171,3 +179,44 @@ class ParameterSetMenu:
         self.islat.close_parameter_set(name)
         shown = self.store.active
         self._announce(f"Closed parameter set: {name}" + (f"; showing {shown}" if shown else ""))
+
+    def _save_folder(self) -> str:
+        from iSLAT.Modules.FileHandling import save_folder_path
+        return str(save_folder_path)
+
+    def save_sets_to_json(self) -> str | None:
+        """Ask for a JSON file and write every set to it (each as its full CSV text)."""
+        path = filedialog.asksaveasfilename(
+            title="Save All Parameter Sets", parent=self.dialog_parent, initialdir=self._save_folder(),
+            initialfile=self.islat.parameter_sets_file_name(), defaultextension=".json",
+            filetypes=_JSON_FILETYPES)
+        if not path:
+            return None
+        try:
+            self.islat.save_parameter_sets_to(path)
+        except Exception as exc:
+            self._announce(f"Error saving parameter sets: {exc}")
+            return None
+        count = len(self.store.names)
+        self._announce(f"Saved {count} parameter set{'s' if count != 1 else ''} to: {path}")
+        return path
+
+    def load_sets_from_json(self) -> list[str]:
+        """Ask for a JSON file written by Save All Sets to JSON and add its sets."""
+        path = filedialog.askopenfilename(
+            title="Load Parameter Sets", parent=self.dialog_parent, initialdir=self._save_folder(),
+            filetypes=_JSON_FILETYPES)
+        if not path:
+            return []
+        self._announce("Loading parameter sets, this may take a moment...")
+        try:
+            names = self.islat.load_parameter_sets_from(path)
+        except Exception as exc:
+            self._announce(f"Error loading parameter sets: {exc}")
+            return []
+        if not names:
+            self._announce(f"No parameter sets in {os.path.basename(path)}")
+        else:
+            self._announce(f"Loaded {len(names)} parameter set{'s' if len(names) != 1 else ''} from "
+                           f"{os.path.basename(path)}; showing {self.store.active}")
+        return names
