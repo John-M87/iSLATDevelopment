@@ -266,3 +266,19 @@ def opacity_integral(lam: ArrayLike, tau: ArrayLike, lam_min: float, lam_max: fl
     lam_range = lam[mask]
     order = np.argsort(lam_range)
     return float(np.trapezoid(np.asarray(tau, dtype=float)[mask][order], x=lam_range[order]))
+
+
+def chi_squared(flux: ArrayLike, model: ArrayLike, err: ArrayLike) -> tuple[float, int]:
+    """Chi-squared of *flux* against *model* with uncertainties *err*: ``(sum(((flux - model) / err)**2), N)``.
+
+    Pixels where any value is not finite or *err* is not positive are left out;
+    *N* is the number of pixels used (``(nan, 0)`` when there are none).
+    """
+    flux = np.asarray(flux, dtype=float)
+    model = np.asarray(model, dtype=float)
+    err = np.asarray(err, dtype=float)
+    good = np.isfinite(flux) & np.isfinite(model) & np.isfinite(err) & (err > 0)
+    n = int(np.count_nonzero(good))
+    if n == 0:
+        return float("nan"), 0
+    return float(np.sum(((flux[good] - model[good]) / err[good]) ** 2)), n

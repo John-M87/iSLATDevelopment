@@ -30,6 +30,8 @@ from .OwnedCanvasMixin import add_view_switch_items
 #: Menu label of "Show in Line List" when there is no line to show.
 SHOW_IN_LINE_LIST_LABEL = "Show in Line List"
 
+PRINT_CHI2_LABEL = "Print \u03c7\u00b2 for Selection"
+
 SELECTED_LINE_COLOR = "orange"
 DEFAULT_LINE_THRESHOLD = 0.3  # when user_settings has no line_threshold
 
@@ -105,6 +107,39 @@ class LineInspectionContextMixin:
             if scatter_zorder is not None:
                 sc.set_zorder(scatter_zorder)
         return hit
+
+    # -- chi-squared of the selection --------------------------------------
+    def _print_selection_chi2(self) -> str | None:
+        """Write the chi-squared of the data against the models over the selection to the data field.
+
+        Compares the active molecule and the total of the visible molecules (see
+        :func:`model_chi2_in_range`).  The text goes below what the data field
+        shows (e.g. the line printout); returns it, or ``None`` without a selection.
+        """
+        from iSLAT.Modules.DataProcessing.ModelChi2 import format_model_chi2, model_chi2_in_range
+
+        from .PlotView import notify_user
+
+        selection = getattr(self, "_current_selection", None)
+        islat = getattr(self, "_islat", None)
+        if selection is None or islat is None:
+            return None
+        xmin, xmax = selection
+        err = getattr(islat, "err_data", None)
+        try:
+            results = model_chi2_in_range(
+                getattr(islat, "wave_data", None), getattr(islat, "flux_data", None), err, xmin, xmax,
+                molecule=getattr(islat, "active_molecule", None),
+                molecules=getattr(islat, "molecules_dict", None),
+            )
+            text = format_model_chi2(results, xmin, xmax, has_errors=err is not None)
+        except Exception as exc:
+            text = f"\u03c7\u00b2 could not be computed: {exc}"
+        data_field = getattr(getattr(islat, "GUI", None), "data_field", None)
+        if data_field is not None:
+            data_field.clear_before_next = False  # keep the line printout above it
+        notify_user(islat, text)
+        return text
 
     def _line_info_selection(self) -> tuple[float, float] | None:
         """The range the line printout integrates over (``None``: none)."""
@@ -403,6 +438,11 @@ class LineInspectionContextMixin:
             menu.add_command(
                 label="Hide Total Model" if summed_on else "Show Total Model",
                 command=_toggle_total_model,
+            )
+            menu.add_command(
+                label=PRINT_CHI2_LABEL,
+                command=self._print_selection_chi2,
+                state="normal" if getattr(self, "_current_selection", None) is not None else "disabled",
             )
 
         if ax1 is not None and ax2 is not None:
