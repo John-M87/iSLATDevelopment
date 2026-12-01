@@ -1,47 +1,41 @@
-"""Parameter Sets menu: lists the session's parameter sets and switches between them."""
+"""Parameter Sets submenu (in Manage Models): lists the session's parameter sets and switches between them."""
 
 import tkinter as tk
-from collections.abc import Callable, Sequence
 from tkinter import messagebox, simpledialog
 from typing import Any
 
 from iSLAT.Modules.DataTypes.Molecule import Molecule
 
-from ..GUIFunctions import create_menu_btn
 from ..KeyBindings import shortcut_text
-from ..Tooltips import CreateToolTip, MenuToolTip
 
 MODIFIED_MARK = " •"   # shown after a set with unsaved changes
 NO_SET_LABEL = "Parameter Sets"
 _MAX_LABEL_CHARS = 28
 
 
-#: A menu entry added below the set actions: (label, command, tooltip).
-FileEntry = tuple[str, Callable[[], Any], str]
-
-
 class ParameterSetMenu:
-    """A menu button showing the active parameter set, with every set listed to switch to.
+    """A submenu of *parent_menu* listing every parameter set to switch to.
 
-    *file_entries* (label, command, tooltip) are listed last, e.g. saving and loading parameter files.
+    Its label shows the active set and whether it has unsaved changes, e.g. ``Parameter Sets (B •)``.
+    *tips* is the parent menu's MenuToolTip dict: *tip* is kept under the current label.
+    *dialog_parent* is the widget the name / close dialogs are shown over.
     """
 
-    def __init__(self, parent: tk.Widget, theme: dict[str, Any], islat: Any,
-                 row: int, column: int, menu_options: dict[str, Any] | None = None,
-                 file_entries: Sequence[FileEntry] = ()) -> None:
+    def __init__(self, parent_menu: tk.Menu, islat: Any, menu_options: dict[str, Any] | None = None,
+                 tips: dict[str, str] | None = None, tip: str = "",
+                 dialog_parent: tk.Misc | None = None) -> None:
         self.islat = islat
-        self.file_entries = tuple(file_entries)
-        self.button = create_menu_btn(parent, theme, NO_SET_LABEL, row, column)
-        self.menu = tk.Menu(self.button, tearoff=0, postcommand=self._rebuild, **(menu_options or {}))
-        self.button.config(menu=self.menu)
-        MenuToolTip(self.menu, {label: tip for label, _, tip in self.file_entries if tip})
-        self._choice = tk.StringVar(master=self.button)
+        self.parent_menu = parent_menu
+        self.dialog_parent = dialog_parent or parent_menu
+        self.menu = tk.Menu(parent_menu, tearoff=0, postcommand=self._rebuild, **(menu_options or {}))
+        self._label_text = NO_SET_LABEL
+        parent_menu.add_cascade(label=self._label_text, menu=self.menu)
+        self._tips = tips if tips is not None else {}
+        self._tip = tip
+        if tip:
+            self._tips[self._label_text] = tip
+        self._choice = tk.StringVar(master=parent_menu)
         self._refresh_pending = False
-        CreateToolTip(self.button,
-                      "The parameter sets opened or made this session.\n"
-                      f"Choose one to show it; edits to the others are kept.\n{MODIFIED_MARK.strip()} = unsaved changes\n"
-                      f"Previous / next set: {shortcut_text('previous_parameter_set')} / "
-                      f"{shortcut_text('next_parameter_set')}")
 
         self.store.add_listener(self.refresh)
         Molecule.add_molecule_parameter_change_callback(self._on_parameter_change)
@@ -50,6 +44,19 @@ class ParameterSetMenu:
         except AttributeError:
             pass
         self.refresh()
+
+    @property
+    def label(self) -> str:
+        """The submenu's label in the parent menu."""
+        return self._label_text
+
+    def _cascade_index(self) -> int | None:
+        menu = self.parent_menu
+        end = menu.index("end")
+        for i in range(0 if end is None else end + 1):
+            if menu.type(i) == "cascade" and str(menu.entrycget(i, "menu")) == str(self.menu):
+                return i
+        return None
 
     @property
     def store(self):
@@ -61,7 +68,7 @@ class ParameterSetMenu:
         return name + (MODIFIED_MARK if modified else "")
 
     def refresh(self) -> None:
-        """Show the active set (and whether it has unsaved changes) on the button."""
+        """Show the active set (and whether it has unsaved changes) in the submenu's label."""
         self._refresh_pending = False
         name = self.store.active
         if name is None:
@@ -69,11 +76,21 @@ class ParameterSetMenu:
         else:
             # Shorten the name, never the unsaved-changes mark
             shown = name if len(name) <= _MAX_LABEL_CHARS else name[:_MAX_LABEL_CHARS - 1] + "…"
-            text = shown + (MODIFIED_MARK if self.store.is_modified(self.islat.molecules_dict, name) else "")
+            modified = MODIFIED_MARK if self.store.is_modified(self.islat.molecules_dict, name) else ""
+            text = f"{NO_SET_LABEL} ({shown}{modified})"
+        if text == self._label_text:
+            return
         try:
-            self.button.config(text=text)
+            index = self._cascade_index()
+            if index is None:
+                return
+            self.parent_menu.entryconfigure(index, label=text)
         except tk.TclError:
-            pass
+            return
+        if self._tip:
+            self._tips.pop(self._label_text, None)
+            self._tips[text] = self._tip
+        self._label_text = text
 
     def _on_parameter_change(self, *_args) -> None:
         # Parameter edits arrive in bursts (e.g. typing); refresh once they settle.
@@ -81,7 +98,7 @@ class ParameterSetMenu:
             return
         self._refresh_pending = True
         try:
-            self.button.after_idle(self.refresh)
+            self.parent_menu.after_idle(self.refresh)
         except tk.TclError:
             self._refresh_pending = False
 
@@ -106,10 +123,6 @@ class ParameterSetMenu:
         menu.add_command(label="New Set from Current Parameters…", command=self.new_set)
         menu.add_command(label="Rename Set…", command=self.rename_set, state=has_active)
         menu.add_command(label="Close Set", command=self.close_set, state=has_active)
-        if self.file_entries:
-            menu.add_separator()
-            for label, command, _tip in self.file_entries:
-                menu.add_command(label=label, command=command)
         self.refresh()
 
     def _announce(self, message: str) -> None:
@@ -131,7 +144,7 @@ class ParameterSetMenu:
     def new_set(self) -> str | None:
         name = simpledialog.askstring(
             "New Parameter Set", "Name of a new set holding the current parameters:",
-            initialvalue=f"Set {len(self.store.names) + 1}", parent=self.button)
+            initialvalue=f"Set {len(self.store.names) + 1}", parent=self.dialog_parent)
         if not name or not name.strip():
             return None
         name = self.store.new(self.islat.molecules_dict, name)
@@ -142,7 +155,7 @@ class ParameterSetMenu:
         old = self.store.active
         if old is None:
             return None
-        new = simpledialog.askstring("Rename Parameter Set", "New name:", initialvalue=old, parent=self.button)
+        new = simpledialog.askstring("Rename Parameter Set", "New name:", initialvalue=old, parent=self.dialog_parent)
         if not new or not new.strip():
             return None
         return self.store.rename(old, new)
@@ -153,7 +166,7 @@ class ParameterSetMenu:
             return
         if self.store.is_modified(self.islat.molecules_dict, name) and messagebox.askquestion(
                 "Close Parameter Set", f"Close {name} and discard its unsaved changes?",
-                parent=self.button) == "no":
+                parent=self.dialog_parent) == "no":
             return
         self.islat.close_parameter_set(name)
         shown = self.store.active

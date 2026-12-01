@@ -53,7 +53,7 @@ from ..GUIFunctions import create_button, create_menu_btn
 from ..KeyBindings import action_description, action_tooltip, shortcut_text, with_shortcut
 from ..ThemeColors import menu_colors
 from ..Tooltips import CreateToolTip, MenuToolTip
-from ..TopBarMenus import MENUS, PARAMETER_FILE_ENTRIES, TOOLBAR_BUTTONS, VIEW_ENTRIES, VIEWS_MENU, MenuEntry
+from ..TopBarMenus import MENUS, PARAMETER_SETS_MENU_TIP, TOOLBAR_BUTTONS, VIEW_ENTRIES, VIEWS_MENU, MenuEntry
 from ..YAxisDataSync import (
     Y_DATA_SYNC_OFF,
     add_y_data_range_controls,
@@ -262,7 +262,8 @@ class TopBar(tk.Frame):
         self._summed_var = tk.BooleanVar(value=True)
         self._legend_var = tk.BooleanVar(value=True)
         self._saved_labels_var = tk.BooleanVar(value=True)
-        # Check-button id -> (variable, command); cascade id -> function adding it to a menu.
+        # Check-button id -> (variable, command); cascade id -> function adding it to a menu
+        # (given the menu and its tooltip dict; the entry's tip is added afterwards unless it is there).
         checks = {
             "y_autoscale": (self._y_autoscale_var,
                             lambda: self.main_plot.set_y_autoscale(self._y_autoscale_var.get())),
@@ -276,8 +277,13 @@ class TopBar(tk.Frame):
                              lambda: self.set_saved_line_labels_visible(self._saved_labels_var.get())),
         }
         cascades = {
-            "y_data_sync": lambda menu: add_y_data_sync_menu(
+            "y_data_sync": lambda menu, tips: add_y_data_sync_menu(
                 menu, self._y_data_sync_var, self.main_plot.set_y_data_sync, **menu_colors(self.theme)),
+            # Parameter sets: which one is shown and switching between them. Its label
+            # shows the active set, so it keeps its own tooltip in *tips*.
+            "parameter_sets": lambda menu, tips: setattr(self, "parameter_set_menu", ParameterSetMenu(
+                menu, self.islat, menu_options=menu_colors(self.theme), tips=tips,
+                tip=PARAMETER_SETS_MENU_TIP, dialog_parent=self)),
         }
 
         for column, spec in enumerate(MENUS):
@@ -308,25 +314,16 @@ class TopBar(tk.Frame):
                           tip_text=tip)
             column += 1
 
-        # Parameter sets: which one is shown, switching between them, and the
-        # parameter-file entries of Manage Molecules (save, load, import, ...)
-        self.parameter_set_menu = ParameterSetMenu(
-            self.button_frame, self.theme, self.islat, 0, column,
-            menu_options=menu_colors(self.theme),
-            file_entries=[(menu_entry_label(entry), getattr(self, entry.command), menu_entry_tip(entry))
-                          for entry in PARAMETER_FILE_ENTRIES],
-        )
-
         # Navigate buttons - compact with minimal padding
         retreat_tip = action_tooltip("retreat_plot_start")
         advance_tip = action_tooltip("advance_plot_start")
 
         self._retreat_btn = ttk.Button(self.button_frame, text="<", command=self.retreat_plot_start, width=2)
-        self._retreat_btn.grid(row=0, column=column + 1, padx=(4, 0), pady=2, sticky="nsew")
+        self._retreat_btn.grid(row=0, column=column, padx=(4, 0), pady=2, sticky="nsew")
         CreateToolTip(self._retreat_btn, retreat_tip)
 
         self._advance_btn = ttk.Button(self.button_frame, text=">", command=self.advance_plot_start, width=2)
-        self._advance_btn.grid(row=0, column=column + 2, padx=(0, 1), pady=2, sticky="nsew")
+        self._advance_btn.grid(row=0, column=column + 1, padx=(0, 1), pady=2, sticky="nsew")
         CreateToolTip(self._advance_btn, advance_tip)
 
     def _add_menu_entry(self, menu, entry: MenuEntry, tips: dict, checks: dict, cascades: dict) -> None:
@@ -348,7 +345,9 @@ class TopBar(tk.Frame):
             variable, command = checks[entry.id]
             menu.add_checkbutton(label=label, variable=variable, command=command)
         elif entry.kind == "cascade":
-            cascades[entry.id](menu)
+            cascades[entry.id](menu, tips)
+            if entry.id == "parameter_sets":
+                return  # its label and tooltip follow the active set
         else:
             menu.add_command(label=label, command=getattr(self, entry.command))
         tip = menu_entry_tip(entry)

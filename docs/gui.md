@@ -23,9 +23,9 @@ search and run them.
 - **Thermal broadening**: The thermal broadening is calculated and displayed for reference for each molecule at the
   temperature set by the user.
 
-## Manage Molecules menu
+## Manage Models menu
 
-```{menu-reference} Manage Molecules
+```{menu-reference} Manage Models
 ```
 
 More detail on some of these:
@@ -42,6 +42,9 @@ More detail on some of these:
 - **Export Models**: Export model spectra that are currently in the GUI (whether active or not on the plot) in an
   output csv file in the folder `iSLAT/DATAFILES/MODELS`. Allows selection of individual molecules, SUM of all models,
   or ALL molecules.
+- **Parameter Sets**: A submenu listing the parameter sets opened or made this session; its label shows the active
+  set and a • when it has unsaved changes. Choose a set to show it (edits to the others are kept), step through them
+  with **Previous Set** / **Next Set**, or make, rename and close sets.
 - **Save Parameters** (`Ctrl+S`): Save in an output file the current model parameters (temperature, radius, column
   density, FWHM, broadening, RV shift) for each molecule currently loaded into the GUI, plus the distance and stellar
   RV set by users for any input spectrum; the output file will have the same name as the input observed spectrum plus

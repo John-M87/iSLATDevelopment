@@ -45,7 +45,7 @@ Y_DATA_SYNC_MENU_TIP = (
     "Choosing a range turns auto-scale on."
 )
 
-#: Saving, loading and importing parameter files: the end of Manage Molecules, also in the Parameter Sets menu.
+#: Saving, loading and importing parameter files: the end of the Manage Models menu.
 PARAMETER_FILE_ENTRIES = (
     MenuEntry("Save Parameters", "save_parameters", action="save_parameters"),
     MenuEntry("Load Parameters", "load_parameters", action="load_parameters"),
@@ -57,7 +57,15 @@ PARAMETER_FILE_ENTRIES = (
     MenuEntry("Revert Parameters", "revert_parameters", action="revert_parameters"),
 )
 
-MANAGE_MOLECULES_MENU = TopMenu("Manage Molecules", (
+#: The Parameter Sets submenu of Manage Models (built by ParameterSetMenu; its label also shows the active set).
+PARAMETER_SETS_MENU_LABEL = "Parameter Sets"
+PARAMETER_SETS_MENU_TIP = (
+    "The parameter sets opened or made this session.\n"
+    "Choose one to show it; edits to the others are kept.\n"
+    "\u2022 = unsaved changes"
+)
+
+MANAGE_MODELS_MENU = TopMenu("Manage Models", (
     MenuEntry("HITRAN Query", "hitran_query",
               tip="Open the HITRAN molecule selector\nto query and add molecules by species."),
     MenuEntry("Default Molecules", "default_molecules",
@@ -73,6 +81,7 @@ MANAGE_MOLECULES_MENU = TopMenu("Manage Molecules", (
                   "growth integration points.\nApplies to all molecules."),
     MenuEntry("Export Models", "export_models", action="export_models"),
     SEPARATOR,
+    MenuEntry(PARAMETER_SETS_MENU_LABEL, tip=PARAMETER_SETS_MENU_TIP, kind="cascade", id="parameter_sets"),
     *PARAMETER_FILE_ENTRIES,
 ))
 
@@ -141,7 +150,7 @@ VIEWS_MENU = TopMenu("Views", (
 ))
 
 #: The top bar's drop-down menus, left to right.
-MENUS = (MANAGE_MOLECULES_MENU, SPECTRAL_FUNCTIONS_MENU, VIEWS_MENU)
+MENUS = (MANAGE_MODELS_MENU, SPECTRAL_FUNCTIONS_MENU, VIEWS_MENU)
 
 #: The toggle buttons after the menus, left to right.
 TOOLBAR_BUTTONS = (

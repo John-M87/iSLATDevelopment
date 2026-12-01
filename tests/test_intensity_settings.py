@@ -1,4 +1,4 @@
-"""Tests for choosing the intensity calculation method (Manage Molecules -> Intensity Settings).
+"""Tests for choosing the intensity calculation method (Manage Models -> Intensity Settings).
 
 Covers the method registry and descriptions, the caches that must follow a
 method change (``Intensity`` and ``Molecule``), the propagation through

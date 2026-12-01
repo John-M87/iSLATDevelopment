@@ -828,7 +828,7 @@ class InteractionHandler:
             view.copy_figure_to_clipboard()
 
     def _export_models(self):
-        """Open the Export Models dialog (Ctrl/Cmd+E), as Manage Molecules > Export Models does."""
+        """Open the Export Models dialog (Ctrl/Cmd+E), as Manage Models > Export Models does."""
         top_bar = self._gui_part("top_bar")
         if top_bar is not None:
             top_bar.export_models()
@@ -1552,7 +1552,7 @@ class InteractionHandler:
                 for name in store.names if name != store.active]
 
     def _revert_parameters(self):
-        """Discard unsaved parameter changes (command palette), as the Manage Molecules menu does."""
+        """Discard unsaved parameter changes (command palette), as the Manage Models menu does."""
         top_bar = self._gui_part("top_bar")
         if top_bar is not None:
             top_bar.revert_parameters()

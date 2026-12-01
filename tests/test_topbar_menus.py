@@ -13,9 +13,11 @@ import pytest
 import iSLAT.Modules.GUI.Widgets.TopBar  # noqa: F401  (the package attribute is the class)
 from iSLAT.Modules.GUI.KeyBindings import ACTION_DESCRIPTIONS
 from iSLAT.Modules.GUI.TopBarMenus import (
-    MANAGE_MOLECULES_MENU,
+    MANAGE_MODELS_MENU,
     MENUS,
     PARAMETER_FILE_ENTRIES,
+    PARAMETER_SETS_MENU_LABEL,
+    PARAMETER_SETS_MENU_TIP,
     TOOLBAR_BUTTONS,
     VIEW_ENTRIES,
     Y_DATA_SYNC_MENU_LABEL,
@@ -86,7 +88,14 @@ def built(monkeypatch):
     monkeypatch.setattr(topbar, "create_button", record_button)
     monkeypatch.setattr(topbar, "MenuToolTip", lambda menu, menu_tips: tips.__setitem__(id(menu), menu_tips))
     monkeypatch.setattr(topbar, "CreateToolTip", lambda *args, **kwargs: None)
-    monkeypatch.setattr(topbar, "ParameterSetMenu", lambda *args, **kwargs: parameter_set_menus.append(kwargs))
+    def record_parameter_set_menu(menu, islat, **kwargs):
+        # Like ParameterSetMenu with no active set: a cascade keeping its tip under its label.
+        menu.add_cascade(label=PARAMETER_SETS_MENU_LABEL)
+        kwargs["tips"][PARAMETER_SETS_MENU_LABEL] = kwargs["tip"]
+        parameter_set_menus.append((menu, kwargs))
+        return MagicMock(name="ParameterSetMenu")
+
+    monkeypatch.setattr(topbar, "ParameterSetMenu", record_parameter_set_menu)
     monkeypatch.setattr(topbar, "ViewsMenuSurface", lambda menu, menu_tips: None)
     monkeypatch.setattr(topbar, "add_y_data_sync_menu", record_sync_menu)
     monkeypatch.setattr(topbar, "menu_colors", lambda theme: {})
@@ -141,15 +150,18 @@ def test_labels_carry_keys_and_tips_fall_back_to_descriptions(built):
     assert built["tips"][id(built["menus"][1])]["Center View\u2026 (C)"].endswith("Keybind: C")
 
 
-def test_parameter_sets_menu_has_the_parameter_file_entries(built):
-    """Save / load / import parameters are in both Manage Molecules and the Parameter Sets menu."""
-    assert MANAGE_MOLECULES_MENU.entries[-len(PARAMETER_FILE_ENTRIES):] == PARAMETER_FILE_ENTRIES
-    [options] = built["parameter_set_menus"]
-    assert [(label, tip) for label, _, tip in options["file_entries"]] == [
-        (topbar.menu_entry_label(entry), topbar.menu_entry_tip(entry)) for entry in PARAMETER_FILE_ENTRIES]
-    assert [command.__name__ for _, command, _ in options["file_entries"]] == [
-        entry.command for entry in PARAMETER_FILE_ENTRIES]
-    assert all(command.__self__ is built["bar"] for _, command, _ in options["file_entries"])
+def test_parameter_sets_is_a_submenu_of_manage_models_before_the_parameter_files(built):
+    """Parameter Sets is a submenu of Manage Models, just above the parameter-file entries."""
+    assert MENUS[0] is MANAGE_MODELS_MENU and MANAGE_MODELS_MENU.title == "Manage Models"
+    entries = MANAGE_MODELS_MENU.entries
+    assert entries[-len(PARAMETER_FILE_ENTRIES):] == PARAMETER_FILE_ENTRIES
+    cascade = entries[-len(PARAMETER_FILE_ENTRIES) - 1]
+    assert (cascade.kind, cascade.id, cascade.label) == ("cascade", "parameter_sets", PARAMETER_SETS_MENU_LABEL)
+    [(menu, options)] = built["parameter_set_menus"]
+    assert menu is built["menus"][0]
+    assert options["tips"] is built["tips"][id(menu)] and options["tip"] == PARAMETER_SETS_MENU_TIP
+    assert options["dialog_parent"] is built["bar"]
+    assert built["bar"].parameter_set_menu is not None
 
 
 def test_every_entry_names_a_topbar_method_and_a_known_action():

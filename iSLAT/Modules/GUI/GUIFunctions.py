@@ -36,7 +36,7 @@ def configure_all_button_styles(theme):
         relief=[("pressed", "sunken")],
     )
 
-    # -- Top-bar dropdown menu buttons (Manage Molecules, etc.) --
+    # -- Top-bar dropdown menu buttons (Manage Models, etc.) --
     # On Windows the native ttk Menubutton theme draws a dropdown arrow
     # indicator *in addition to* any arrow character in the label text.
     # Strip the indicator on Windows only; macOS Aqua keeps its native arrow.

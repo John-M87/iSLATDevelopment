@@ -491,7 +491,11 @@ class TestParameterSetMenu:
         islat.molecules_dict = dicts(ROWS)
         islat.parameter_sets = ParameterSetStore()
         islat.GUI = None
-        widget = ParameterSetMenu(root, {}, islat, 0, 0)
+        parent = tk.Menu(root, tearoff=0)
+        parent.add_command(label="Before")
+        tips = {}
+        widget = ParameterSetMenu(parent, islat, tips=tips, tip="The sets.")
+        widget.tips = tips
         yield widget, islat, root
         Molecule.remove_molecule_parameter_change_callback(widget._on_parameter_change)
         root.withdraw()
@@ -503,19 +507,26 @@ class TestParameterSetMenu:
         return [widget.menu.entrycget(i, "label") for i in range(end + 1)
                 if widget.menu.type(i) != "separator"]
 
+    @staticmethod
+    def _cascade_label(widget):
+        assert widget.parent_menu.type(1) == "cascade"
+        assert str(widget.parent_menu.entrycget(1, "menu")) == str(widget.menu)
+        return widget.parent_menu.entrycget(1, "label")
+
     def test_lists_sets_and_marks_unsaved_changes(self, menu):
         widget, islat, root = menu
-        assert widget.button.cget("text") == "Parameter Sets"
+        assert self._cascade_label(widget) == "Parameter Sets"
         assert self._labels(widget)[0] == "No parameter sets yet"
         islat.parameter_sets.ensure_active(islat.molecules_dict)
-        assert widget.button.cget("text") == "Untitled"
+        assert self._cascade_label(widget) == "Parameter Sets (Untitled)"
         islat.open_parameter_set(ParameterSet(ROWS, name="A"), path="/saves/A.csv")
         islat.parameter_sets.new(islat.molecules_dict, "B")
-        assert widget.button.cget("text") == "B"
+        assert self._cascade_label(widget) == "Parameter Sets (B)"
         islat.molecules_dict["CO"].temp = 777.0   # change callback -> refresh when idle
         root.update()
-        assert widget.button.cget("text") == "B \u2022"
+        assert self._cascade_label(widget) == widget.label == "Parameter Sets (B \u2022)"
         assert self._labels(widget)[:2] == ["A", "B \u2022"]
+        assert widget.tips == {"Parameter Sets (B \u2022)": "The sets."}  # the tooltip follows the label
 
     def test_switching_from_the_menu(self, menu, monkeypatch):
         widget, islat, root = menu
@@ -550,19 +561,9 @@ class TestParameterSetMenu:
         monkeypatch.setattr(mod.simpledialog, "askstring", lambda *a, **k: None)
         assert widget.new_set() is None       # cancelled
 
-    def test_file_entries_are_listed_last(self, menu):
-        from iSLAT.Modules.GUI.Widgets.ParameterSetMenu import ParameterSetMenu
-        _, islat, root = menu
-        saved = MagicMock()
-        widget = ParameterSetMenu(root, {}, islat, 0, 1,
-                                  file_entries=[("Save Parameters", saved, "Save them."),
-                                                ("Load Parameters", MagicMock(), "")])
-        try:
-            assert self._labels(widget)[-3:] == ["Close Set", "Save Parameters", "Load Parameters"]
-            widget.menu.invoke(widget.menu.index("end") - 1)
-            saved.assert_called_once_with()
-        finally:
-            Molecule.remove_molecule_parameter_change_callback(widget._on_parameter_change)
+    def test_set_actions_are_listed_last(self, menu):
+        widget, _, _ = menu
+        assert self._labels(widget)[-3:] == ["New Set from Current Parameters\u2026", "Rename Set\u2026", "Close Set"]
 
 
 def test_palette_lists_the_other_sets(dicts):
@@ -661,14 +662,14 @@ def test_menu_label_keeps_the_mark_on_long_names(dicts):
     islat = MagicMock()
     islat.molecules_dict = dicts(ROWS)
     islat.parameter_sets = ParameterSetStore()
-    widget = ParameterSetMenu(root, {}, islat, 0, 0)
+    widget = ParameterSetMenu(tk.Menu(root, tearoff=0), islat)
     try:
         islat.parameter_sets.ensure_active(islat.molecules_dict)
         islat.parameter_sets.rename("Untitled", "CITau_1d_v9.0_csub-molsave.csv")
         islat.molecules_dict["CO"].temp = 777.0
         widget.refresh()
-        text = widget.button.cget("text")
-        assert text.endswith("…" + MODIFIED_MARK) and len(text) < 40
+        text = widget.parent_menu.entrycget(0, "label")
+        assert text.endswith("…" + MODIFIED_MARK + ")") and len(text) < 60
     finally:
         Molecule.remove_molecule_parameter_change_callback(widget._on_parameter_change)
         root.withdraw()

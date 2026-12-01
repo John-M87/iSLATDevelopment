@@ -6,10 +6,11 @@
 
 #### Molecules & Intensity
 - The curve-of-growth quadrature rule is configurable with the user settings `intensity_quadrature_points` (default 20) and `intensity_quadrature_half_width` (in Doppler widths, default 6); the defaults give the same intensities as before. More points are more accurate for optically thick lines (40 points: about 0.01 percent instead of up to about 1.5 percent) at about 40 percent more calculation time. From code: `Intensity.set_quadrature()` / `Intensity.quadrature()`
-- Added both values to the `Intensity Settings` window (`Manage Molecules` menu), with a `Defaults` button; `Apply` recalculates the models, redraws the plots and saves the values
+- Added both values to the `Intensity Settings` window (`Manage Models` menu), with a `Defaults` button; `Apply` recalculates the models, redraws the plots and saves the values
 
 #### GUI Improvements
 - Clicking a control panel label syncs that field to the loaded spectrum: `Plot start:` moves the plot start to the first data wavelength (keeping the plot range), `Plot range:` extends the range to end at the last data wavelength (keeping the plot start), and `Min. Wave:` / `Max. Wave:` set the model wavelength range's minimum / maximum to the data's
+- The `Manage Molecules` menu is now called `Manage Models`, and the `Parameter Sets` menu moved from its own top-bar button into it as a submenu, just above the parameter file entries. Its label shows the active set and a • for unsaved changes, e.g. `Parameter Sets (Untitled •)`; the save / load parameter entries are no longer repeated inside it
 
 ## v5.03.05 - November 7, 2026
 
