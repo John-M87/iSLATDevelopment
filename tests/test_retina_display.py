@@ -567,3 +567,16 @@ def test_popup_menu_converts_figure_pixels_to_points():
     event = SimpleNamespace(x=100, y=50, canvas=SimpleNamespace(device_pixel_ratio=2.0))
     assert popup_menu(menu, widget, event)
     menu.tk_popup.assert_called_once_with(60, 20 + 275)
+
+
+def test_main_view_right_click_menu_converts_figure_pixels_to_points():
+    from iSLAT.Modules.GUI.InteractionHandler import InteractionHandler
+    menu = MagicMock()
+    widget = SimpleNamespace(winfo_rootx=lambda: 10, winfo_rooty=lambda: 20, winfo_height=lambda: 300)
+    handler = InteractionHandler.__new__(InteractionHandler)
+    handler.canvas = SimpleNamespace(get_tk_widget=lambda: widget)
+    handler.plot_manager = SimpleNamespace(
+        active_view=SimpleNamespace(build_context_menu=lambda event, w: menu))
+    event = SimpleNamespace(x=100, y=50, canvas=SimpleNamespace(device_pixel_ratio=2.0))
+    handler._on_right_click(event)
+    menu.tk_popup.assert_called_once_with(60, 20 + 275)

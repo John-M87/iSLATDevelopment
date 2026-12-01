@@ -299,14 +299,9 @@ class InteractionHandler:
         if menu is None:
             return
 
-        try:
-            x_root = canvas_widget.winfo_rootx() + int(event.x)
-            y_root = canvas_widget.winfo_rooty() + int(canvas_widget.winfo_height() - event.y)
-            menu.tk_popup(x_root, y_root)
-        except Exception:
-            pass
-        finally:
-            menu.grab_release()
+        # popup_menu converts matplotlib's figure pixels to Tk points (retina).
+        from iSLAT.Modules.Plotting.OwnedCanvasMixin import popup_menu
+        popup_menu(menu, canvas_widget, event)
 
     def _on_pick(self, event):
         """Handle pick events (clicking on plot elements)"""
